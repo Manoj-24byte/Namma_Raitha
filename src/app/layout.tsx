@@ -1,9 +1,11 @@
 import type {Metadata} from 'next';
 import './globals.css';
 import { Toaster } from "@/components/ui/toaster"
-import { Sidebar, SidebarProvider, SidebarContent, SidebarInset } from '@/components/ui/sidebar';
+import { Sidebar, SidebarProvider, SidebarContent, SidebarInset, SidebarTrigger } from '@/components/ui/sidebar';
 import { Header } from '@/components/header';
 import { AIAssistant } from '@/components/ai-assistant';
+import { Button } from '@/components/ui/button';
+import { MessageSquare } from 'lucide-react';
 
 export const metadata: Metadata = {
   title: 'AgriAssist',
@@ -35,6 +37,13 @@ export default function RootLayout({
                     {children}
                 </div>
             </SidebarInset>
+            <div className="fixed bottom-6 right-6 z-50">
+                <SidebarTrigger asChild>
+                    <Button variant="default" isIcon size="lg" className="rounded-full shadow-lg">
+                        <MessageSquare />
+                    </Button>
+                </SidebarTrigger>
+            </div>
         </SidebarProvider>
         <Toaster />
       </body>
