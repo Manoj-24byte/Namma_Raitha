@@ -2,13 +2,14 @@
 
 import { useState, type ChangeEvent, type FormEvent, useEffect, useRef } from 'react';
 import Image from 'next/image';
-import { UploadCloud, Mic, Loader2, Waves } from 'lucide-react';
+import { UploadCloud, Mic, Loader2, Waves, Send } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
 import { getRemediesAction, getTextQueryAction } from '@/app/actions';
 import { RemedyDisplay } from '@/components/remedy-display';
+import { Textarea } from './ui/textarea';
 
 interface DiseaseResult {
   diseaseName: string;
@@ -27,6 +28,7 @@ export function DiseaseDetector() {
   const [isListening, setIsListening] = useState(false);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [textQuery, setTextQuery] = useState('');
   const [result, setResult] = useState<DiseaseResult | null>(null);
   const { toast } = useToast();
   
@@ -46,6 +48,7 @@ export function DiseaseDetector() {
 
       recognitionRef.current.onresult = async (event: any) => {
         const transcript = event.results[0][0].transcript;
+        setTextQuery(transcript);
         toast({ title: "Processing your query...", description: `"${transcript}"` });
         await handleTextQuery(transcript);
         setIsListening(false);
@@ -103,10 +106,24 @@ export function DiseaseDetector() {
     setIsLoading(false);
   }
 
+  const handleTextSubmit = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!textQuery.trim()) {
+      toast({
+        variant: 'destructive',
+        title: 'No query entered',
+        description: "Please enter your plant's symptoms.",
+      });
+      return;
+    }
+    await handleTextQuery(textQuery);
+  };
+
   const handleFileChange = (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (file) {
       setResult(null);
+      setTextQuery('');
       setSelectedFile(file);
       const reader = new FileReader();
       reader.onloadend = () => {
@@ -164,7 +181,7 @@ export function DiseaseDetector() {
     <Card className="w-full">
       <CardHeader>
         <CardTitle>AI Disease Detection</CardTitle>
-        <CardDescription>Upload a photo of an affected plant or use your voice to get an AI-powered diagnosis and remedy recommendations.</CardDescription>
+        <CardDescription>Upload a photo of an affected plant, use your voice, or describe the symptoms to get an AI-powered diagnosis and remedy recommendations.</CardDescription>
       </CardHeader>
       <CardContent>
         <form onSubmit={handleDiagnose} className="space-y-6">
@@ -216,6 +233,47 @@ export function DiseaseDetector() {
             </Button>
           </div>
         </form>
+
+        <div className="my-6">
+            <div className="relative">
+                <div className="absolute inset-0 flex items-center">
+                    <span className="w-full border-t" />
+                </div>
+                <div className="relative flex justify-center text-xs uppercase">
+                    <span className="bg-background px-2 text-muted-foreground">
+                    Or describe with text
+                    </span>
+                </div>
+            </div>
+        </div>
+        
+        <form onSubmit={handleTextSubmit} className="space-y-4">
+            <Textarea
+                placeholder="e.g. My tomato plant's leaves are yellow with brown spots."
+                value={textQuery}
+                onChange={(e) => {
+                  setTextQuery(e.target.value)
+                  if(selectedFile) setSelectedFile(null);
+                  if(previewUrl) setPreviewUrl(null);
+                }}
+                disabled={isLoading || isListening}
+                rows={3}
+            />
+            <Button type="submit" className="w-full" disabled={isLoading || isListening || !textQuery.trim()}>
+              {isLoading && !selectedFile ? (
+                <>
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  Analyzing...
+                </>
+              ) : (
+                <>
+                 <Send className="mr-2 h-4 w-4" />
+                  Submit Description
+                </>
+              )}
+            </Button>
+        </form>
+
         {result && (
            <div className="mt-6">
              <RemedyDisplay {...result} />
