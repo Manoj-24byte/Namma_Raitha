@@ -4,6 +4,7 @@ import { generateRemedies, type GenerateRemediesInput } from '@/ai/flows/generat
 import { diagnoseTextQuery, type DiagnoseTextQueryInput } from '@/ai/flows/diagnose-text-query';
 import { translateText, type TranslateTextInput } from '@/ai/flows/translate-text';
 import { getWeatherInfo, type GetWeatherInfoInput } from '@/ai/flows/get-weather-info';
+import { diagnoseImage, type DiagnoseImageInput } from '@/ai/flows/diagnose-image-query';
 
 
 export async function getRemediesAction(input: GenerateRemediesInput) {
@@ -43,5 +44,15 @@ export async function getWeatherInfoAction(input: GetWeatherInfoInput) {
     } catch (error) {
         console.error('Error getting weather info:', error);
         return { success: false, error: 'Failed to get weather info.' };
+    }
+}
+
+export async function diagnoseImageAction(input: DiagnoseImageInput) {
+    try {
+        const result = await diagnoseImage(input);
+        return { success: true, data: result };
+    } catch (error) {
+        console.error('Error diagnosing image:', error);
+        return { success: false, error: 'Failed to process your image.' };
     }
 }

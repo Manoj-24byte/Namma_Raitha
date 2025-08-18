@@ -7,15 +7,9 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
-import { getRemediesAction, getTextQueryAction } from '@/app/actions';
+import { getRemediesAction, getTextQueryAction, diagnoseImageAction } from '@/app/actions';
 import { RemedyDisplay, type RemedyDisplayProps } from '@/components/remedy-display';
 import { Textarea } from './ui/textarea';
-
-const mockDiseases = [
-  { name: 'Tomato Late Blight', symptoms: 'Dark, water-soaked spots on leaves that enlarge rapidly. White mold may appear on the undersides of leaves.' },
-  { name: 'Apple Scab', symptoms: 'Olive-green to brown spots on leaves, fruit, and twigs. Leaves may become twisted and puckered.' },
-  { name: 'Potato Early Blight', symptoms: 'Small, dark brown to black spots on lower leaves, often with a "target" or "bulls-eye" appearance.' }
-];
 
 export function DiseaseDetector() {
   const [isLoading, setIsLoading] = useState(false);
@@ -135,7 +129,7 @@ export function DiseaseDetector() {
 
   const handleDiagnose = async (event: FormEvent) => {
     event.preventDefault();
-    if (!selectedFile) {
+    if (!selectedFile || !previewUrl) {
       toast({
         variant: "destructive",
         title: "No file selected",
@@ -146,38 +140,51 @@ export function DiseaseDetector() {
     setIsLoading(true);
     setResult(null);
 
-    // Simulate AI model processing time
-    await new Promise(resolve => setTimeout(resolve, 1500));
+    try {
+      // Step 1: Get the initial diagnosis from the image
+      const imageDiagnosisResponse = await diagnoseImageAction({ photoDataUri: previewUrl });
+      
+      if (!imageDiagnosisResponse.success || !imageDiagnosisResponse.data) {
+        toast({ variant: "destructive", title: "Image Diagnosis Failed", description: imageDiagnosisResponse.error });
+        setIsLoading(false);
+        return;
+      }
 
-    // Mock disease detection
-    const randomDisease = mockDiseases[Math.floor(Math.random() * mockDiseases.length)];
-    const confidence = parseFloat((Math.random() * (0.99 - 0.85) + 0.85).toFixed(2));
-    
-    // Fetch remedies
-    const remedyResponse = await getRemediesAction({
-      diseaseName: randomDisease.name,
-      symptoms: randomDisease.symptoms,
-      userLocation: 'Bengaluru, India'
-    });
+      const { disease, symptoms, confidence } = imageDiagnosisResponse.data;
 
-    if (remedyResponse.success && remedyResponse.data) {
-      setResult({
-        diseaseName: randomDisease.name,
-        confidence: confidence,
-        remedies: remedyResponse.data.remedies,
-        prevention: remedyResponse.data.prevention,
-        fertilizerRecommendation: remedyResponse.data.fertilizerRecommendation,
-        vendorInfo: remedyResponse.data.vendorInfo,
+      // Step 2: Get the remedies and other info based on the diagnosis
+      const remedyResponse = await getRemediesAction({
+        diseaseName: disease,
+        symptoms: symptoms,
+        userLocation: 'Bengaluru, India'
       });
-    } else {
-      toast({
-        variant: "destructive",
-        title: "Error",
-        description: remedyResponse.error,
-      });
+
+      if (remedyResponse.success && remedyResponse.data) {
+        setResult({
+          diseaseName: disease,
+          confidence: confidence,
+          remedies: remedyResponse.data.remedies,
+          prevention: remedyResponse.data.prevention,
+          fertilizerRecommendation: remedyResponse.data.fertilizerRecommendation,
+          vendorInfo: remedyResponse.data.vendorInfo,
+        });
+      } else {
+        toast({
+          variant: "destructive",
+          title: "Error fetching remedies",
+          description: remedyResponse.error,
+        });
+      }
+    } catch (e) {
+        console.error(e);
+        toast({
+            variant: "destructive",
+            title: "Error",
+            description: "An unexpected error occurred during diagnosis.",
+        });
+    } finally {
+        setIsLoading(false);
     }
-
-    setIsLoading(false);
   };
   
   return (
