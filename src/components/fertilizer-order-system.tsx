@@ -74,7 +74,7 @@ const uiText = {
     addedToCart: 'Added to Cart',
     addedToCartDesc: (name: string) => `${name} has been added to your cart.`,
     orderPlaced: 'Order Placed!',
-    orderPlacedDesc: (count: number, total: string) => `Your order for ${count} item(s) has been successfully placed. Total: ₹${total}`,
+    orderPlacedDesc: (count: number, total: string) => `Your order for ${count} item(s) has been successfully placed. Total: ${total}`,
     emptyCartError: 'Empty Cart',
     emptyCartErrorDesc: 'Please add items to your cart before placing an order.',
   },
@@ -90,7 +90,7 @@ const uiText = {
     addedToCart: 'ಕಾರ್ಟ್‌ಗೆ ಸೇರಿಸಲಾಗಿದೆ',
     addedToCartDesc: (name: string) => `${name} ನಿಮ್ಮ ಕಾರ್ಟ್‌ಗೆ ಸೇರಿಸಲಾಗಿದೆ.`,
     orderPlaced: 'ಆರ್ಡರ್ ಆಗಿದೆ!',
-    orderPlacedDesc: (count: number, total: string) => `ನಿಮ್ಮ ${count} ವಸ್ತು(ಗಳ) ಆರ್ಡರ್ ಯಶಸ್ವಿಯಾಗಿ ಮಾಡಲಾಗಿದೆ. ಒಟ್ಟು: ₹${total}`,
+    orderPlacedDesc: (count: number, total: string) => `ನಿಮ್ಮ ${count} ವಸ್ತು(ಗಳ) ಆರ್ಡರ್ ಯಶಸ್ವಿಯಾಗಿ ಮಾಡಲಾಗಿದೆ. ಒಟ್ಟು: ${total}`,
     emptyCartError: 'ಖಾಲಿ ಕಾರ್ಟ್',
     emptyCartErrorDesc: 'ಆರ್ಡರ್ ಮಾಡುವ ಮೊದಲು ದಯವಿಟ್ಟು ನಿಮ್ಮ ಕಾರ್ಟ್‌ಗೆ ವಸ್ತುಗಳನ್ನು ಸೇರಿಸಿ.',
   }
@@ -142,6 +142,14 @@ export function FertilizerOrderSystem() {
 
   const currentFertilizers = language === 'kn' && translatedFertilizers ? translatedFertilizers : initialFertilizers;
   const currentUiText = uiText[language];
+  const formatCurrency = (amount: number) => {
+    return new Intl.NumberFormat('en-IN', {
+      style: 'currency',
+      currency: 'INR',
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    }).format(amount);
+  }
 
   const addToCart = (productName: string, price: number) => {
     setCart(prevCart => {
@@ -172,7 +180,8 @@ export function FertilizerOrderSystem() {
   };
 
   const getTotal = () => {
-    return cart.reduce((total, item) => total + item.price * item.quantity, 0).toFixed(2);
+    const total = cart.reduce((total, item) => total + item.price * item.quantity, 0);
+    return formatCurrency(total);
   };
   
   const handlePlaceOrder = () => {
@@ -222,7 +231,7 @@ export function FertilizerOrderSystem() {
                                 <p className="text-sm text-muted-foreground">{fertilizer.description}</p>
                             </CardContent>
                             <CardFooter className="p-4 pt-0 flex justify-between items-center">
-                                <p className="text-xl font-bold text-primary">₹{fertilizer.price.toFixed(2)}</p>
+                                <p className="text-xl font-bold text-primary">{formatCurrency(fertilizer.price)}</p>
                                 <Button onClick={() => addToCart(fertilizer.name, fertilizer.price)}>
                                     <ShoppingCart className="mr-2 h-4 w-4"/>
                                     {currentUiText.addToCart}
@@ -248,7 +257,7 @@ export function FertilizerOrderSystem() {
                                 <div key={item.name} className="flex justify-between items-center">
                                     <div>
                                         <p className="font-semibold">{item.name}</p>
-                                        <p className="text-sm text-muted-foreground">₹{item.price.toFixed(2)}</p>
+                                        <p className="text-sm text-muted-foreground">{formatCurrency(item.price)}</p>
                                     </div>
                                     <div className="flex items-center gap-2">
                                         <Button variant="outline" size="icon" className="h-6 w-6" onClick={() => updateQuantity(item.name, item.quantity - 1)}><Minus className="h-3 w-3"/></Button>
@@ -263,7 +272,7 @@ export function FertilizerOrderSystem() {
                 <CardFooter className="flex flex-col gap-4">
                     <div className="w-full flex justify-between font-bold text-lg">
                         <span>{currentUiText.total}</span>
-                        <span>₹{getTotal()}</span>
+                        <span>{getTotal()}</span>
                     </div>
                     <Button className="w-full" size="lg" style={{backgroundColor: 'var(--accent)', color: 'var(--accent-foreground)'}} onClick={handlePlaceOrder}>
                         {currentUiText.placeOrder}
