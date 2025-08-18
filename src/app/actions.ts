@@ -3,6 +3,7 @@
 import { generateRemedies, type GenerateRemediesInput } from '@/ai/flows/generate-remedies';
 import { diagnoseTextQuery, type DiagnoseTextQueryInput } from '@/ai/flows/diagnose-text-query';
 import { translateText, type TranslateTextInput } from '@/ai/flows/translate-text';
+import { getWeatherInfo, type GetWeatherInfoInput } from '@/ai/flows/get-weather-info';
 
 
 export async function getRemediesAction(input: GenerateRemediesInput) {
@@ -32,5 +33,15 @@ export async function translateTextAction(input: TranslateTextInput) {
     } catch (error) {
         console.error('Error translating text:', error);
         return { success: false, error: 'Failed to translate text.' };
+    }
+}
+
+export async function getWeatherInfoAction(input: GetWeatherInfoInput) {
+    try {
+        const result = await getWeatherInfo(input);
+        return { success: true, data: result };
+    } catch (error) {
+        console.error('Error getting weather info:', error);
+        return { success: false, error: 'Failed to get weather info.' };
     }
 }
