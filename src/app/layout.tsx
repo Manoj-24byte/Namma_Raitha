@@ -1,6 +1,9 @@
 import type {Metadata} from 'next';
 import './globals.css';
 import { Toaster } from "@/components/ui/toaster"
+import { Sidebar, SidebarProvider, SidebarTrigger, SidebarContent, SidebarHeader, SidebarInset } from '@/components/ui/sidebar';
+import { Header } from '@/components/header';
+import { AIAssistant } from '@/components/ai-assistant';
 
 export const metadata: Metadata = {
   title: 'AgriAssist',
@@ -20,7 +23,17 @@ export default function RootLayout({
         <link href="https://fonts.googleapis.com/css2?family=PT+Sans:ital,wght@0,400;0,700;1,400;1,700&display=swap" rel="stylesheet" />
       </head>
       <body className="font-body antialiased">
-        {children}
+        <SidebarProvider>
+          <Sidebar>
+            <SidebarContent className="p-0">
+                <AIAssistant />
+            </SidebarContent>
+          </Sidebar>
+          <div className="flex flex-col min-h-screen">
+              <Header />
+              {children}
+          </div>
+        </SidebarProvider>
         <Toaster />
       </body>
     </html>
