@@ -1,13 +1,13 @@
 'use client';
 
-import { useState, type ChangeEvent, type FormEvent } from 'react';
+import { useState, type ChangeEvent, type FormEvent, useEffect, useRef } from 'react';
 import Image from 'next/image';
-import { UploadCloud, Mic, Loader2 } from 'lucide-react';
+import { UploadCloud, Mic, Loader2, Waves } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
-import { getRemediesAction } from '@/app/actions';
+import { getRemediesAction, getTextQueryAction } from '@/app/actions';
 import { RemedyDisplay } from '@/components/remedy-display';
 
 interface DiseaseResult {
@@ -19,16 +19,89 @@ interface DiseaseResult {
 const mockDiseases = [
   { name: 'Tomato Late Blight', symptoms: 'Dark, water-soaked spots on leaves that enlarge rapidly. White mold may appear on the undersides of leaves.' },
   { name: 'Apple Scab', symptoms: 'Olive-green to brown spots on leaves, fruit, and twigs. Leaves may become twisted and puckered.' },
-  { name: 'Corn Common Rust', symptoms: 'Small, cinnamon-brown, powdery pustules on both upper and lower leaf surfaces.' },
   { name: 'Potato Early Blight', symptoms: 'Small, dark brown to black spots on lower leaves, often with a "target" or "bulls-eye" appearance.' }
 ];
 
 export function DiseaseDetector() {
   const [isLoading, setIsLoading] = useState(false);
+  const [isListening, setIsListening] = useState(false);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [result, setResult] = useState<DiseaseResult | null>(null);
   const { toast } = useToast();
+  
+  const recognitionRef = useRef<any>(null);
+
+  useEffect(() => {
+    if ('SpeechRecognition' in window || 'webkitSpeechRecognition' in window) {
+      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+      recognitionRef.current = new SpeechRecognition();
+      recognitionRef.current.continuous = false;
+      recognitionRef.current.lang = 'en-US';
+
+      recognitionRef.current.onstart = () => {
+        setIsListening(true);
+        toast({ title: "Listening...", description: "Please describe the plant's symptoms." });
+      };
+
+      recognitionRef.current.onresult = async (event: any) => {
+        const transcript = event.results[0][0].transcript;
+        toast({ title: "Processing your query...", description: `"${transcript}"` });
+        await handleTextQuery(transcript);
+        setIsListening(false);
+      };
+
+      recognitionRef.current.onerror = (event: any) => {
+        console.error('Speech recognition error', event.error);
+        toast({ variant: "destructive", title: "Voice Error", description: `An error occurred: ${event.error}` });
+        setIsListening(false);
+      };
+
+      recognitionRef.current.onend = () => {
+        setIsListening(false);
+      };
+    }
+  }, [toast]);
+  
+  const handleVoiceQuery = () => {
+    if (recognitionRef.current) {
+        if (isListening) {
+            recognitionRef.current.stop();
+        } else {
+            recognitionRef.current.start();
+        }
+    } else {
+      toast({
+        variant: 'destructive',
+        title: 'Voice Recognition Not Supported',
+        description: 'Your browser does not support speech recognition.',
+      });
+    }
+  };
+
+  const handleTextQuery = async (query: string) => {
+    setIsLoading(true);
+    setResult(null);
+    setSelectedFile(null);
+    setPreviewUrl(null);
+    
+    const response = await getTextQueryAction({ query });
+    if (response.success && response.data) {
+       setResult({
+        diseaseName: response.data.disease,
+        confidence: 0.9, // Mock confidence for text queries
+        remedies: response.data.remedies,
+      });
+    } else {
+       toast({
+        variant: "destructive",
+        title: "Error",
+        description: response.error,
+      });
+    }
+    
+    setIsLoading(false);
+  }
 
   const handleFileChange = (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -91,7 +164,7 @@ export function DiseaseDetector() {
     <Card className="w-full">
       <CardHeader>
         <CardTitle>AI Disease Detection</CardTitle>
-        <CardDescription>Upload a photo of an affected plant to get an AI-powered diagnosis and remedy recommendations.</CardDescription>
+        <CardDescription>Upload a photo of an affected plant or use your voice to get an AI-powered diagnosis and remedy recommendations.</CardDescription>
       </CardHeader>
       <CardContent>
         <form onSubmit={handleDiagnose} className="space-y-6">
@@ -102,6 +175,7 @@ export function DiseaseDetector() {
               className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
               onChange={handleFileChange}
               accept="image/*"
+              disabled={isLoading || isListening}
             />
             {previewUrl ? (
               <div className="relative w-full h-64">
@@ -117,8 +191,8 @@ export function DiseaseDetector() {
           </div>
           
           <div className="flex flex-col sm:flex-row gap-2">
-            <Button type="submit" className="w-full sm:w-auto flex-grow" disabled={isLoading || !selectedFile} style={{backgroundColor: 'var(--accent)', color: 'var(--accent-foreground)'}}>
-              {isLoading ? (
+            <Button type="submit" className="w-full sm:w-auto flex-grow" disabled={isLoading || !selectedFile || isListening} style={{backgroundColor: 'var(--accent)', color: 'var(--accent-foreground)'}}>
+              {isLoading && selectedFile ? (
                 <>
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                   Diagnosing...
@@ -127,9 +201,18 @@ export function DiseaseDetector() {
                 'Diagnose Crop'
               )}
             </Button>
-            <Button type="button" variant="outline" className="w-full sm:w-auto">
-              <Mic className="mr-2 h-4 w-4" />
-              Use Voice Query
+            <Button type="button" variant="outline" className="w-full sm:w-auto" onClick={handleVoiceQuery} disabled={isLoading}>
+               {isListening ? (
+                <>
+                  <Waves className="mr-2 h-4 w-4 text-red-500 animate-pulse" />
+                  Listening...
+                </>
+              ) : (
+                <>
+                  <Mic className="mr-2 h-4 w-4" />
+                  Use Voice Query
+                </>
+              )}
             </Button>
           </div>
         </form>
