@@ -8,14 +8,8 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
 import { getRemediesAction, getTextQueryAction } from '@/app/actions';
-import { RemedyDisplay } from '@/components/remedy-display';
+import { RemedyDisplay, type RemedyDisplayProps } from '@/components/remedy-display';
 import { Textarea } from './ui/textarea';
-
-interface DiseaseResult {
-  diseaseName: string;
-  confidence: number;
-  remedies: string;
-}
 
 const mockDiseases = [
   { name: 'Tomato Late Blight', symptoms: 'Dark, water-soaked spots on leaves that enlarge rapidly. White mold may appear on the undersides of leaves.' },
@@ -29,7 +23,7 @@ export function DiseaseDetector() {
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [textQuery, setTextQuery] = useState('');
-  const [result, setResult] = useState<DiseaseResult | null>(null);
+  const [result, setResult] = useState<RemedyDisplayProps | null>(null);
   const { toast } = useToast();
   
   const recognitionRef = useRef<any>(null);
@@ -91,12 +85,15 @@ export function DiseaseDetector() {
     setPreviewUrl(null);
     
     try {
-      const response = await getTextQueryAction({ query });
+      const response = await getTextQueryAction({ query, userLocation: 'Bengaluru, India' });
       if (response.success && response.data) {
         setResult({
           diseaseName: response.data.disease,
           confidence: 0.9, // Mock confidence for text queries
           remedies: response.data.remedies,
+          prevention: response.data.prevention,
+          fertilizerRecommendation: response.data.fertilizerRecommendation,
+          vendorInfo: response.data.vendorInfo,
         });
       } else {
         toast({
@@ -168,6 +165,9 @@ export function DiseaseDetector() {
         diseaseName: randomDisease.name,
         confidence: confidence,
         remedies: remedyResponse.data.remedies,
+        prevention: remedyResponse.data.prevention,
+        fertilizerRecommendation: remedyResponse.data.fertilizerRecommendation,
+        vendorInfo: remedyResponse.data.vendorInfo,
       });
     } else {
       toast({

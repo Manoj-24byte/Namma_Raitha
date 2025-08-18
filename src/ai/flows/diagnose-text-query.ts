@@ -12,13 +12,17 @@ import {ai} from '@/ai/genkit';
 import {z} from 'genkit';
 
 const DiagnoseTextQueryInputSchema = z.object({
-  query: z.string().describe('A text description of the plant\'s symptoms.'),
+  query: z.string().describe("A text description of the plant's symptoms."),
+  userLocation: z.string().optional().describe("The user's location for vendor suggestions."),
 });
 export type DiagnoseTextQueryInput = z.infer<typeof DiagnoseTextQueryInputSchema>;
 
 const DiagnoseTextQueryOutputSchema = z.object({
   disease: z.string().describe('The most likely disease based on the description.'),
   remedies: z.string().describe('Suggested remedies for the identified disease.'),
+  prevention: z.string().describe('Preventative measures to avoid the disease.'),
+  fertilizerRecommendation: z.string().describe('Recommended fertilizers.'),
+  vendorInfo: z.string().describe('Information on where to buy the fertilizer, including nearest vendor contact number if available.'),
 });
 export type DiagnoseTextQueryOutput = z.infer<typeof DiagnoseTextQueryOutputSchema>;
 
@@ -30,9 +34,17 @@ const prompt = ai.definePrompt({
   name: 'diagnoseTextQueryPrompt',
   input: {schema: DiagnoseTextQueryInputSchema},
   output: {schema: DiagnoseTextQueryOutputSchema},
-  prompt: `You are an expert plant pathologist. A user has described their plant's symptoms. Based on the query, identify the most likely disease and provide a set of remedies.
+  prompt: `You are an expert plant pathologist and agronomist. A user has described their plant's symptoms. Based on the query and user location, identify the most likely disease and provide a comprehensive action plan.
 
 User Query: {{{query}}}
+User Location: {{{userLocation}}}
+
+Provide the following:
+1.  **Disease:** The most likely disease.
+2.  **Remedies:** Suggested remedies for the identified disease.
+3.  **Prevention:** A list of preventative measures to avoid this disease in the future.
+4.  **Fertilizer Recommendation:** Specific fertilizers that can help, including application advice.
+5.  **Vendor Info:** Information on where to buy the recommended fertilizers. If possible, suggest a known vendor or type of store in the user's area and a fictional contact number for a local supplier.
 `,
 });
 
