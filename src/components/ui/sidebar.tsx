@@ -185,7 +185,7 @@ const Sidebar = React.forwardRef<
         <aside
             ref={ref}
             className={cn(
-                "h-screen fixed top-0 left-0 z-20 flex-col border-r bg-card text-card-foreground transition-all duration-300 ease-in-out",
+                "h-screen fixed top-0 left-0 z-20 flex flex-col border-r bg-card text-card-foreground transition-all duration-300 ease-in-out",
                 state === 'expanded' ? "w-[var(--sidebar-width)]" : "w-0 p-0 border-0",
                 className
             )}
@@ -271,21 +271,26 @@ SidebarFooter.displayName = "SidebarFooter"
 
 const SidebarInset = React.forwardRef<
   HTMLDivElement,
-  React.ComponentProps<"main">
+  React.ComponentProps<"div">
 >(({ className, ...props }, ref) => {
-    const { state } = useSidebar();
-  return (
-    <main
-      ref={ref}
-      className={cn(
-        "flex-1 bg-background transition-all duration-300 ease-in-out",
-        "md:ml-[var(--sidebar-width)]",
-        state === 'collapsed' && "md:ml-0",
-        className
-      )}
-      {...props}
-    />
-  )
+    const { state, isMobile } = useSidebar();
+  
+    if (isMobile) {
+        return <div ref={ref} className={cn("flex-1", className)} {...props} />;
+    }
+
+    return (
+        <div
+            ref={ref}
+            className={cn(
+                "flex-1 bg-background transition-all duration-300 ease-in-out",
+                "ml-[var(--sidebar-width)]",
+                state === 'collapsed' && "ml-0",
+                className
+            )}
+            {...props}
+        />
+    )
 })
 SidebarInset.displayName = "SidebarInset"
 

@@ -1,7 +1,7 @@
 import type {Metadata} from 'next';
 import './globals.css';
 import { Toaster } from "@/components/ui/toaster"
-import { Sidebar, SidebarProvider, SidebarTrigger, SidebarContent, SidebarHeader, SidebarInset } from '@/components/ui/sidebar';
+import { Sidebar, SidebarProvider, SidebarContent, SidebarInset } from '@/components/ui/sidebar';
 import { Header } from '@/components/header';
 import { AIAssistant } from '@/components/ai-assistant';
 
@@ -24,15 +24,17 @@ export default function RootLayout({
       </head>
       <body className="font-body antialiased">
         <SidebarProvider>
-          <Sidebar>
-            <SidebarContent className="p-0">
-                <AIAssistant />
-            </SidebarContent>
-          </Sidebar>
-          <div className="flex flex-col min-h-screen">
-              <Header />
-              {children}
-          </div>
+            <Sidebar>
+                <SidebarContent className="p-0">
+                    <AIAssistant />
+                </SidebarContent>
+            </Sidebar>
+            <SidebarInset>
+                <div className="flex flex-col min-h-screen">
+                    <Header />
+                    {children}
+                </div>
+            </SidebarInset>
         </SidebarProvider>
         <Toaster />
       </body>
