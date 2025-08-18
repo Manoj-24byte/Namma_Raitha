@@ -50,7 +50,7 @@ export function DiseaseDetector() {
         const transcript = event.results[0][0].transcript;
         setTextQuery(transcript);
         toast({ title: "Processing your query...", description: `"${transcript}"` });
-        await handleTextQuery(transcript);
+        await handleTextQuerySubmit(transcript);
         setIsListening(false);
       };
 
@@ -82,41 +82,44 @@ export function DiseaseDetector() {
     }
   };
 
-  const handleTextQuery = async (query: string) => {
+  const handleTextQuerySubmit = async (query: string) => {
+    if (!query.trim()) return;
+
     setIsLoading(true);
     setResult(null);
     setSelectedFile(null);
     setPreviewUrl(null);
     
-    const response = await getTextQueryAction({ query });
-    if (response.success && response.data) {
-       setResult({
-        diseaseName: response.data.disease,
-        confidence: 0.9, // Mock confidence for text queries
-        remedies: response.data.remedies,
-      });
-    } else {
-       toast({
+    try {
+      const response = await getTextQueryAction({ query });
+      if (response.success && response.data) {
+        setResult({
+          diseaseName: response.data.disease,
+          confidence: 0.9, // Mock confidence for text queries
+          remedies: response.data.remedies,
+        });
+      } else {
+        toast({
+          variant: "destructive",
+          title: "Error",
+          description: response.error,
+        });
+      }
+    } catch (e) {
+      console.error(e);
+      toast({
         variant: "destructive",
         title: "Error",
-        description: response.error,
+        description: "An unexpected error occurred.",
       });
+    } finally {
+      setIsLoading(false);
     }
-    
-    setIsLoading(false);
   }
 
-  const handleTextSubmit = async (event: FormEvent) => {
+  const handleTextFormSubmit = async (event: FormEvent) => {
     event.preventDefault();
-    if (!textQuery.trim()) {
-      toast({
-        variant: 'destructive',
-        title: 'No query entered',
-        description: "Please enter your plant's symptoms.",
-      });
-      return;
-    }
-    await handleTextQuery(textQuery);
+    await handleTextQuerySubmit(textQuery);
   };
 
   const handleFileChange = (event: ChangeEvent<HTMLInputElement>) => {
@@ -247,14 +250,17 @@ export function DiseaseDetector() {
             </div>
         </div>
         
-        <form onSubmit={handleTextSubmit} className="space-y-4">
+        <form onSubmit={handleTextFormSubmit} className="space-y-4">
             <Textarea
                 placeholder="e.g. My tomato plant's leaves are yellow with brown spots."
                 value={textQuery}
                 onChange={(e) => {
-                  setTextQuery(e.target.value)
-                  if(selectedFile) setSelectedFile(null);
-                  if(previewUrl) setPreviewUrl(null);
+                  setTextQuery(e.target.value);
+                  setResult(null);
+                  if (e.target.value.trim() !== '') {
+                    setSelectedFile(null);
+                    setPreviewUrl(null);
+                  }
                 }}
                 disabled={isLoading || isListening}
                 rows={3}
