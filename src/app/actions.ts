@@ -2,6 +2,7 @@
 
 import { generateRemedies, type GenerateRemediesInput } from '@/ai/flows/generate-remedies';
 import { diagnoseTextQuery, type DiagnoseTextQueryInput } from '@/ai/flows/diagnose-text-query';
+import { translateText, type TranslateTextInput } from '@/ai/flows/translate-text';
 
 
 export async function getRemediesAction(input: GenerateRemediesInput) {
@@ -21,5 +22,15 @@ export async function getTextQueryAction(input: DiagnoseTextQueryInput) {
     } catch (error) {
         console.error('Error diagnosing text query:', error);
         return { success: false, error: 'Failed to process your query.' };
+    }
+}
+
+export async function translateTextAction(input: TranslateTextInput) {
+    try {
+        const result = await translateText(input);
+        return { success: true, data: result };
+    } catch (error) {
+        console.error('Error translating text:', error);
+        return { success: false, error: 'Failed to translate text.' };
     }
 }
