@@ -1,52 +1,53 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import Image from 'next/image';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
-import { ShoppingCart, Plus, Minus } from 'lucide-react';
+import { ShoppingCart, Plus, Minus, Languages, Loader2 } from 'lucide-react';
+import { translateTextAction } from '@/app/actions';
 
-const fertilizers = [
+const initialFertilizers = [
   {
     name: 'Nitrogen-Rich Urea',
     description: 'Promotes leafy growth, ideal for vegetables and lawns. 46-0-0 NPK ratio.',
-    price: 22.50,
+    price: 1800,
     image: 'https://placehold.co/600x400.png',
     dataAiHint: 'fertilizer bag'
   },
   {
     name: 'Phosphorus Boost (DAP)',
     description: 'Essential for root development and flowering. Diammonium Phosphate.',
-    price: 35.00,
+    price: 2800,
     image: 'https://placehold.co/600x400.png',
     dataAiHint: 'fertilizer pellets'
   },
   {
     name: 'Potassium Sulphate (SOP)',
     description: 'Improves overall plant health, fruit quality, and stress resistance.',
-    price: 45.75,
+    price: 3600,
     image: 'https://placehold.co/600x400.png',
     dataAiHint: 'white powder'
   },
   {
     name: 'Balanced All-Purpose 10-10-10',
     description: 'A versatile fertilizer for gardens, flowers, and trees.',
-    price: 19.99,
+    price: 1600,
     image: 'https://placehold.co/600x400.png',
     dataAiHint: 'garden fertilizer'
   },
   {
     name: 'Organic Compost Blend',
     description: 'Enriches soil with essential organic matter and micronutrients.',
-    price: 25.00,
+    price: 2000,
     image: 'https://placehold.co/600x400.png',
     dataAiHint: 'rich soil'
   },
   {
     name: 'Micronutrient Mix',
     description: 'Contains Iron, Zinc, and Manganese to correct deficiencies.',
-    price: 18.50,
+    price: 1500,
     image: 'https://placehold.co/600x400.png',
     dataAiHint: 'gardening tools'
   }
@@ -58,9 +59,89 @@ type CartItem = {
   price: number;
 };
 
+type Fertilizer = typeof initialFertilizers[0];
+
+const uiText = {
+  en: {
+    marketplaceTitle: 'Fertilizer Marketplace',
+    marketplaceDescription: 'Browse our selection of high-quality fertilizers and place your order.',
+    addToCart: 'Add to Cart',
+    orderTitle: 'Your Order',
+    orderDescription: 'Review items and place your order.',
+    emptyCart: 'Your cart is empty.',
+    total: 'Total',
+    placeOrder: 'Place Order',
+    addedToCart: 'Added to Cart',
+    addedToCartDesc: (name: string) => `${name} has been added to your cart.`,
+    orderPlaced: 'Order Placed!',
+    orderPlacedDesc: (count: number, total: string) => `Your order for ${count} item(s) has been successfully placed. Total: ₹${total}`,
+    emptyCartError: 'Empty Cart',
+    emptyCartErrorDesc: 'Please add items to your cart before placing an order.',
+  },
+  kn: {
+    marketplaceTitle: 'ಗೊಬ್ಬರ ಮಾರುಕಟ್ಟೆ',
+    marketplaceDescription: 'ನಮ್ಮ ಉತ್ತಮ-ಗುಣಮಟ್ಟದ ಗೊಬ್ಬರಗಳ ಆಯ್ಕೆಯನ್ನು ಬ್ರೌಸ್ ಮಾಡಿ ಮತ್ತು ನಿಮ್ಮ ಆರ್ಡರ್ ಮಾಡಿ.',
+    addToCart: 'ಕಾರ್ಟ್‌ಗೆ ಸೇರಿಸಿ',
+    orderTitle: 'ನಿಮ್ಮ ಆರ್ಡರ್',
+    orderDescription: 'ವಸ್ತುಗಳನ್ನು ಪರಿಶೀಲಿಸಿ ಮತ್ತು ನಿಮ್ಮ ಆರ್ಡರ್ ಮಾಡಿ.',
+    emptyCart: 'ನಿಮ್ಮ ಕಾರ್ಟ್ ಖಾಲಿಯಾಗಿದೆ.',
+    total: 'ಒಟ್ಟು',
+    placeOrder: 'ಆರ್ಡರ್ ಮಾಡಿ',
+    addedToCart: 'ಕಾರ್ಟ್‌ಗೆ ಸೇರಿಸಲಾಗಿದೆ',
+    addedToCartDesc: (name: string) => `${name} ನಿಮ್ಮ ಕಾರ್ಟ್‌ಗೆ ಸೇರಿಸಲಾಗಿದೆ.`,
+    orderPlaced: 'ಆರ್ಡರ್ ಆಗಿದೆ!',
+    orderPlacedDesc: (count: number, total: string) => `ನಿಮ್ಮ ${count} ವಸ್ತು(ಗಳ) ಆರ್ಡರ್ ಯಶಸ್ವಿಯಾಗಿ ಮಾಡಲಾಗಿದೆ. ಒಟ್ಟು: ₹${total}`,
+    emptyCartError: 'ಖಾಲಿ ಕಾರ್ಟ್',
+    emptyCartErrorDesc: 'ಆರ್ಡರ್ ಮಾಡುವ ಮೊದಲು ದಯವಿಟ್ಟು ನಿಮ್ಮ ಕಾರ್ಟ್‌ಗೆ ವಸ್ತುಗಳನ್ನು ಸೇರಿಸಿ.',
+  }
+};
+
+
 export function FertilizerOrderSystem() {
   const [cart, setCart] = useState<CartItem[]>([]);
+  const [language, setLanguage] = useState<'en' | 'kn'>('en');
+  const [isTranslating, setIsTranslating] = useState(false);
+  const [translatedFertilizers, setTranslatedFertilizers] = useState<Fertilizer[] | null>(null);
   const { toast } = useToast();
+
+  const handleLanguageToggle = async () => {
+    if (language === 'en') {
+      if (!translatedFertilizers) {
+        setIsTranslating(true);
+        try {
+          const translations = await Promise.all(
+            initialFertilizers.map(async (f) => {
+              const [nameRes, descRes] = await Promise.all([
+                translateTextAction({ text: f.name, targetLanguage: 'kn' }),
+                translateTextAction({ text: f.description, targetLanguage: 'kn' })
+              ]);
+              if (!nameRes.success || !descRes.success) {
+                throw new Error(`Failed to translate ${f.name}`);
+              }
+              return {
+                ...f,
+                name: nameRes.data!.translatedText,
+                description: descRes.data!.translatedText,
+              };
+            })
+          );
+          setTranslatedFertilizers(translations);
+        } catch (error) {
+          console.error("Translation failed", error);
+          toast({ variant: 'destructive', title: "Translation Error", description: "Could not translate content."});
+          setIsTranslating(false);
+          return;
+        }
+      }
+      setLanguage('kn');
+      setIsTranslating(false);
+    } else {
+      setLanguage('en');
+    }
+  };
+
+  const currentFertilizers = language === 'kn' && translatedFertilizers ? translatedFertilizers : initialFertilizers;
+  const currentUiText = uiText[language];
 
   const addToCart = (productName: string, price: number) => {
     setCart(prevCart => {
@@ -73,8 +154,8 @@ export function FertilizerOrderSystem() {
       return [...prevCart, { name: productName, quantity: 1, price }];
     });
      toast({
-      title: "Added to Cart",
-      description: `${productName} has been added to your cart.`,
+      title: currentUiText.addedToCart,
+      description: currentUiText.addedToCartDesc(productName),
     });
   };
   
@@ -98,14 +179,15 @@ export function FertilizerOrderSystem() {
     if (cart.length === 0) {
          toast({
             variant: "destructive",
-            title: "Empty Cart",
-            description: "Please add items to your cart before placing an order.",
+            title: currentUiText.emptyCartError,
+            description: currentUiText.emptyCartErrorDesc,
         });
         return;
     }
+    const total = getTotal();
     toast({
-        title: "Order Placed!",
-        description: `Your order for ${cart.length} item(s) has been successfully placed. Total: $${getTotal()}`,
+        title: currentUiText.orderPlaced,
+        description: currentUiText.orderPlacedDesc(cart.length, total),
     });
     setCart([]);
   }
@@ -115,11 +197,18 @@ export function FertilizerOrderSystem() {
         <div className="lg:col-span-2">
             <Card>
                 <CardHeader>
-                    <CardTitle>Fertilizer Marketplace</CardTitle>
-                    <CardDescription>Browse our selection of high-quality fertilizers and place your order.</CardDescription>
+                    <div className="flex justify-between items-center">
+                        <div>
+                            <CardTitle>{currentUiText.marketplaceTitle}</CardTitle>
+                            <CardDescription>{currentUiText.marketplaceDescription}</CardDescription>
+                        </div>
+                        <Button variant="outline" size="icon" onClick={handleLanguageToggle} disabled={isTranslating} title={language === 'en' ? "Switch to Kannada" : "Switch to English"}>
+                            {isTranslating ? <Loader2 className="animate-spin" /> : <Languages />}
+                        </Button>
+                    </div>
                 </CardHeader>
                 <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    {fertilizers.map((fertilizer) => (
+                    {currentFertilizers.map((fertilizer, index) => (
                         <Card key={fertilizer.name} className="flex flex-col">
                             <CardHeader className="p-0">
                                 <div className="relative w-full h-48">
@@ -133,10 +222,10 @@ export function FertilizerOrderSystem() {
                                 <p className="text-sm text-muted-foreground">{fertilizer.description}</p>
                             </CardContent>
                             <CardFooter className="p-4 pt-0 flex justify-between items-center">
-                                <p className="text-xl font-bold text-primary">${fertilizer.price.toFixed(2)}</p>
+                                <p className="text-xl font-bold text-primary">₹{fertilizer.price.toFixed(2)}</p>
                                 <Button onClick={() => addToCart(fertilizer.name, fertilizer.price)}>
                                     <ShoppingCart className="mr-2 h-4 w-4"/>
-                                    Add to Cart
+                                    {currentUiText.addToCart}
                                 </Button>
                             </CardFooter>
                         </Card>
@@ -147,19 +236,19 @@ export function FertilizerOrderSystem() {
         <div className="lg:col-span-1 sticky top-24">
             <Card>
                 <CardHeader>
-                    <CardTitle>Your Order</CardTitle>
-                    <CardDescription>Review items and place your order.</CardDescription>
+                    <CardTitle>{currentUiText.orderTitle}</CardTitle>
+                    <CardDescription>{currentUiText.orderDescription}</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4">
                     {cart.length === 0 ? (
-                        <p className="text-muted-foreground text-center py-8">Your cart is empty.</p>
+                        <p className="text-muted-foreground text-center py-8">{currentUiText.emptyCart}</p>
                     ) : (
                         <div className="space-y-2">
                             {cart.map(item => (
                                 <div key={item.name} className="flex justify-between items-center">
                                     <div>
                                         <p className="font-semibold">{item.name}</p>
-                                        <p className="text-sm text-muted-foreground">${item.price.toFixed(2)}</p>
+                                        <p className="text-sm text-muted-foreground">₹{item.price.toFixed(2)}</p>
                                     </div>
                                     <div className="flex items-center gap-2">
                                         <Button variant="outline" size="icon" className="h-6 w-6" onClick={() => updateQuantity(item.name, item.quantity - 1)}><Minus className="h-3 w-3"/></Button>
@@ -173,11 +262,11 @@ export function FertilizerOrderSystem() {
                 </CardContent>
                 <CardFooter className="flex flex-col gap-4">
                     <div className="w-full flex justify-between font-bold text-lg">
-                        <span>Total</span>
-                        <span>${getTotal()}</span>
+                        <span>{currentUiText.total}</span>
+                        <span>₹{getTotal()}</span>
                     </div>
                     <Button className="w-full" size="lg" style={{backgroundColor: 'var(--accent)', color: 'var(--accent-foreground)'}} onClick={handlePlaceOrder}>
-                        Place Order
+                        {currentUiText.placeOrder}
                     </Button>
                 </CardFooter>
             </Card>
