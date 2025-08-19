@@ -4,7 +4,7 @@ import * as React from "react"
 import { Slot } from "@radix-ui/react-slot"
 import { useIsMobile } from "@/hooks/use-mobile"
 import { cn } from "@/lib/utils"
-import { Sheet, SheetContent } from "@/components/ui/sheet"
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet"
 import { TooltipProvider } from "@/components/ui/tooltip"
 
 const SIDEBAR_COOKIE_NAME = "sidebar_state"
@@ -162,6 +162,9 @@ const Sidebar = React.forwardRef<
                     style={{'--sidebar-width-mobile': SIDEBAR_WIDTH_MOBILE} as React.CSSProperties}
                     showClose={false}
                 >
+                    <SheetHeader className="hidden">
+                        <SheetTitle>AI Assistant</SheetTitle>
+                    </SheetHeader>
                     {children}
                 </SheetContent>
             </Sheet>
@@ -191,7 +194,7 @@ Sidebar.displayName = "Sidebar";
 const SidebarTrigger = React.forwardRef<
   React.ElementRef<typeof Slot>,
   React.ComponentProps<typeof Slot> & { asChild?: boolean }
->(({ asChild = false, ...props }, ref) => {
+>(({ asChild = true, ...props }, ref) => {
   const { toggleSidebar } = useSidebar()
   const Comp = asChild ? Slot : "button"
 
