@@ -63,7 +63,7 @@ type Fertilizer = typeof initialFertilizers[0];
 
 const uiText = {
   en: {
-    marketplaceTitle: 'Fertilizer Marketplace',
+    marketplaceTitle: 'Fertilizer Procurement from Vendors and Companies',
     marketplaceDescription: 'Browse our selection of high-quality fertilizers and place your order.',
     addToCart: 'Add to Cart',
     orderTitle: 'Your Order',
@@ -79,7 +79,7 @@ const uiText = {
     emptyCartErrorDesc: 'Please add items to your cart before placing an order.',
   },
   kn: {
-    marketplaceTitle: 'ಗೊಬ್ಬರ ಮಾರುಕಟ್ಟೆ',
+    marketplaceTitle: 'ಮಾರಾಟಗಾರರು ಮತ್ತು ಕಂಪನಿಗಳಿಂದ ಗೊಬ್ಬರ ಸಂಗ್ರಹಣೆ',
     marketplaceDescription: 'ನಮ್ಮ ಉತ್ತಮ-ಗುಣಮಟ್ಟದ ಗೊಬ್ಬರಗಳ ಆಯ್ಕೆಯನ್ನು ಬ್ರೌಸ್ ಮಾಡಿ ಮತ್ತು ನಿಮ್ಮ ಆರ್ಡರ್ ಮಾಡಿ.',
     addToCart: 'ಕಾರ್ಟ್‌ಗೆ ಸೇರಿಸಿ',
     orderTitle: 'ನಿಮ್ಮ ಆರ್ಡರ್',
@@ -282,5 +282,3 @@ export function FertilizerOrderSystem() {
     </div>
   );
 }
-
-    
