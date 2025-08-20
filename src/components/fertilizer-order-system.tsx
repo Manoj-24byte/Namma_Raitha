@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
 import { ShoppingCart, Plus, Minus, Languages, Loader2 } from 'lucide-react';
 import { translateTextAction } from '@/app/actions';
+import { Badge } from './ui/badge';
 
 const initialFertilizers = [
   {
@@ -14,42 +15,48 @@ const initialFertilizers = [
     description: 'Promotes leafy growth, ideal for vegetables and lawns. 46-0-0 NPK ratio.',
     price: 270,
     image: 'https://placehold.co/600x400.png',
-    dataAiHint: 'fertilizer bag'
+    dataAiHint: 'fertilizer bag',
+    vendor: 'CropMax Solutions'
   },
   {
     name: 'Phosphorus Boost (DAP)',
     description: 'Essential for root development and flowering. Diammonium Phosphate.',
     price: 1350,
     image: 'https://placehold.co/600x400.png',
-    dataAiHint: 'fertilizer pellets'
+    dataAiHint: 'fertilizer pellets',
+    vendor: 'AgriGrow Inc.'
   },
   {
     name: 'Potassium Sulphate (SOP)',
     description: 'Improves overall plant health, fruit quality, and stress resistance.',
     price: 2500,
     image: 'https://placehold.co/600x400.png',
-    dataAiHint: 'white powder'
+    dataAiHint: 'white powder',
+    vendor: 'Harvest Yield Ltd.'
   },
   {
     name: 'Balanced All-Purpose 10-10-10',
     description: 'A versatile fertilizer for gardens, flowers, and trees.',
     price: 1200,
     image: 'https://placehold.co/600x400.png',
-    dataAiHint: 'garden fertilizer'
+    dataAiHint: 'garden fertilizer',
+    vendor: 'SoilSavvy Co.'
   },
   {
     name: 'Organic Compost Blend',
     description: 'Enriches soil with essential organic matter and micronutrients.',
     price: 950,
     image: 'https://placehold.co/600x400.png',
-    dataAiHint: 'rich soil'
+    dataAiHint: 'rich soil',
+    vendor: 'GreenEarth Organics'
   },
   {
     name: 'Micronutrient Mix',
     description: 'Contains Iron, Zinc, and Manganese to correct deficiencies.',
     price: 800,
     image: 'https://placehold.co/600x400.png',
-    dataAiHint: 'gardening tools'
+    dataAiHint: 'gardening tools',
+    vendor: 'AgriGrow Inc.'
   }
 ];
 
@@ -77,6 +84,7 @@ const uiText = {
     orderPlacedDesc: (count: number, total: string) => `Your order for ${count} item(s) has been successfully placed. Total: ${total}`,
     emptyCartError: 'Empty Cart',
     emptyCartErrorDesc: 'Please add items to your cart before placing an order.',
+    vendor: 'Vendor',
   },
   kn: {
     marketplaceTitle: 'ಮಾರಾಟಗಾರರು ಮತ್ತು ಕಂಪನಿಗಳಿಂದ ಗೊಬ್ಬರ ಸಂಗ್ರಹಣೆ',
@@ -93,6 +101,7 @@ const uiText = {
     orderPlacedDesc: (count: number, total: string) => `ನಿಮ್ಮ ${count} ವಸ್ತು(ಗಳ) ಆರ್ಡರ್ ಯಶಸ್ವಿಯಾಗಿ ಮಾಡಲಾಗಿದೆ. ಒಟ್ಟು: ${total}`,
     emptyCartError: 'ಖಾಲಿ ಕಾರ್ಟ್',
     emptyCartErrorDesc: 'ಆರ್ಡರ್ ಮಾಡುವ ಮೊದಲು ದಯವಿಟ್ಟು ನಿಮ್ಮ ಕಾರ್ಟ್‌ಗೆ ವಸ್ತುಗಳನ್ನು ಸೇರಿಸಿ.',
+    vendor: 'ಮಾರಾಟಗಾರ',
   }
 };
 
@@ -111,17 +120,19 @@ export function FertilizerOrderSystem() {
         try {
           const translations = await Promise.all(
             initialFertilizers.map(async (f) => {
-              const [nameRes, descRes] = await Promise.all([
+              const [nameRes, descRes, vendorRes] = await Promise.all([
                 translateTextAction({ text: f.name, targetLanguage: 'kn' }),
-                translateTextAction({ text: f.description, targetLanguage: 'kn' })
+                translateTextAction({ text: f.description, targetLanguage: 'kn' }),
+                translateTextAction({ text: f.vendor, targetLanguage: 'kn' })
               ]);
-              if (!nameRes.success || !descRes.success) {
+              if (!nameRes.success || !descRes.success || !vendorRes.success) {
                 throw new Error(`Failed to translate ${f.name}`);
               }
               return {
                 ...f,
                 name: nameRes.data!.translatedText,
                 description: descRes.data!.translatedText,
+                vendor: vendorRes.data!.translatedText,
               };
             })
           );
@@ -224,6 +235,7 @@ export function FertilizerOrderSystem() {
                                 </div>
                                 <div className="p-4">
                                      <CardTitle className="text-lg">{fertilizer.name}</CardTitle>
+                                     <Badge variant="secondary">{currentUiText.vendor}: {fertilizer.vendor}</Badge>
                                 </div>
                             </CardHeader>
                             <CardContent className="flex-grow p-4 pt-0">
@@ -282,3 +294,5 @@ export function FertilizerOrderSystem() {
     </div>
   );
 }
+
+    
