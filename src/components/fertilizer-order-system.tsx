@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -144,27 +145,28 @@ export function FertilizerOrderSystem() {
                 translateTextAction({ text: f.description, targetLanguage: 'kn' }),
                 translateTextAction({ text: f.vendor, targetLanguage: 'kn' })
               ]);
-              if (!nameRes.success || !descRes.success || !vendorRes.success) {
-                throw new Error(`Failed to translate ${f.name}`);
-              }
+              
+              if (!nameRes.success) console.error(`Failed to translate name: ${f.name}`);
+              if (!descRes.success) console.error(`Failed to translate description for: ${f.name}`);
+              if (!vendorRes.success) console.error(`Failed to translate vendor for: ${f.name}`);
+
               return {
                 ...f,
-                name: nameRes.data!.translatedText,
-                description: descRes.data!.translatedText,
-                vendor: vendorRes.data!.translatedText,
+                name: nameRes.success ? nameRes.data!.translatedText : f.name,
+                description: descRes.success ? descRes.data!.translatedText : f.description,
+                vendor: vendorRes.success ? vendorRes.data!.translatedText : f.vendor,
               };
             })
           );
           setTranslatedFertilizers(translations);
         } catch (error) {
           console.error("Translation failed", error);
-          toast({ variant: 'destructive', title: "Translation Error", description: "Could not translate content."});
-          setIsTranslating(false);
-          return;
+          toast({ variant: 'destructive', title: "Translation Error", description: "Could not translate all content."});
+        } finally {
+            setIsTranslating(false);
         }
       }
       setLanguage('kn');
-      setIsTranslating(false);
     } else {
       setLanguage('en');
     }
@@ -380,3 +382,4 @@ export function FertilizerOrderSystem() {
     </>
   );
 }
+ 
