@@ -146,10 +146,6 @@ export function FertilizerOrderSystem() {
                 translateTextAction({ text: f.vendor, targetLanguage: 'kn' })
               ]);
               
-              if (!nameRes.success) console.error(`Failed to translate name: ${f.name}`);
-              if (!descRes.success) console.error(`Failed to translate description for: ${f.name}`);
-              if (!vendorRes.success) console.error(`Failed to translate vendor for: ${f.name}`);
-
               return {
                 ...f,
                 name: nameRes.success ? nameRes.data!.translatedText : f.name,
@@ -383,3 +379,4 @@ export function FertilizerOrderSystem() {
   );
 }
  
+    
