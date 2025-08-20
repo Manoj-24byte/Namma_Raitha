@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type ChangeEvent, type FormEvent, useEffect, useRef } from 'react';
+import { useState, type ChangeEvent, type FormEvent, useEffect, useRef, useCallback } from 'react';
 import { UploadCloud, Mic, Loader2, Waves, Send, Leaf } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -40,58 +40,16 @@ export function AIAssistant() {
     }
   }, [messages]);
 
-  useEffect(() => {
-    if ('SpeechRecognition' in window || 'webkitSpeechRecognition' in window) {
-      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-      const recognition = new SpeechRecognition();
-      recognition.continuous = false;
-      recognition.lang = 'en-US';
-
-      recognition.onresult = async (event: any) => {
-        const transcript = event.results[0][0].transcript;
-        addMessage('user', transcript);
-        await handleTextQuerySubmit(transcript);
-        setIsListening(false);
-      };
-
-      recognition.onerror = (event: any) => {
-        console.error('Speech recognition error', event.error);
-        toast({ variant: "destructive", title: "Voice Error", description: `An error occurred: ${event.error}` });
-        setIsListening(false);
-      };
-
-      recognition.onend = () => {
-        setIsListening(false);
-      };
-      recognitionRef.current = recognition;
-    }
-  }, [toast]);
-
-  const addMessage = (type: Message['type'], content: Message['content']) => {
+  const addMessage = useCallback((type: Message['type'], content: Message['content']) => {
     setMessages(prev => [...prev, { type, content }]);
-  };
-  
-  const handleVoiceQuery = () => {
-    if (recognitionRef.current) {
-        if (isListening) {
-            recognitionRef.current.stop();
-        } else {
-            setIsListening(true);
-            recognitionRef.current.start();
-        }
-    } else {
-      toast({
-        variant: 'destructive',
-        title: 'Voice Recognition Not Supported',
-        description: 'Your browser does not support speech recognition.',
-      });
-    }
-  };
+  }, []);
 
-  const handleTextQuerySubmit = async (query: string) => {
+  const handleTextQuerySubmit = useCallback(async (query: string) => {
     if (!query.trim()) return;
 
     setIsLoading(true);
+    addMessage('user', query);
+    setTextQuery('');
     
     try {
       const response = await getTextQueryAction({ query, userLocation: 'Bengaluru, India' });
@@ -112,35 +70,61 @@ export function AIAssistant() {
       addMessage('bot', 'An unexpected error occurred.');
     } finally {
       setIsLoading(false);
-      setTextQuery('');
     }
-  }
+  }, [addMessage]);
 
-  const handleTextFormSubmit = async (event: FormEvent) => {
+  useEffect(() => {
+    if ('SpeechRecognition' in window || 'webkitSpeechRecognition' in window) {
+      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+      const recognition = new SpeechRecognition();
+      recognition.continuous = false;
+      recognition.lang = 'en-US';
+
+      recognition.onresult = (event: any) => {
+        const transcript = event.results[0][0].transcript;
+        handleTextQuerySubmit(transcript);
+      };
+
+      recognition.onerror = (event: any) => {
+        console.error('Speech recognition error', event.error);
+        toast({ variant: "destructive", title: "Voice Error", description: `An error occurred: ${event.error}` });
+        setIsListening(false);
+      };
+
+      recognition.onend = () => {
+        setIsListening(false);
+      };
+      recognitionRef.current = recognition;
+    }
+  }, [toast, handleTextQuerySubmit]);
+
+  
+  const handleVoiceQuery = useCallback(() => {
+    if (recognitionRef.current) {
+        if (isListening) {
+            recognitionRef.current.stop();
+        } else {
+            setIsListening(true);
+            recognitionRef.current.start();
+        }
+    } else {
+      toast({
+        variant: 'destructive',
+        title: 'Voice Recognition Not Supported',
+        description: 'Your browser does not support speech recognition.',
+      });
+    }
+  }, [isListening, toast]);
+
+  const handleTextFormSubmit = useCallback(async (event: FormEvent) => {
     event.preventDefault();
     if (!textQuery.trim()) return;
-    addMessage('user', textQuery);
     await handleTextQuerySubmit(textQuery);
-  };
+  }, [textQuery, handleTextQuerySubmit]);
 
-  const handleFileChange = async (event: ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    if (file) {
-      const reader = new FileReader();
-      reader.onloadend = async () => {
-        const dataUri = reader.result as string;
-        addMessage('user', `Uploaded an image for diagnosis.`);
-        await handleDiagnose(dataUri);
-      };
-      reader.readAsDataURL(file);
-    }
-     if (fileInputRef.current) {
-      fileInputRef.current.value = '';
-    }
-  };
-
-  const handleDiagnose = async (photoDataUri: string) => {
+  const handleDiagnose = useCallback(async (photoDataUri: string) => {
     setIsLoading(true);
+    addMessage('user', `Uploaded an image for diagnosis.`);
 
     try {
       const imageDiagnosisResponse = await diagnoseImageAction({ photoDataUri });
@@ -177,8 +161,23 @@ export function AIAssistant() {
     } finally {
         setIsLoading(false);
     }
-  };
-  
+  }, [addMessage]);
+
+  const handleFileChange = useCallback(async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (file) {
+      const reader = new FileReader();
+      reader.onloadend = async () => {
+        const dataUri = reader.result as string;
+        await handleDiagnose(dataUri);
+      };
+      reader.readAsDataURL(file);
+    }
+     if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
+  }, [handleDiagnose]);
+
   return (
     <div className="flex flex-col h-full bg-card text-card-foreground">
         <header className="p-4 border-b flex items-center justify-between sticky top-0 bg-card z-10">
