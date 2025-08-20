@@ -268,7 +268,7 @@ export function FertilizerOrderSystem() {
                         <Card key={fertilizer.name} className="flex flex-col cursor-pointer hover:shadow-lg transition-shadow" onClick={() => handleProductClick(fertilizer)}>
                             <CardHeader className="p-0">
                                 <div className="relative w-full h-48">
-                                    <Image src={fertilizer.image} alt={fertilizer.name} layout="fill" objectFit="cover" className="rounded-t-lg" data-ai-hint={fertilizer.dataAiHint} />
+                                    <Image src={fertilizer.image} alt={fertilizer.name} fill className="object-cover rounded-t-lg" data-ai-hint={fertilizer.dataAiHint} />
                                 </div>
                                 <div className="p-4">
                                      <CardTitle className="text-lg">{fertilizer.name}</CardTitle>
@@ -339,7 +339,7 @@ export function FertilizerOrderSystem() {
             </DialogHeader>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6 py-4">
                 <div className="relative w-full h-64 rounded-lg overflow-hidden">
-                    <Image src={selectedFertilizer.image} alt={selectedFertilizer.name} layout="fill" objectFit="cover" data-ai-hint={selectedFertilizer.dataAiHint} />
+                    <Image src={selectedFertilizer.image} alt={selectedFertilizer.name} fill className="object-cover" data-ai-hint={selectedFertilizer.dataAiHint} />
                 </div>
                 <div className="space-y-4">
                     {isLoadingGuideline ? (
@@ -378,5 +378,5 @@ export function FertilizerOrderSystem() {
     </>
   );
 }
- 
+    
     
