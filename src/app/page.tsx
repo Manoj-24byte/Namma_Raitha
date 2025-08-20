@@ -1,3 +1,4 @@
+
 import { FertilizerOrderSystem } from '@/components/fertilizer-order-system';
 
 export default function Home() {

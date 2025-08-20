@@ -6,16 +6,17 @@ import Image from 'next/image';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
-import { ShoppingCart, Plus, Minus, Languages, Loader2, Info, X, Trash2 } from 'lucide-react';
+import { ShoppingCart, Languages, Loader2 } from 'lucide-react';
 import { translateTextAction, getUsageGuidelinesAction } from '@/app/actions';
 import { Badge } from './ui/badge';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import type { Guideline } from '@/lib/guidelines-db';
 import { Skeleton } from './ui/skeleton';
-import { Separator } from './ui/separator';
+import { useCart } from './cart-sheet';
 
 const initialFertilizers = [
   {
+    id: 'fert-1',
     name: 'Nitrogen-Rich Urea',
     description: 'Promotes leafy growth, ideal for vegetables and lawns. 46-0-0 NPK ratio.',
     price: 270,
@@ -25,6 +26,7 @@ const initialFertilizers = [
     guidelineId: '1'
   },
   {
+    id: 'fert-2',
     name: 'Phosphorus Boost (DAP)',
     description: 'Essential for root development and flowering. Diammonium Phosphate.',
     price: 1350,
@@ -34,6 +36,7 @@ const initialFertilizers = [
     guidelineId: '4'
   },
   {
+    id: 'fert-3',
     name: 'Potassium Sulphate (SOP)',
     description: 'Improves overall plant health, fruit quality, and stress resistance.',
     price: 2500,
@@ -43,6 +46,7 @@ const initialFertilizers = [
     guidelineId: '1' // Placeholder, assuming similar guidelines to Urea for now
   },
   {
+    id: 'fert-4',
     name: 'Balanced All-Purpose 10-10-10',
     description: 'A versatile fertilizer for gardens, flowers, and trees.',
     price: 1200,
@@ -52,6 +56,7 @@ const initialFertilizers = [
     guidelineId: '1' // Placeholder
   },
   {
+    id: 'fert-5',
     name: 'Organic Compost Blend',
     description: 'Enriches soil with essential organic matter and micronutrients.',
     price: 950,
@@ -61,6 +66,7 @@ const initialFertilizers = [
     guidelineId: '1' // Placeholder
   },
   {
+    id: 'fert-6',
     name: 'Micronutrient Mix',
     description: 'Contains Iron, Zinc, and Manganese to correct deficiencies.',
     price: 800,
@@ -71,12 +77,6 @@ const initialFertilizers = [
   }
 ];
 
-type CartItem = {
-  name: string;
-  quantity: number;
-  price: number;
-};
-
 type Fertilizer = typeof initialFertilizers[0];
 
 const uiText = {
@@ -84,72 +84,42 @@ const uiText = {
     marketplaceTitle: 'Fertilizer Procurement from Vendors and Companies',
     marketplaceDescription: 'Browse our selection of high-quality fertilizers and place your order. Click on a product for more details.',
     addToCart: 'Add to Cart',
-    orderTitle: 'Your Order',
-    orderDescription: 'Review items and proceed to checkout.',
-    emptyCart: 'Your cart is empty.',
-    total: 'Total',
-    placeOrder: 'Place Order',
     addedToCart: 'Added to Cart',
     addedToCartDesc: (name: string) => `${name} has been added to your cart.`,
-    orderPlaced: 'Order Placed!',
-    orderPlacedDesc: (count: number, total: string) => `Your order for ${count} item(s) has been successfully placed. Total: ${total}`,
-    emptyCartError: 'Empty Cart',
-    emptyCartErrorDesc: 'Please add items to your cart before placing an order.',
     vendor: 'Vendor',
     usageGuidelines: 'Usage Guidelines',
     safetyPrecautions: 'Safety Precautions',
     applicationRate: 'Application Rate',
-    checkoutTitle: 'Confirm Your Order',
-    checkoutDescription: 'Please review your order details below before confirming payment.',
-    orderSummary: 'Order Summary',
-    confirmAndPay: 'Confirm & Pay',
-    processingPayment: 'Processing Payment...',
   },
   kn: {
     marketplaceTitle: 'ಮಾರಾಟಗಾರರು ಮತ್ತು ಕಂಪನಿಗಳಿಂದ ಗೊಬ್ಬರ ಸಂಗ್ರಹಣೆ',
     marketplaceDescription: 'ನಮ್ಮ ಉತ್ತಮ-ಗುಣಮಟ್ಟದ ಗೊಬ್ಬರಗಳ ಆಯ್ಕೆಯನ್ನು ಬ್ರೌಸ್ ಮಾಡಿ ಮತ್ತು ನಿಮ್ಮ ಆರ್ಡರ್ ಮಾಡಿ. ಹೆಚ್ಚಿನ ವಿವರಗಳಿಗಾಗಿ ಉತ್ಪನ್ನದ ಮೇಲೆ ಕ್ಲಿಕ್ ಮಾಡಿ.',
     addToCart: 'ಕಾರ್ಟ್‌ಗೆ ಸೇರಿಸಿ',
-    orderTitle: 'ನಿಮ್ಮ ಆರ್ಡರ್',
-    orderDescription: 'ವಸ್ತುಗಳನ್ನು ಪರಿಶೀಲಿಸಿ ಮತ್ತು ಚೆಕ್‌ಔಟ್‌ಗೆ ಮುಂದುವರಿಯಿರಿ.',
-    emptyCart: 'ನಿಮ್ಮ ಕಾರ್ಟ್ ಖಾಲಿಯಾಗಿದೆ.',
-    total: 'ಒಟ್ಟು',
-    placeOrder: 'ಆರ್ಡರ್ ಮಾಡಿ',
     addedToCart: 'ಕಾರ್ಟ್‌ಗೆ ಸೇರಿಸಲಾಗಿದೆ',
     addedToCartDesc: (name: string) => `${name} ನಿಮ್ಮ ಕಾರ್ಟ್‌ಗೆ ಸೇರಿಸಲಾಗಿದೆ.`,
-    orderPlaced: 'ಆರ್ಡರ್ ಆಗಿದೆ!',
-    orderPlacedDesc: (count: number, total: string) => `ನಿಮ್ಮ ${count} ವಸ್ತು(ಗಳ) ಆರ್ಡರ್ ಯಶಸ್ವಿಯಾಗಿ ಮಾಡಲಾಗಿದೆ. ಒಟ್ಟು: ${total}`,
-    emptyCartError: 'ಖಾಲಿ ಕಾರ್ಟ್',
-    emptyCartErrorDesc: 'ಆರ್ಡರ್ ಮಾಡುವ ಮೊದಲು ದಯವಿಟ್ಟು ನಿಮ್ಮ ಕಾರ್ಟ್‌ಗೆ ವಸ್ತುಗಳನ್ನು ಸೇರಿಸಿ.',
     vendor: 'ಮಾರಾಟಗಾರ',
     usageGuidelines: 'ಬಳಕೆಯ ಮಾರ್ಗಸೂಚಿಗಳು',
     safetyPrecautions: 'ಸುರಕ್ಷತಾ ಮುನ್ನೆಚ್ಚರಿಕೆಗಳು',
     applicationRate: 'ಅಪ್ಲಿಕೇಶನ್ ದರ',
-    checkoutTitle: 'ನಿಮ್ಮ ಆರ್ಡರ್ ಅನ್ನು ಖಚಿತಪಡಿಸಿ',
-    checkoutDescription: 'ಪಾವತಿಯನ್ನು ಖಚಿತಪಡಿಸುವ ಮೊದಲು ದಯವಿಟ್ಟು ನಿಮ್ಮ ಆರ್ಡರ್ ವಿವರಗಳನ್ನು ಕೆಳಗೆ ಪರಿಶೀಲಿಸಿ.',
-    orderSummary: 'ಆರ್ಡರ್ ಸಾರಾಂಶ',
-    confirmAndPay: 'ಖಚಿತಪಡಿಸಿ ಮತ್ತು ಪಾವತಿಸಿ',
-    processingPayment: 'ಪಾವತಿಯನ್ನು ಪ್ರಕ್ರಿಯೆಗೊಳಿಸಲಾಗುತ್ತಿದೆ...',
   }
 };
 
 
 export function FertilizerOrderSystem() {
-  const [cart, setCart] = useState<CartItem[]>([]);
+  const { addToCart } = useCart();
   const [language, setLanguage] = useState<'en' | 'kn'>('en');
   const [isTranslating, setIsTranslating] = useState(false);
   const [translatedFertilizers, setTranslatedFertilizers] = useState<Fertilizer[] | null>(null);
   const [selectedFertilizer, setSelectedFertilizer] = useState<Fertilizer | null>(null);
   const [guideline, setGuideline] = useState<Guideline | null>(null);
   const [isLoadingGuideline, setIsLoadingGuideline] = useState(false);
-  const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
-  const [isProcessingPayment, setIsProcessingPayment] = useState(false);
-
   const { toast } = useToast();
 
   const handleLanguageToggle = async () => {
     const newLang = language === 'en' ? 'kn' : 'en';
     if (newLang === 'en') {
       setLanguage('en');
+      setTranslatedFertilizers(null);
       return;
     }
 
@@ -208,69 +178,20 @@ export function FertilizerOrderSystem() {
       maximumFractionDigits: 2,
     }).format(amount)}`;
   }
-
-  const addToCart = (productName: string, price: number) => {
-    setCart(prevCart => {
-      const existingItem = prevCart.find(item => item.name === productName);
-      if (existingItem) {
-        return prevCart.map(item =>
-          item.name === productName ? { ...item, quantity: item.quantity + 1 } : item
-        );
-      }
-      return [...prevCart, { name: productName, quantity: 1, price }];
+  
+  const handleAddToCart = (product: Fertilizer) => {
+    addToCart({
+      id: product.id,
+      name: product.name,
+      price: product.price,
+      image: product.image,
+      quantity: 1,
     });
      toast({
       title: currentUiText.addedToCart,
-      description: currentUiText.addedToCartDesc(productName),
+      description: currentUiText.addedToCartDesc(product.name),
     });
   };
-  
-  const updateQuantity = (productName: string, newQuantity: number) => {
-    if (newQuantity <= 0) {
-      setCart(prevCart => prevCart.filter(item => item.name !== productName));
-    } else {
-      setCart(prevCart =>
-        prevCart.map(item =>
-          item.name === productName ? { ...item, quantity: newQuantity } : item
-        )
-      );
-    }
-  };
-  
-  const removeFromCart = (productName: string) => {
-    setCart(prevCart => prevCart.filter(item => item.name !== productName));
-  }
-
-  const getTotal = () => {
-    const total = cart.reduce((total, item) => total + item.price * item.quantity, 0);
-    return total;
-  };
-  
-  const handleCheckout = () => {
-    if (cart.length === 0) {
-         toast({
-            variant: "destructive",
-            title: currentUiText.emptyCartError,
-            description: currentUiText.emptyCartErrorDesc,
-        });
-        return;
-    }
-    setIsCheckoutOpen(true);
-  }
-
-  const handleConfirmPayment = () => {
-    setIsProcessingPayment(true);
-    // Simulate payment processing
-    setTimeout(() => {
-        setIsProcessingPayment(false);
-        setIsCheckoutOpen(false);
-        toast({
-            title: currentUiText.orderPlaced,
-            description: currentUiText.orderPlacedDesc(cart.length, formatCurrency(getTotal())),
-        });
-        setCart([]);
-    }, 2000);
-  }
   
   const renderGuidelineList = (items: string[]) => (
     <ul className="list-disc pl-5 space-y-1 text-sm text-muted-foreground">
@@ -280,86 +201,47 @@ export function FertilizerOrderSystem() {
 
   return (
     <>
-    <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 items-start">
-        <div className="lg:col-span-2">
-            <Card>
-                <CardHeader>
-                    <div className="flex justify-between items-center">
-                        <div>
-                            <CardTitle>{currentUiText.marketplaceTitle}</CardTitle>
-                            <CardDescription>{currentUiText.marketplaceDescription}</CardDescription>
-                        </div>
-                        <Button variant="outline" size="icon" onClick={handleLanguageToggle} disabled={isTranslating} title={language === 'en' ? "Switch to Kannada" : "Switch to English"}>
-                            {isTranslating ? <Loader2 className="animate-spin" /> : <Languages />}
-                        </Button>
+    <div>
+        <Card>
+            <CardHeader>
+                <div className="flex justify-between items-center">
+                    <div>
+                        <CardTitle>{currentUiText.marketplaceTitle}</CardTitle>
+                        <CardDescription>{currentUiText.marketplaceDescription}</CardDescription>
                     </div>
-                </CardHeader>
-                <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    {currentFertilizers.map((fertilizer) => (
-                        <Card key={fertilizer.name} className="flex flex-col cursor-pointer hover:shadow-lg transition-shadow" onClick={() => handleProductClick(fertilizer)}>
-                            <CardHeader className="p-0">
-                                <div className="relative w-full h-48">
-                                    <Image src={fertilizer.image} alt={fertilizer.name} fill className="object-cover rounded-t-lg" data-ai-hint={fertilizer.dataAiHint} />
-                                </div>
-                                <div className="p-4">
-                                     <CardTitle className="text-lg">{fertilizer.name}</CardTitle>
-                                     <Badge variant="secondary">{currentUiText.vendor}: {fertilizer.vendor}</Badge>
-                                </div>
-                            </CardHeader>
-                            <CardContent className="flex-grow p-4 pt-0">
-                                <p className="text-sm text-muted-foreground">{fertilizer.description}</p>
-                            </CardContent>
-                            <CardFooter className="p-4 pt-0 flex justify-between items-center">
-                                <p className="text-xl font-bold text-primary">{formatCurrency(fertilizer.price)}</p>
-                                <Button onClick={(e) => { e.stopPropagation(); addToCart(fertilizer.name, fertilizer.price); }}>
-                                    <ShoppingCart className="mr-2 h-4 w-4"/>
-                                    {currentUiText.addToCart}
-                                </Button>
-                            </CardFooter>
-                        </Card>
-                    ))}
-                </CardContent>
-            </Card>
-        </div>
-        <div className="lg:col-span-1 sticky top-24">
-            <Card>
-                <CardHeader>
-                    <CardTitle>{currentUiText.orderTitle}</CardTitle>
-                    <CardDescription>{currentUiText.orderDescription}</CardDescription>
-                </CardHeader>
-                <CardContent className="space-y-4">
-                    {cart.length === 0 ? (
-                        <p className="text-muted-foreground text-center py-8">{currentUiText.emptyCart}</p>
-                    ) : (
-                        <div className="space-y-4 max-h-96 overflow-y-auto pr-2">
-                            {cart.map(item => (
-                                <div key={item.name} className="flex justify-between items-center">
-                                    <div className="flex-1">
-                                        <p className="font-semibold break-all">{item.name}</p>
-                                        <p className="text-sm text-muted-foreground">{formatCurrency(item.price)}</p>
-                                    </div>
-                                    <div className="flex items-center gap-2">
-                                        <Button variant="outline" size="icon" className="h-6 w-6" onClick={() => updateQuantity(item.name, item.quantity - 1)}><Minus className="h-3 w-3"/></Button>
-                                        <span>{item.quantity}</span>
-                                        <Button variant="outline" size="icon" className="h-6 w-6" onClick={() => updateQuantity(item.name, item.quantity + 1)}><Plus className="h-3 w-3"/></Button>
-                                        <Button variant="ghost" size="icon" className="h-6 w-6 text-destructive" onClick={() => removeFromCart(item.name)}><Trash2 className="h-4 w-4"/></Button>
-                                    </div>
-                                </div>
-                            ))}
-                        </div>
-                    )}
-                </CardContent>
-                <CardFooter className="flex flex-col gap-4 border-t pt-4">
-                    <div className="w-full flex justify-between font-bold text-lg">
-                        <span>{currentUiText.total}</span>
-                        <span>{formatCurrency(getTotal())}</span>
-                    </div>
-                    <Button className="w-full" size="lg" style={{backgroundColor: 'var(--accent)', color: 'var(--accent-foreground)'}} onClick={handleCheckout} disabled={cart.length === 0}>
-                        {currentUiText.placeOrder}
+                    <Button variant="outline" size="icon" onClick={handleLanguageToggle} disabled={isTranslating} title={language === 'en' ? "Switch to Kannada" : "Switch to English"}>
+                        {isTranslating ? <Loader2 className="animate-spin" /> : <Languages />}
                     </Button>
-                </CardFooter>
-            </Card>
-        </div>
+                </div>
+            </CardHeader>
+            <CardContent className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                {currentFertilizers.map((fertilizer) => (
+                    <Card key={fertilizer.id} className="flex flex-col">
+                        <div className="cursor-pointer flex-grow" onClick={() => handleProductClick(fertilizer)}>
+                          <CardHeader className="p-0">
+                              <div className="relative w-full h-48">
+                                  <Image src={fertilizer.image} alt={fertilizer.name} fill className="object-cover rounded-t-lg" data-ai-hint={fertilizer.dataAiHint} />
+                              </div>
+                              <div className="p-4">
+                                   <CardTitle className="text-lg">{fertilizer.name}</CardTitle>
+                                   <Badge variant="secondary">{currentUiText.vendor}: {fertilizer.vendor}</Badge>
+                              </div>
+                          </CardHeader>
+                          <CardContent className="flex-grow p-4 pt-0">
+                              <p className="text-sm text-muted-foreground">{fertilizer.description}</p>
+                          </CardContent>
+                        </div>
+                        <CardFooter className="p-4 pt-0 flex justify-between items-center mt-auto">
+                            <p className="text-xl font-bold text-primary">{formatCurrency(fertilizer.price)}</p>
+                            <Button onClick={() => handleAddToCart(fertilizer)}>
+                                <ShoppingCart className="mr-2 h-4 w-4"/>
+                                {currentUiText.addToCart}
+                            </Button>
+                        </CardFooter>
+                    </Card>
+                ))}
+            </CardContent>
+        </Card>
     </div>
 
     {/* Product Guideline Dialog */}
@@ -407,45 +289,6 @@ export function FertilizerOrderSystem() {
             </div>
             </>
           )}
-        </DialogContent>
-    </Dialog>
-
-    {/* Checkout Dialog */}
-    <Dialog open={isCheckoutOpen} onOpenChange={setIsCheckoutOpen}>
-        <DialogContent>
-            <DialogHeader>
-                <DialogTitle>{currentUiText.checkoutTitle}</DialogTitle>
-                <DialogDescription>{currentUiText.checkoutDescription}</DialogDescription>
-            </DialogHeader>
-            <div className="py-4 space-y-4">
-                <h3 className="text-lg font-medium">{currentUiText.orderSummary}</h3>
-                 <div className="space-y-2 max-h-64 overflow-y-auto pr-2">
-                    {cart.map(item => (
-                        <div key={item.name} className="flex justify-between items-center">
-                            <div>
-                                <p className="font-semibold">{item.name} <span className="text-sm text-muted-foreground">x {item.quantity}</span></p>
-                            </div>
-                            <p className="text-sm">{formatCurrency(item.price * item.quantity)}</p>
-                        </div>
-                    ))}
-                </div>
-                <Separator />
-                <div className="flex justify-between font-bold text-xl">
-                    <span>{currentUiText.total}</span>
-                    <span>{formatCurrency(getTotal())}</span>
-                </div>
-            </div>
-            <DialogFooter>
-                <Button variant="outline" onClick={() => setIsCheckoutOpen(false)} disabled={isProcessingPayment}>Cancel</Button>
-                <Button 
-                    onClick={handleConfirmPayment} 
-                    style={{backgroundColor: 'var(--accent)', color: 'var(--accent-foreground)'}} 
-                    disabled={isProcessingPayment}
-                >
-                    {isProcessingPayment && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                    {isProcessingPayment ? currentUiText.processingPayment : currentUiText.confirmAndPay}
-                </Button>
-            </DialogFooter>
         </DialogContent>
     </Dialog>
     </>
