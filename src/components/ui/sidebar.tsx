@@ -1,3 +1,4 @@
+
 "use client"
 
 import * as React from "react"
@@ -152,6 +153,15 @@ const Sidebar = React.forwardRef<
   React.ComponentProps<"div">
 >(({ className, children, ...props }, ref) => {
     const { isMobile, openMobile, setOpenMobile, state } = useSidebar();
+    const [isClient, setIsClient] = React.useState(false);
+
+    React.useEffect(() => {
+        setIsClient(true);
+    }, []);
+
+    if (!isClient) {
+        return null;
+    }
 
     if (isMobile) {
         return (
@@ -162,8 +172,8 @@ const Sidebar = React.forwardRef<
                     style={{'--sidebar-width-mobile': SIDEBAR_WIDTH_MOBILE} as React.CSSProperties}
                     showClose={false}
                 >
-                    <SheetHeader className="hidden">
-                        <SheetTitle>AI Assistant</SheetTitle>
+                    <SheetHeader>
+                        <SheetTitle className="sr-only">AI Assistant</SheetTitle>
                     </SheetHeader>
                     {children}
                 </SheetContent>
