@@ -65,16 +65,16 @@ export const guidelinesData: Guideline[] = [
     productName: 'Diammonium Phosphate (DAP)',
     category: 'Fertilizer',
     guidelines: [
-        'Best used as a basal dose at the time of sowing or transplanting.',
-        'Incorporate into the soil to a depth of 4-6 inches.',
-        'Ideal for promoting strong root development in young plants.'
+        'ಬಿತ್ತನೆ ಅಥವಾ ನಾಟಿ ಸಮಯದಲ್ಲಿ ತಳದ ಡೋಸ್ ಆಗಿ ಉತ್ತಮವಾಗಿ ಬಳಸಲಾಗುತ್ತದೆ.',
+        'ಮಣ್ಣಿನಲ್ಲಿ 4-6 ಇಂಚು ಆಳಕ್ಕೆ ಸೇರಿಸಿ.',
+        'ಯುವ ಸಸ್ಯಗಳಲ್ಲಿ ಬಲವಾದ ಬೇರಿನ ಬೆಳವಣಿಗೆಯನ್ನು ಉತ್ತೇಜಿಸಲು ಸೂಕ್ತವಾಗಿದೆ.'
     ],
     safety: [
-        'Avoid inhalation of dust.',
-        'Wash hands thoroughly after handling.',
-        'Can cause soil acidification over time; monitor pH levels.'
+        'ಧೂಳನ್ನು ಉಸಿರಾಡುವುದನ್ನು ತಪ್ಪಿಸಿ.',
+        'ಕೈಗಳನ್ನು ಚೆನ್ನಾಗಿ ತೊಳೆಯಿರಿ.',
+        'ಕಾಲಾನಂತರದಲ್ಲಿ ಮಣ್ಣಿನ ಆಮ್ಲೀಕರಣಕ್ಕೆ ಕಾರಣವಾಗಬಹುದು; ಪಿಹೆಚ್ ಮಟ್ಟವನ್ನು ಮೇಲ್ವಿಚಾರಣೆ ಮಾಡಿ.'
     ],
-    applicationRate: '50-100 kg per acre, depending on crop and soil test results.'
+    applicationRate: 'ಬೆಳೆ ಮತ್ತು ಮಣ್ಣಿನ ಪರೀಕ್ಷಾ ಫಲಿತಾಂಶಗಳನ್ನು ಅವಲಂಬಿಸಿ ಎಕರೆಗೆ 50-100 ಕೆ.ಜಿ.'
   },
   {
     id: '5',
