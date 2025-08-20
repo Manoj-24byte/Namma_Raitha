@@ -265,6 +265,16 @@ const SidebarInset = React.forwardRef<
   React.ComponentProps<"div">
 >(({ className, ...props }, ref) => {
     const { state, isMobile } = useSidebar();
+    const [isClient, setIsClient] = React.useState(false);
+
+    React.useEffect(() => {
+        setIsClient(true);
+    }, []);
+
+    if (!isClient) {
+        // Render a placeholder or nothing on the server
+        return <div ref={ref} className={cn("flex-1", className)} {...props} />;
+    }
   
     if (isMobile) {
         return <div ref={ref} className={cn("flex-1", className)} {...props} />;
