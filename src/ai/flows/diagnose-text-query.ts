@@ -32,12 +32,20 @@ export async function diagnoseTextQuery(input: DiagnoseTextQueryInput): Promise<
 
 const prompt = ai.definePrompt({
   name: 'diagnoseTextQueryPrompt',
-  input: {schema: DiagnoseTextQueryInputSchema},
+  input: {schema: z.object({
+    query: z.string(),
+    userLocation: z.string().optional(),
+    retrievedData: z.string().optional(),
+  })},
   output: {schema: DiagnoseTextQueryOutputSchema},
-  prompt: `You are an expert plant pathologist and agronomist. A user has described their plant's symptoms. Based on the query and user location, identify the most likely disease and provide a comprehensive action plan.
+  prompt: `You are an expert plant pathologist and agronomist. A user has described their plant's symptoms. Based on the query, user location, and the provided context from a custom dataset, identify the most likely disease and provide a comprehensive action plan.
 
 User Query: {{{query}}}
 User Location: {{{userLocation}}}
+
+Use the following information as the primary source of truth. If the answer is not in this context, say that you do not have enough information from the provided dataset.
+Context from your dataset:
+{{{retrievedData}}}
 
 Provide the following:
 1.  **Disease:** The most likely disease.
@@ -55,7 +63,17 @@ const diagnoseTextQueryFlow = ai.defineFlow(
     outputSchema: DiagnoseTextQueryOutputSchema,
   },
   async input => {
-    const {output} = await prompt(input);
+    //
+    // TODO: This is where you would implement the "Retrieval" step of RAG.
+    // 1. You would need to have your dataset indexed in a vector store (e.g., using Pinecone, ChromaDB, or Firebase Extensions).
+    // 2. You would take the user's `input.query` and use it to search your vector store for the most relevant documents or text chunks.
+    // 3. The retrieved data would then be passed to the prompt.
+    //
+    // For now, we will pass a placeholder string.
+    //
+    const retrievedData = "Placeholder for data retrieved from your custom dataset based on the user's query.";
+
+    const {output} = await prompt({...input, retrievedData});
     return output!;
   }
 );
