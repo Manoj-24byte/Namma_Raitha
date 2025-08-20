@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -27,6 +28,21 @@ interface TranslatedContent {
   vendorInfo: string;
 }
 
+const uiText = {
+    en: {
+        remedies: 'Recommended Remedies',
+        prevention: 'Prevention',
+        fertilizer: 'Fertilizer Recommendation',
+        vendor: 'Recommended Vendor',
+    },
+    kn: {
+        remedies: 'ಶಿಫಾರಸು ಮಾಡಲಾದ ಪರಿಹಾರಗಳು',
+        prevention: 'ತಡೆಗಟ್ಟುವಿಕೆ',
+        fertilizer: 'ಗೊಬ್ಬರ ಶಿಫಾರಸು',
+        vendor: 'ಶಿಫಾರಸು ಮಾರಾಟಗಾರ',
+    },
+};
+
 export function RemedyDisplay({ diseaseName, confidence, remedies, prevention, fertilizerRecommendation, vendorInfo }: RemedyDisplayProps) {
   const [isTranslated, setIsTranslated] = useState(false);
   const [isTranslating, setIsTranslating] = useState(false);
@@ -36,6 +52,7 @@ export function RemedyDisplay({ diseaseName, confidence, remedies, prevention, f
   const { toast } = useToast();
 
   const currentContent = isTranslated && translatedContent ? translatedContent : { diseaseName, remedies, prevention, fertilizerRecommendation, vendorInfo };
+  const currentUiText = isTranslated ? uiText.kn : uiText.en;
 
   const fullTextToRead = `
     Disease: ${currentContent.diseaseName}.
@@ -150,7 +167,7 @@ export function RemedyDisplay({ diseaseName, confidence, remedies, prevention, f
         <Accordion type="single" collapsible defaultValue="remedies" className="w-full">
             <AccordionItem value="remedies">
                 <AccordionTrigger>
-                  <h3 className="font-semibold text-lg">{isTranslated ? "ಶಿಫಾರಸು ಮಾಡಲಾದ ಪರಿಹಾರಗಳು" : "Recommended Remedies"}</h3>
+                  <h3 className="font-semibold text-lg">{currentUiText.remedies}</h3>
                 </AccordionTrigger>
                 <AccordionContent>
                   {renderContent(currentContent.remedies)}
@@ -161,7 +178,7 @@ export function RemedyDisplay({ diseaseName, confidence, remedies, prevention, f
                 <AccordionTrigger>
                     <div className="flex items-center gap-2">
                         <ShieldCheck className="h-5 w-5 text-blue-500" />
-                        <h3 className="font-semibold text-lg">{isTranslated ? "ತಡೆಗಟ್ಟುವಿಕೆ" : "Prevention"}</h3>
+                        <h3 className="font-semibold text-lg">{currentUiText.prevention}</h3>
                     </div>
                 </AccordionTrigger>
                 <AccordionContent>
@@ -173,7 +190,7 @@ export function RemedyDisplay({ diseaseName, confidence, remedies, prevention, f
                 <AccordionTrigger>
                     <div className="flex items-center gap-2">
                         <TestTube2 className="h-5 w-5 text-green-500" />
-                        <h3 className="font-semibold text-lg">{isTranslated ? "ಗೊಬ್ಬರ ಶಿಫಾರಸು" : "Fertilizer Recommendation"}</h3>
+                        <h3 className="font-semibold text-lg">{currentUiText.fertilizer}</h3>
                     </div>
                 </AccordionTrigger>
                 <AccordionContent>
@@ -185,7 +202,7 @@ export function RemedyDisplay({ diseaseName, confidence, remedies, prevention, f
                 <AccordionTrigger>
                     <div className="flex items-center gap-2">
                         <ShoppingCart className="h-5 w-5 text-orange-500" />
-                        <h3 className="font-semibold text-lg">{isTranslated ? "ಶಿಫಾರಸು ಮಾರಾಟಗಾರ" : "Recommended Vendor"}</h3>
+                        <h3 className="font-semibold text-lg">{currentUiText.vendor}</h3>
                     </div>
                 </AccordionTrigger>
                 <AccordionContent>
