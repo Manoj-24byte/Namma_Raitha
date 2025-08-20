@@ -143,12 +143,11 @@ export function FertilizerOrderSystem() {
   const currentFertilizers = language === 'kn' && translatedFertilizers ? translatedFertilizers : initialFertilizers;
   const currentUiText = uiText[language];
   const formatCurrency = (amount: number) => {
-    return new Intl.NumberFormat('en-IN', {
-      style: 'currency',
-      currency: 'INR',
+    const formattedAmount = new Intl.NumberFormat('en-IN', {
       minimumFractionDigits: 2,
       maximumFractionDigits: 2,
     }).format(amount);
+    return `Rs ${formattedAmount}`;
   }
 
   const addToCart = (productName: string, price: number) => {
