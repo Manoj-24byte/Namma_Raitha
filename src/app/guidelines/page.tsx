@@ -1,0 +1,15 @@
+
+import { UsageGuidelines } from '@/components/usage-guidelines';
+
+export default function GuidelinesPage() {
+  return (
+    <div className="flex flex-col flex-1">
+      <main className="flex-grow container mx-auto p-4 md:p-8">
+        <UsageGuidelines />
+      </main>
+      <footer className="text-center p-4 text-sm text-muted-foreground">
+        AgriAssist | Usage Guidelines
+      </footer>
+    </div>
+  );
+}

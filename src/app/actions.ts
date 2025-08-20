@@ -1,3 +1,4 @@
+
 'use server';
 
 import { generateRemedies, type GenerateRemediesInput } from '@/ai/flows/generate-remedies';
@@ -5,6 +6,7 @@ import { diagnoseTextQuery, type DiagnoseTextQueryInput } from '@/ai/flows/diagn
 import { translateText, type TranslateTextInput } from '@/ai/flows/translate-text';
 import { getWeatherInfo, type GetWeatherInfoInput } from '@/ai/flows/get-weather-info';
 import { diagnoseImage, type DiagnoseImageInput } from '@/ai/flows/diagnose-image-query';
+import { fetchGuidelines, type Guideline } from '@/lib/guidelines-db';
 
 
 export async function getRemediesAction(input: GenerateRemediesInput) {
@@ -54,5 +56,15 @@ export async function diagnoseImageAction(input: DiagnoseImageInput) {
     } catch (error) {
         console.error('Error diagnosing image:', error);
         return { success: false, error: 'Failed to process your image.' };
+    }
+}
+
+export async function getUsageGuidelinesAction(query: string, category: string): Promise<{ success: boolean, data?: Guideline[], error?: string }> {
+    try {
+        const result = await fetchGuidelines(query, category);
+        return { success: true, data: result };
+    } catch (error) {
+        console.error('Error fetching guidelines:', error);
+        return { success: false, error: 'Failed to fetch usage guidelines.' };
     }
 }
