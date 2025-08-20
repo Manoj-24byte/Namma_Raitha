@@ -65,32 +65,32 @@ export const guidelinesData: Guideline[] = [
     productName: 'Diammonium Phosphate (DAP)',
     category: 'Fertilizer',
     guidelines: [
-        'ಬಿತ್ತನೆ ಅಥವಾ ನಾಟಿ ಸಮಯದಲ್ಲಿ ತಳದ ಡೋಸ್ ಆಗಿ ಉತ್ತಮವಾಗಿ ಬಳಸಲಾಗುತ್ತದೆ.',
-        'ಮಣ್ಣಿನಲ್ಲಿ 4-6 ಇಂಚು ಆಳಕ್ಕೆ ಸೇರಿಸಿ.',
-        'ಯುವ ಸಸ್ಯಗಳಲ್ಲಿ ಬಲವಾದ ಬೇರಿನ ಬೆಳವಣಿಗೆಯನ್ನು ಉತ್ತೇಜಿಸಲು ಸೂಕ್ತವಾಗಿದೆ.'
+      'Best used as a basal dose at the time of sowing or transplanting.',
+      'Incorporate into the soil to a depth of 4-6 inches.',
+      'Ideal for promoting strong root development in young plants.'
     ],
     safety: [
-        'ಧೂಳನ್ನು ಉಸಿರಾಡುವುದನ್ನು ತಪ್ಪಿಸಿ.',
-        'ಬಳಸಿದ ನಂತರ ಕೈಗಳನ್ನು ಚೆನ್ನಾಗಿ ತೊಳೆಯಿರಿ.',
-        'ಕಾಲಾನಂತರದಲ್ಲಿ ಮಣ್ಣಿನ ಆಮ್ಲೀಕರಣಕ್ಕೆ ಕಾರಣವಾಗಬಹುದು; ಪಿಹೆಚ್ ಮಟ್ಟವನ್ನು ಮೇಲ್ವಿಚಾರಣೆ ಮಾಡಿ.'
+      'Avoid inhalation of dust.',
+      'Wash hands thoroughly after handling.',
+      'Can cause soil acidification over time; monitor pH levels.'
     ],
-    applicationRate: 'ಬೆಳೆ ಮತ್ತು ಮಣ್ಣಿನ ಪರೀಕ್ಷಾ ಫಲಿತಾಂಶಗಳನ್ನು ಅವಲಂಬಿಸಿ ಎಕರೆಗೆ 50-100 ಕೆ.ಜಿ.'
+    applicationRate: '50-100 kg per acre, depending on crop and soil test results.'
   },
   {
     id: '5',
     productName: 'Chlorpyrifos 20% EC',
     category: 'Pesticide',
     guidelines: [
-        'ವಿವಿಧ ಅಗಿಯುವ ಮತ್ತು ಹೀರುವ ಕೀಟಗಳ ವಿರುದ್ಧ ಪರಿಣಾಮಕಾರಿ.',
-        'ಶಿಫಾರಸು ಮಾಡಿದ ದುರ್ಬಲಗೊಳಿಸುವ ದರದ ಪ್ರಕಾರ ನೀರಿನೊಂದಿಗೆ ಮಿಶ್ರಣ ಮಾಡಿ.',
-        'ಬೆಳೆ ಹೊದಿಕೆಯ ಏಕರೂಪದ ವ್ಯಾಪ್ತಿಯನ್ನು ಖಚಿತಪಡಿಸಿಕೊಳ್ಳಿ.'
+        'Effective against a wide range of chewing and sucking pests.',
+        'Mix with water as per the recommended dilution rate.',
+        'Ensure uniform coverage of the crop canopy.'
     ],
     safety: [
-        'ಹೆಚ್ಚು ವಿಷಕಾರಿ. ಉಸಿರಾಟಕಾರಕ ಸೇರಿದಂತೆ ಸಂಪೂರ್ಣ ರಕ್ಷಣಾತ್ಮಕ ಉಡುಪುಗಳನ್ನು ಧರಿಸಿ.',
-        'ಚಿಕಿತ್ಸೆ ನೀಡಿದ ಪ್ರದೇಶಗಳಿಗೆ ಕನಿಷ್ಠ 24 ಗಂಟೆಗಳ ಕಾಲ ಪ್ರವೇಶಿಸಬೇಡಿ.',
-        'ಮೀನು ಮತ್ತು ಜಲಚರಗಳಿಗೆ ವಿಷಕಾರಿ; ಜಲಮೂಲಗಳ ಮಾಲಿನ್ಯವನ್ನು ತಪ್ಪಿಸಿ.'
+        'Highly toxic. Wear full protective clothing, including a respirator.',
+        'Do not enter treated areas for at least 24 hours.',
+        'Toxic to fish and aquatic organisms; avoid contamination of water bodies.'
     ],
-    applicationRate: 'ಎಕರೆಗೆ 400-500 ಮಿ.ಲೀ.'
+    applicationRate: '400-500 ml per acre.'
   }
 ];
 
