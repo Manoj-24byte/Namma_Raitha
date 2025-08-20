@@ -6,12 +6,13 @@ import Image from 'next/image';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
-import { ShoppingCart, Plus, Minus, Languages, Loader2, Info, X } from 'lucide-react';
+import { ShoppingCart, Plus, Minus, Languages, Loader2, Info, X, Trash2 } from 'lucide-react';
 import { translateTextAction, getUsageGuidelinesAction } from '@/app/actions';
 import { Badge } from './ui/badge';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 import type { Guideline } from '@/lib/guidelines-db';
 import { Skeleton } from './ui/skeleton';
+import { Separator } from './ui/separator';
 
 const initialFertilizers = [
   {
@@ -84,7 +85,7 @@ const uiText = {
     marketplaceDescription: 'Browse our selection of high-quality fertilizers and place your order. Click on a product for more details.',
     addToCart: 'Add to Cart',
     orderTitle: 'Your Order',
-    orderDescription: 'Review items and place your order.',
+    orderDescription: 'Review items and proceed to checkout.',
     emptyCart: 'Your cart is empty.',
     total: 'Total',
     placeOrder: 'Place Order',
@@ -98,13 +99,18 @@ const uiText = {
     usageGuidelines: 'Usage Guidelines',
     safetyPrecautions: 'Safety Precautions',
     applicationRate: 'Application Rate',
+    checkoutTitle: 'Confirm Your Order',
+    checkoutDescription: 'Please review your order details below before confirming payment.',
+    orderSummary: 'Order Summary',
+    confirmAndPay: 'Confirm & Pay',
+    processingPayment: 'Processing Payment...',
   },
   kn: {
     marketplaceTitle: 'ಮಾರಾಟಗಾರರು ಮತ್ತು ಕಂಪನಿಗಳಿಂದ ಗೊಬ್ಬರ ಸಂಗ್ರಹಣೆ',
     marketplaceDescription: 'ನಮ್ಮ ಉತ್ತಮ-ಗುಣಮಟ್ಟದ ಗೊಬ್ಬರಗಳ ಆಯ್ಕೆಯನ್ನು ಬ್ರೌಸ್ ಮಾಡಿ ಮತ್ತು ನಿಮ್ಮ ಆರ್ಡರ್ ಮಾಡಿ. ಹೆಚ್ಚಿನ ವಿವರಗಳಿಗಾಗಿ ಉತ್ಪನ್ನದ ಮೇಲೆ ಕ್ಲಿಕ್ ಮಾಡಿ.',
     addToCart: 'ಕಾರ್ಟ್‌ಗೆ ಸೇರಿಸಿ',
     orderTitle: 'ನಿಮ್ಮ ಆರ್ಡರ್',
-    orderDescription: 'ವಸ್ತುಗಳನ್ನು ಪರಿಶೀಲಿಸಿ ಮತ್ತು ನಿಮ್ಮ ಆರ್ಡರ್ ಮಾಡಿ.',
+    orderDescription: 'ವಸ್ತುಗಳನ್ನು ಪರಿಶೀಲಿಸಿ ಮತ್ತು ಚೆಕ್‌ಔಟ್‌ಗೆ ಮುಂದುವರಿಯಿರಿ.',
     emptyCart: 'ನಿಮ್ಮ ಕಾರ್ಟ್ ಖಾಲಿಯಾಗಿದೆ.',
     total: 'ಒಟ್ಟು',
     placeOrder: 'ಆರ್ಡರ್ ಮಾಡಿ',
@@ -118,6 +124,11 @@ const uiText = {
     usageGuidelines: 'ಬಳಕೆಯ ಮಾರ್ಗಸೂಚಿಗಳು',
     safetyPrecautions: 'ಸುರಕ್ಷತಾ ಮುನ್ನೆಚ್ಚರಿಕೆಗಳು',
     applicationRate: 'ಅಪ್ಲಿಕೇಶನ್ ದರ',
+    checkoutTitle: 'ನಿಮ್ಮ ಆರ್ಡರ್ ಅನ್ನು ಖಚಿತಪಡಿಸಿ',
+    checkoutDescription: 'ಪಾವತಿಯನ್ನು ಖಚಿತಪಡಿಸುವ ಮೊದಲು ದಯವಿಟ್ಟು ನಿಮ್ಮ ಆರ್ಡರ್ ವಿವರಗಳನ್ನು ಕೆಳಗೆ ಪರಿಶೀಲಿಸಿ.',
+    orderSummary: 'ಆರ್ಡರ್ ಸಾರಾಂಶ',
+    confirmAndPay: 'ಖಚಿತಪಡಿಸಿ ಮತ್ತು ಪಾವತಿಸಿ',
+    processingPayment: 'ಪಾವತಿಯನ್ನು ಪ್ರಕ್ರಿಯೆಗೊಳಿಸಲಾಗುತ್ತಿದೆ...',
   }
 };
 
@@ -130,41 +141,48 @@ export function FertilizerOrderSystem() {
   const [selectedFertilizer, setSelectedFertilizer] = useState<Fertilizer | null>(null);
   const [guideline, setGuideline] = useState<Guideline | null>(null);
   const [isLoadingGuideline, setIsLoadingGuideline] = useState(false);
+  const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
+  const [isProcessingPayment, setIsProcessingPayment] = useState(false);
 
   const { toast } = useToast();
 
   const handleLanguageToggle = async () => {
-    if (language === 'en') {
-      if (!translatedFertilizers) {
-        setIsTranslating(true);
-        try {
-          const translations = await Promise.all(
-            initialFertilizers.map(async (f) => {
-              const [nameRes, descRes, vendorRes] = await Promise.all([
-                translateTextAction({ text: f.name, targetLanguage: 'kn' }),
-                translateTextAction({ text: f.description, targetLanguage: 'kn' }),
-                translateTextAction({ text: f.vendor, targetLanguage: 'kn' })
-              ]);
-              
-              return {
-                ...f,
-                name: nameRes.success ? nameRes.data!.translatedText : f.name,
-                description: descRes.success ? descRes.data!.translatedText : f.description,
-                vendor: vendorRes.success ? vendorRes.data!.translatedText : f.vendor,
-              };
-            })
-          );
-          setTranslatedFertilizers(translations);
-        } catch (error) {
-          console.error("Translation failed", error);
-          toast({ variant: 'destructive', title: "Translation Error", description: "Could not translate all content."});
-        } finally {
-            setIsTranslating(false);
-        }
-      }
-      setLanguage('kn');
-    } else {
+    const newLang = language === 'en' ? 'kn' : 'en';
+    if (newLang === 'en') {
       setLanguage('en');
+      return;
+    }
+
+    if (translatedFertilizers) {
+      setLanguage('kn');
+      return;
+    }
+
+    setIsTranslating(true);
+    try {
+      const translations = await Promise.all(
+        initialFertilizers.map(async (f) => {
+          const [nameRes, descRes, vendorRes] = await Promise.all([
+            translateTextAction({ text: f.name, targetLanguage: 'kn' }),
+            translateTextAction({ text: f.description, targetLanguage: 'kn' }),
+            translateTextAction({ text: f.vendor, targetLanguage: 'kn' })
+          ]);
+          
+          return {
+            ...f,
+            name: nameRes.success ? nameRes.data!.translatedText : f.name,
+            description: descRes.success ? descRes.data!.translatedText : f.description,
+            vendor: vendorRes.success ? vendorRes.data!.translatedText : f.vendor,
+          };
+        })
+      );
+      setTranslatedFertilizers(translations);
+      setLanguage('kn');
+    } catch (error) {
+      console.error("Translation failed", error);
+      toast({ variant: 'destructive', title: "Translation Error", description: "Could not translate all content."});
+    } finally {
+        setIsTranslating(false);
     }
   };
 
@@ -218,13 +236,17 @@ export function FertilizerOrderSystem() {
       );
     }
   };
+  
+  const removeFromCart = (productName: string) => {
+    setCart(prevCart => prevCart.filter(item => item.name !== productName));
+  }
 
   const getTotal = () => {
     const total = cart.reduce((total, item) => total + item.price * item.quantity, 0);
-    return formatCurrency(total);
+    return total;
   };
   
-  const handlePlaceOrder = () => {
+  const handleCheckout = () => {
     if (cart.length === 0) {
          toast({
             variant: "destructive",
@@ -233,12 +255,21 @@ export function FertilizerOrderSystem() {
         });
         return;
     }
-    const total = getTotal();
-    toast({
-        title: currentUiText.orderPlaced,
-        description: currentUiText.orderPlacedDesc(cart.length, total),
-    });
-    setCart([]);
+    setIsCheckoutOpen(true);
+  }
+
+  const handleConfirmPayment = () => {
+    setIsProcessingPayment(true);
+    // Simulate payment processing
+    setTimeout(() => {
+        setIsProcessingPayment(false);
+        setIsCheckoutOpen(false);
+        toast({
+            title: currentUiText.orderPlaced,
+            description: currentUiText.orderPlacedDesc(cart.length, formatCurrency(getTotal())),
+        });
+        setCart([]);
+    }, 2000);
   }
   
   const renderGuidelineList = (items: string[]) => (
@@ -300,35 +331,38 @@ export function FertilizerOrderSystem() {
                     {cart.length === 0 ? (
                         <p className="text-muted-foreground text-center py-8">{currentUiText.emptyCart}</p>
                     ) : (
-                        <div className="space-y-2">
+                        <div className="space-y-4 max-h-96 overflow-y-auto pr-2">
                             {cart.map(item => (
                                 <div key={item.name} className="flex justify-between items-center">
-                                    <div>
-                                        <p className="font-semibold">{item.name}</p>
+                                    <div className="flex-1">
+                                        <p className="font-semibold break-all">{item.name}</p>
                                         <p className="text-sm text-muted-foreground">{formatCurrency(item.price)}</p>
                                     </div>
                                     <div className="flex items-center gap-2">
                                         <Button variant="outline" size="icon" className="h-6 w-6" onClick={() => updateQuantity(item.name, item.quantity - 1)}><Minus className="h-3 w-3"/></Button>
                                         <span>{item.quantity}</span>
                                         <Button variant="outline" size="icon" className="h-6 w-6" onClick={() => updateQuantity(item.name, item.quantity + 1)}><Plus className="h-3 w-3"/></Button>
+                                        <Button variant="ghost" size="icon" className="h-6 w-6 text-destructive" onClick={() => removeFromCart(item.name)}><Trash2 className="h-4 w-4"/></Button>
                                     </div>
                                 </div>
                             ))}
                         </div>
                     )}
                 </CardContent>
-                <CardFooter className="flex flex-col gap-4">
+                <CardFooter className="flex flex-col gap-4 border-t pt-4">
                     <div className="w-full flex justify-between font-bold text-lg">
                         <span>{currentUiText.total}</span>
-                        <span>{getTotal()}</span>
+                        <span>{formatCurrency(getTotal())}</span>
                     </div>
-                    <Button className="w-full" size="lg" style={{backgroundColor: 'var(--accent)', color: 'var(--accent-foreground)'}} onClick={handlePlaceOrder}>
+                    <Button className="w-full" size="lg" style={{backgroundColor: 'var(--accent)', color: 'var(--accent-foreground)'}} onClick={handleCheckout} disabled={cart.length === 0}>
                         {currentUiText.placeOrder}
                     </Button>
                 </CardFooter>
             </Card>
         </div>
     </div>
+
+    {/* Product Guideline Dialog */}
     <Dialog open={!!selectedFertilizer} onOpenChange={(isOpen) => !isOpen && setSelectedFertilizer(null)}>
         <DialogContent className="max-w-3xl">
           {selectedFertilizer && (
@@ -375,8 +409,46 @@ export function FertilizerOrderSystem() {
           )}
         </DialogContent>
     </Dialog>
+
+    {/* Checkout Dialog */}
+    <Dialog open={isCheckoutOpen} onOpenChange={setIsCheckoutOpen}>
+        <DialogContent>
+            <DialogHeader>
+                <DialogTitle>{currentUiText.checkoutTitle}</DialogTitle>
+                <DialogDescription>{currentUiText.checkoutDescription}</DialogDescription>
+            </DialogHeader>
+            <div className="py-4 space-y-4">
+                <h3 className="text-lg font-medium">{currentUiText.orderSummary}</h3>
+                 <div className="space-y-2 max-h-64 overflow-y-auto pr-2">
+                    {cart.map(item => (
+                        <div key={item.name} className="flex justify-between items-center">
+                            <div>
+                                <p className="font-semibold">{item.name} <span className="text-sm text-muted-foreground">x {item.quantity}</span></p>
+                            </div>
+                            <p className="text-sm">{formatCurrency(item.price * item.quantity)}</p>
+                        </div>
+                    ))}
+                </div>
+                <Separator />
+                <div className="flex justify-between font-bold text-xl">
+                    <span>{currentUiText.total}</span>
+                    <span>{formatCurrency(getTotal())}</span>
+                </div>
+            </div>
+            <DialogFooter>
+                <Button variant="outline" onClick={() => setIsCheckoutOpen(false)} disabled={isProcessingPayment}>Cancel</Button>
+                <Button 
+                    onClick={handleConfirmPayment} 
+                    style={{backgroundColor: 'var(--accent)', color: 'var(--accent-foreground)'}} 
+                    disabled={isProcessingPayment}
+                >
+                    {isProcessingPayment && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                    {isProcessingPayment ? currentUiText.processingPayment : currentUiText.confirmAndPay}
+                </Button>
+            </DialogFooter>
+        </DialogContent>
+    </Dialog>
     </>
   );
 }
-    
     
