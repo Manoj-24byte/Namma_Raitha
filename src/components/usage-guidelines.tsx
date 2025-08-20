@@ -13,7 +13,7 @@ import { Badge } from './ui/badge';
 
 const categories = ['All', 'Fertilizer', 'Pesticide', 'Seed'];
 
-const categoryIcons = {
+const categoryIcons: { [key: string]: React.ReactNode } = {
     'Fertilizer': <Wheat className="h-5 w-5 text-green-600" />,
     'Pesticide': <SprayCan className="h-5 w-5 text-red-600" />,
     'Seed': <ChevronRight className="h-5 w-5 text-yellow-600" />
@@ -22,7 +22,7 @@ const categoryIcons = {
 export function UsageGuidelines() {
   const [guidelines, setGuidelines] = useState<Guideline[]>([]);
   const [filteredGuidelines, setFilteredGuidelines] = useState<Guideline[]>([]);
-  const [selectedCategory, setSelectedCategory] = useState('All');
+  const [selectedCategory, setSelectedCategory] = useState<'All' | 'Fertilizer' | 'Pesticide' | 'Seed'>('All');
   const [searchQuery, setSearchQuery] = useState('');
   const [isPending, startTransition] = useTransition();
 
@@ -37,19 +37,13 @@ export function UsageGuidelines() {
   }, []);
 
   useEffect(() => {
-    startTransition(() => {
-        let results = guidelines;
-        if (selectedCategory !== 'All') {
-            results = results.filter(item => item.category === selectedCategory);
+    startTransition(async () => {
+        const response = await getUsageGuidelinesAction(searchQuery, selectedCategory);
+        if (response.success && response.data) {
+            setFilteredGuidelines(response.data);
         }
-        if (searchQuery) {
-            results = results.filter(item =>
-                item.productName.toLowerCase().includes(searchQuery.toLowerCase())
-            );
-        }
-        setFilteredGuidelines(results);
     });
-  }, [searchQuery, selectedCategory, guidelines]);
+  }, [searchQuery, selectedCategory]);
 
   const renderList = (items: string[]) => (
     <ul className="list-disc pl-5 space-y-1 text-sm">
@@ -77,7 +71,7 @@ export function UsageGuidelines() {
                         <Button
                             key={category}
                             variant={selectedCategory === category ? 'default' : 'outline'}
-                            onClick={() => setSelectedCategory(category)}
+                            onClick={() => setSelectedCategory(category as 'All' | 'Fertilizer' | 'Pesticide' | 'Seed')}
                             className="shrink-0"
                         >
                             {category}

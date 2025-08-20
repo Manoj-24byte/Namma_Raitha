@@ -5,9 +5,12 @@ import Image from 'next/image';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
-import { ShoppingCart, Plus, Minus, Languages, Loader2 } from 'lucide-react';
-import { translateTextAction } from '@/app/actions';
+import { ShoppingCart, Plus, Minus, Languages, Loader2, Info, X } from 'lucide-react';
+import { translateTextAction, getUsageGuidelinesAction } from '@/app/actions';
 import { Badge } from './ui/badge';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
+import type { Guideline } from '@/lib/guidelines-db';
+import { Skeleton } from './ui/skeleton';
 
 const initialFertilizers = [
   {
@@ -16,7 +19,8 @@ const initialFertilizers = [
     price: 270,
     image: 'https://placehold.co/600x400.png',
     dataAiHint: 'fertilizer bag',
-    vendor: 'CropMax Solutions'
+    vendor: 'CropMax Solutions',
+    guidelineId: '1'
   },
   {
     name: 'Phosphorus Boost (DAP)',
@@ -24,7 +28,8 @@ const initialFertilizers = [
     price: 1350,
     image: 'https://placehold.co/600x400.png',
     dataAiHint: 'fertilizer pellets',
-    vendor: 'AgriGrow Inc.'
+    vendor: 'AgriGrow Inc.',
+    guidelineId: '4'
   },
   {
     name: 'Potassium Sulphate (SOP)',
@@ -32,7 +37,8 @@ const initialFertilizers = [
     price: 2500,
     image: 'https://placehold.co/600x400.png',
     dataAiHint: 'white powder',
-    vendor: 'Harvest Yield Ltd.'
+    vendor: 'Harvest Yield Ltd.',
+    guidelineId: '1' // Placeholder, assuming similar guidelines to Urea for now
   },
   {
     name: 'Balanced All-Purpose 10-10-10',
@@ -40,7 +46,8 @@ const initialFertilizers = [
     price: 1200,
     image: 'https://placehold.co/600x400.png',
     dataAiHint: 'garden fertilizer',
-    vendor: 'SoilSavvy Co.'
+    vendor: 'SoilSavvy Co.',
+    guidelineId: '1' // Placeholder
   },
   {
     name: 'Organic Compost Blend',
@@ -48,7 +55,8 @@ const initialFertilizers = [
     price: 950,
     image: 'https://placehold.co/600x400.png',
     dataAiHint: 'rich soil',
-    vendor: 'GreenEarth Organics'
+    vendor: 'GreenEarth Organics',
+    guidelineId: '1' // Placeholder
   },
   {
     name: 'Micronutrient Mix',
@@ -56,7 +64,8 @@ const initialFertilizers = [
     price: 800,
     image: 'https://placehold.co/600x400.png',
     dataAiHint: 'gardening tools',
-    vendor: 'AgriGrow Inc.'
+    vendor: 'AgriGrow Inc.',
+    guidelineId: '1' // Placeholder
   }
 ];
 
@@ -71,7 +80,7 @@ type Fertilizer = typeof initialFertilizers[0];
 const uiText = {
   en: {
     marketplaceTitle: 'Fertilizer Procurement from Vendors and Companies',
-    marketplaceDescription: 'Browse our selection of high-quality fertilizers and place your order.',
+    marketplaceDescription: 'Browse our selection of high-quality fertilizers and place your order. Click on a product for more details.',
     addToCart: 'Add to Cart',
     orderTitle: 'Your Order',
     orderDescription: 'Review items and place your order.',
@@ -85,10 +94,13 @@ const uiText = {
     emptyCartError: 'Empty Cart',
     emptyCartErrorDesc: 'Please add items to your cart before placing an order.',
     vendor: 'Vendor',
+    usageGuidelines: 'Usage Guidelines',
+    safetyPrecautions: 'Safety Precautions',
+    applicationRate: 'Application Rate',
   },
   kn: {
     marketplaceTitle: 'ಮಾರಾಟಗಾರರು ಮತ್ತು ಕಂಪನಿಗಳಿಂದ ಗೊಬ್ಬರ ಸಂಗ್ರಹಣೆ',
-    marketplaceDescription: 'ನಮ್ಮ ಉತ್ತಮ-ಗುಣಮಟ್ಟದ ಗೊಬ್ಬರಗಳ ಆಯ್ಕೆಯನ್ನು ಬ್ರೌಸ್ ಮಾಡಿ ಮತ್ತು ನಿಮ್ಮ ಆರ್ಡರ್ ಮಾಡಿ.',
+    marketplaceDescription: 'ನಮ್ಮ ಉತ್ತಮ-ಗುಣಮಟ್ಟದ ಗೊಬ್ಬರಗಳ ಆಯ್ಕೆಯನ್ನು ಬ್ರೌಸ್ ಮಾಡಿ ಮತ್ತು ನಿಮ್ಮ ಆರ್ಡರ್ ಮಾಡಿ. ಹೆಚ್ಚಿನ ವಿವರಗಳಿಗಾಗಿ ಉತ್ಪನ್ನದ ಮೇಲೆ ಕ್ಲಿಕ್ ಮಾಡಿ.',
     addToCart: 'ಕಾರ್ಟ್‌ಗೆ ಸೇರಿಸಿ',
     orderTitle: 'ನಿಮ್ಮ ಆರ್ಡರ್',
     orderDescription: 'ವಸ್ತುಗಳನ್ನು ಪರಿಶೀಲಿಸಿ ಮತ್ತು ನಿಮ್ಮ ಆರ್ಡರ್ ಮಾಡಿ.',
@@ -102,6 +114,9 @@ const uiText = {
     emptyCartError: 'ಖಾಲಿ ಕಾರ್ಟ್',
     emptyCartErrorDesc: 'ಆರ್ಡರ್ ಮಾಡುವ ಮೊದಲು ದಯವಿಟ್ಟು ನಿಮ್ಮ ಕಾರ್ಟ್‌ಗೆ ವಸ್ತುಗಳನ್ನು ಸೇರಿಸಿ.',
     vendor: 'ಮಾರಾಟಗಾರ',
+    usageGuidelines: 'ಬಳಕೆಯ ಮಾರ್ಗಸೂಚಿಗಳು',
+    safetyPrecautions: 'ಸುರಕ್ಷತಾ ಮುನ್ನೆಚ್ಚರಿಕೆಗಳು',
+    applicationRate: 'ಅಪ್ಲಿಕೇಶನ್ ದರ',
   }
 };
 
@@ -111,6 +126,10 @@ export function FertilizerOrderSystem() {
   const [language, setLanguage] = useState<'en' | 'kn'>('en');
   const [isTranslating, setIsTranslating] = useState(false);
   const [translatedFertilizers, setTranslatedFertilizers] = useState<Fertilizer[] | null>(null);
+  const [selectedFertilizer, setSelectedFertilizer] = useState<Fertilizer | null>(null);
+  const [guideline, setGuideline] = useState<Guideline | null>(null);
+  const [isLoadingGuideline, setIsLoadingGuideline] = useState(false);
+
   const { toast } = useToast();
 
   const handleLanguageToggle = async () => {
@@ -151,14 +170,27 @@ export function FertilizerOrderSystem() {
     }
   };
 
+  const handleProductClick = async (fertilizer: Fertilizer) => {
+    setSelectedFertilizer(fertilizer);
+    setIsLoadingGuideline(true);
+    setGuideline(null);
+
+    const response = await getUsageGuidelinesAction(fertilizer.guidelineId, 'id');
+    if (response.success && response.data && response.data.length > 0) {
+        setGuideline(response.data[0]);
+    } else {
+        console.error("Could not fetch guidelines");
+    }
+    setIsLoadingGuideline(false);
+  }
+
   const currentFertilizers = language === 'kn' && translatedFertilizers ? translatedFertilizers : initialFertilizers;
   const currentUiText = uiText[language];
   const formatCurrency = (amount: number) => {
-    const formattedAmount = new Intl.NumberFormat('en-IN', {
+    return `Rs ${new Intl.NumberFormat('en-IN', {
       minimumFractionDigits: 2,
       maximumFractionDigits: 2,
-    }).format(amount);
-    return `Rs ${formattedAmount}`;
+    }).format(amount)}`;
   }
 
   const addToCart = (productName: string, price: number) => {
@@ -210,8 +242,15 @@ export function FertilizerOrderSystem() {
     });
     setCart([]);
   }
+  
+  const renderGuidelineList = (items: string[]) => (
+    <ul className="list-disc pl-5 space-y-1 text-sm text-muted-foreground">
+        {items.map((item, index) => <li key={index}>{item}</li>)}
+    </ul>
+  );
 
   return (
+    <>
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 items-start">
         <div className="lg:col-span-2">
             <Card>
@@ -227,8 +266,8 @@ export function FertilizerOrderSystem() {
                     </div>
                 </CardHeader>
                 <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    {currentFertilizers.map((fertilizer, index) => (
-                        <Card key={fertilizer.name} className="flex flex-col">
+                    {currentFertilizers.map((fertilizer) => (
+                        <Card key={fertilizer.name} className="flex flex-col cursor-pointer hover:shadow-lg transition-shadow" onClick={() => handleProductClick(fertilizer)}>
                             <CardHeader className="p-0">
                                 <div className="relative w-full h-48">
                                     <Image src={fertilizer.image} alt={fertilizer.name} layout="fill" objectFit="cover" className="rounded-t-lg" data-ai-hint={fertilizer.dataAiHint} />
@@ -243,7 +282,7 @@ export function FertilizerOrderSystem() {
                             </CardContent>
                             <CardFooter className="p-4 pt-0 flex justify-between items-center">
                                 <p className="text-xl font-bold text-primary">{formatCurrency(fertilizer.price)}</p>
-                                <Button onClick={() => addToCart(fertilizer.name, fertilizer.price)}>
+                                <Button onClick={(e) => { e.stopPropagation(); addToCart(fertilizer.name, fertilizer.price); }}>
                                     <ShoppingCart className="mr-2 h-4 w-4"/>
                                     {currentUiText.addToCart}
                                 </Button>
@@ -292,7 +331,52 @@ export function FertilizerOrderSystem() {
             </Card>
         </div>
     </div>
+    <Dialog open={!!selectedFertilizer} onOpenChange={(isOpen) => !isOpen && setSelectedFertilizer(null)}>
+        <DialogContent className="max-w-3xl">
+          {selectedFertilizer && (
+            <>
+            <DialogHeader>
+              <DialogTitle className="text-2xl">{selectedFertilizer.name}</DialogTitle>
+              <DialogDescription>{selectedFertilizer.description}</DialogDescription>
+            </DialogHeader>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 py-4">
+                <div className="relative w-full h-64 rounded-lg overflow-hidden">
+                    <Image src={selectedFertilizer.image} alt={selectedFertilizer.name} layout="fill" objectFit="cover" data-ai-hint={selectedFertilizer.dataAiHint} />
+                </div>
+                <div className="space-y-4">
+                    {isLoadingGuideline ? (
+                        <div className="space-y-4">
+                            <Skeleton className="h-8 w-1/2" />
+                            <Skeleton className="h-4 w-full" />
+                            <Skeleton className="h-4 w-3/4" />
+                            <Skeleton className="h-8 w-1/2" />
+                            <Skeleton className="h-4 w-full" />
+                            <Skeleton className="h-4 w-3/4" />
+                        </div>
+                    ) : guideline ? (
+                        <>
+                            <div>
+                                <h3 className="font-semibold text-lg mb-2">{currentUiText.usageGuidelines}</h3>
+                                {renderGuidelineList(guideline.guidelines)}
+                            </div>
+                            <div>
+                                <h3 className="font-semibold text-lg mb-2">{currentUiText.safetyPrecautions}</h3>
+                                {renderGuidelineList(guideline.safety)}
+                            </div>
+                             <div>
+                                <h3 className="font-semibold text-lg mb-2">{currentUiText.applicationRate}</h3>
+                                <p className="text-sm text-muted-foreground">{guideline.applicationRate}</p>
+                            </div>
+                        </>
+                    ) : (
+                       <p className="text-muted-foreground">No guidelines available for this product.</p>
+                    )}
+                </div>
+            </div>
+            </>
+          )}
+        </DialogContent>
+    </Dialog>
+    </>
   );
 }
-
-    

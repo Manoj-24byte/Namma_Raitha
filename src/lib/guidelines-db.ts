@@ -95,14 +95,18 @@ export const guidelinesData: Guideline[] = [
 ];
 
 // Simulate an API call to fetch guidelines
-export const fetchGuidelines = async (query: string, category: string): Promise<Guideline[]> => {
+export const fetchGuidelines = async (query: string, filterType: 'All' | 'Fertilizer' | 'Pesticide' | 'Seed' | 'id'): Promise<Guideline[]> => {
   // Simulate network delay
   await new Promise(resolve => setTimeout(resolve, 500));
 
   let results = guidelinesData;
+  
+  if (filterType === 'id') {
+     return results.filter(item => item.id === query);
+  }
 
-  if (category && category !== 'All') {
-    results = results.filter(item => item.category === category);
+  if (filterType && filterType !== 'All') {
+    results = results.filter(item => item.category === filterType);
   }
 
   if (query) {
