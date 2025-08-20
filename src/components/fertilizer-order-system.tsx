@@ -12,42 +12,42 @@ const initialFertilizers = [
   {
     name: 'Nitrogen-Rich Urea',
     description: 'Promotes leafy growth, ideal for vegetables and lawns. 46-0-0 NPK ratio.',
-    price: 1800,
+    price: 270,
     image: 'https://placehold.co/600x400.png',
     dataAiHint: 'fertilizer bag'
   },
   {
     name: 'Phosphorus Boost (DAP)',
     description: 'Essential for root development and flowering. Diammonium Phosphate.',
-    price: 2800,
+    price: 1350,
     image: 'https://placehold.co/600x400.png',
     dataAiHint: 'fertilizer pellets'
   },
   {
     name: 'Potassium Sulphate (SOP)',
     description: 'Improves overall plant health, fruit quality, and stress resistance.',
-    price: 3600,
+    price: 2500,
     image: 'https://placehold.co/600x400.png',
     dataAiHint: 'white powder'
   },
   {
     name: 'Balanced All-Purpose 10-10-10',
     description: 'A versatile fertilizer for gardens, flowers, and trees.',
-    price: 1600,
+    price: 1200,
     image: 'https://placehold.co/600x400.png',
     dataAiHint: 'garden fertilizer'
   },
   {
     name: 'Organic Compost Blend',
     description: 'Enriches soil with essential organic matter and micronutrients.',
-    price: 2000,
+    price: 950,
     image: 'https://placehold.co/600x400.png',
     dataAiHint: 'rich soil'
   },
   {
     name: 'Micronutrient Mix',
     description: 'Contains Iron, Zinc, and Manganese to correct deficiencies.',
-    price: 1500,
+    price: 800,
     image: 'https://placehold.co/600x400.png',
     dataAiHint: 'gardening tools'
   }
