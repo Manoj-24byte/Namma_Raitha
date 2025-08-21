@@ -86,21 +86,22 @@ export function UsageGuidelines() {
         startTransition(async () => {
             let results = initialGuidelines;
 
-            if (selectedCategory !== 'All') {
-                results = results.filter(item => item.category === selectedCategory);
+            const englishCategory = selectedCategory === 'All' ? 'All' : (Object.keys(uiText.en.categories) as Category[]).find(key => 
+                uiText.en.categories[key as Category] === selectedCategory || uiText.kn.categories[key as Category] === selectedCategory
+            ) || 'All';
+
+            if (englishCategory !== 'All') {
+                results = results.filter(item => item.category === englishCategory);
             }
 
             if (searchQuery) {
                 const lowerCaseQuery = searchQuery.toLowerCase();
-                if (language === 'en') {
-                    results = results.filter(item => item.productName.toLowerCase().includes(lowerCaseQuery));
-                } else {
-                    // For translation, we filter the base English content then translate
-                    const filteredEnglish = results.filter(item => item.productName.toLowerCase().includes(lowerCaseQuery));
-                    const translated = await Promise.all(filteredEnglish.map(item => translateGuideline(item)));
-                    setDisplayGuidelines(translated);
-                    return;
-                }
+                 results = initialGuidelines.filter(item => 
+                    item.productName.toLowerCase().includes(lowerCaseQuery)
+                 );
+                 if (englishCategory !== 'All') {
+                    results = results.filter(item => item.category === englishCategory);
+                 }
             }
             
             if (language === 'kn') {
@@ -113,7 +114,7 @@ export function UsageGuidelines() {
     };
 
     processGuidelines();
-  }, [searchQuery, selectedCategory, language, initialGuidelines, translate]);
+  }, [searchQuery, selectedCategory, language, initialGuidelines]);
 
   const translateGuideline = async (guideline: Guideline): Promise<Guideline> => {
     const [productName, category, guidelines, safety, applicationRate] = await Promise.all([
