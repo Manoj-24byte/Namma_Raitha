@@ -106,24 +106,32 @@ export function RemedyDisplay({ diseaseName, confidence, remedies, prevention, f
         translateTextAction({ text: vendorInfo, targetLanguage: 'kn' })
       ]);
 
-      if (diseaseNameRes.success && remediesRes.success && preventionRes.success && fertilizerRes.success && vendorRes.success) {
-        setTranslatedContent({
-          diseaseName: diseaseNameRes.data!.translatedText,
-          remedies: remediesRes.data!.translatedText,
-          prevention: preventionRes.data!.translatedText,
-          fertilizerRecommendation: fertilizerRes.data!.translatedText,
-          vendorInfo: vendorRes.data!.translatedText,
+      const newTranslatedContent = {
+        diseaseName: diseaseNameRes.success ? diseaseNameRes.data!.translatedText : diseaseName,
+        remedies: remediesRes.success ? remediesRes.data!.translatedText : remedies,
+        prevention: preventionRes.success ? preventionRes.data!.translatedText : prevention,
+        fertilizerRecommendation: fertilizerRes.success ? fertilizerRes.data!.translatedText : fertilizerRecommendation,
+        vendorInfo: vendorRes.success ? vendorRes.data!.translatedText : vendorInfo,
+      };
+      
+      setTranslatedContent(newTranslatedContent);
+      setIsTranslated(true);
+      
+      const allSucceeded = diseaseNameRes.success && remediesRes.success && preventionRes.success && fertilizerRes.success && vendorRes.success;
+      if (!allSucceeded) {
+        toast({
+            variant: 'destructive',
+            title: 'Partial Translation',
+            description: 'Some fields could not be translated. Displaying original text for failed fields.',
         });
-        setIsTranslated(true);
-      } else {
-        throw new Error('Failed to translate content.');
       }
+
     } catch (error) {
       console.error(error);
       toast({
         variant: 'destructive',
         title: 'Translation Error',
-        description: 'Could not translate the content. Please try again.',
+        description: 'An unexpected error occurred during translation. Please try again.',
       });
     } finally {
       setIsTranslating(false);
