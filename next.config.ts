@@ -22,7 +22,7 @@ const nextConfig: NextConfig = {
     serverActions: {
       bodySizeLimit: '2mb',
       serverActions: {
-        maxDuration: 120,
+        maxDuration: 300,
       }
     },
   },
