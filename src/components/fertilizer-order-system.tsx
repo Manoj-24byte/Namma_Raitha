@@ -222,26 +222,27 @@ export function FertilizerOrderSystem() {
     setIsDialogOpen(true);
     setIsLoadingGuideline(true);
     setGuideline(null);
-
-    const originalFertilizer = initialFertilizers.find(f => f.id === clickedFertilizer.id) ?? clickedFertilizer;
-
-    const translatedFertilizerForDialog = await translateFertilizer(originalFertilizer);
-    setSelectedFertilizer(translatedFertilizerForDialog);
+    setSelectedFertilizer(null);
 
     try {
-      const response = await getUsageGuidelinesAction(originalFertilizer.guidelineId, 'id');
-      if (response.success && response.data && response.data.length > 0) {
-          const guidelineData = response.data[0];
-          const translatedGuideline = await translateGuideline(guidelineData);
-          setGuideline(translatedGuideline);
-      } else {
-          console.error("Could not fetch guidelines:", response.error);
-          toast({
-              variant: 'destructive',
-              title: "Error",
-              description: "Could not load guidelines for this product.",
-          });
-      }
+        const originalFertilizer = initialFertilizers.find(f => f.id === clickedFertilizer.id) ?? clickedFertilizer;
+
+        const translatedFertilizerForDialog = await translateFertilizer(originalFertilizer);
+        setSelectedFertilizer(translatedFertilizerForDialog);
+
+        const response = await getUsageGuidelinesAction(originalFertilizer.guidelineId, 'id');
+        if (response.success && response.data && response.data.length > 0) {
+            const guidelineData = response.data[0];
+            const translatedGuideline = await translateGuideline(guidelineData);
+            setGuideline(translatedGuideline);
+        } else {
+            console.error("Could not fetch guidelines:", response.error);
+            toast({
+                variant: 'destructive',
+                title: "Error",
+                description: "Could not load guidelines for this product.",
+            });
+        }
     } catch (error) {
         console.error("Failed to fetch or translate guidelines:", error);
          toast({
@@ -355,13 +356,17 @@ export function FertilizerOrderSystem() {
                 <div className="space-y-4">
                     {(isLoadingGuideline || !guideline) ? (
                         <div className="space-y-4">
-                            <Skeleton className="h-6 w-1/2" />
-                            <Skeleton className="h-4 w-full" />
-                            <Skeleton className="h-4 w-3/4" />
-                            <Skeleton className="h-4 w-full" />
-                            <Skeleton className="h-6 w-1/2 mt-4" />
-                            <Skeleton className="h-4 w-full" />
-                            <Skeleton className="h-4 w-3/4" />
+                            <h3 className="font-semibold text-lg mb-2"><Skeleton className="h-6 w-1/2" /></h3>
+                            <div className="space-y-2">
+                                <Skeleton className="h-4 w-full" />
+                                <Skeleton className="h-4 w-3/4" />
+                                <Skeleton className="h-4 w-full" />
+                            </div>
+                            <h3 className="font-semibold text-lg mb-2 mt-4"><Skeleton className="h-6 w-1/2" /></h3>
+                             <div className="space-y-2">
+                                <Skeleton className="h-4 w-full" />
+                                <Skeleton className="h-4 w-3/4" />
+                            </div>
                         </div>
                     ) : (
                         <>
@@ -386,5 +391,3 @@ export function FertilizerOrderSystem() {
     </>
   );
 }
-
-    
