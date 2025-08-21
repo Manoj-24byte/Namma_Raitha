@@ -75,6 +75,36 @@ const initialFertilizers = [
     dataAiHint: 'micronutrient fertilizer',
     vendor: 'AgriGrow Inc.',
     guidelineId: '1'
+  },
+  {
+    id: 'pest-1',
+    name: 'Neem Oil Insecticide',
+    description: 'Organic and effective against common pests like aphids and mites.',
+    price: 750,
+    image: 'https://placehold.co/600x400.png',
+    dataAiHint: 'neem oil bottle',
+    vendor: 'GreenEarth Organics',
+    guidelineId: '2'
+  },
+  {
+    id: 'seed-1',
+    name: 'Hybrid Maize Seeds',
+    description: 'High-yield hybrid maize seeds, resistant to common diseases.',
+    price: 550,
+    image: 'https://placehold.co/600x400.png',
+    dataAiHint: 'maize seeds',
+    vendor: 'Harvest Yield Ltd.',
+    guidelineId: '3'
+  },
+  {
+    id: 'pest-2',
+    name: 'Chlorpyrifos 20% EC',
+    description: 'Broad-spectrum insecticide for various crops.',
+    price: 1100,
+    image: 'https://placehold.co/600x400.png',
+    dataAiHint: 'pesticide bottle',
+    vendor: 'CropMax Solutions',
+    guidelineId: '5'
   }
 ];
 
@@ -204,7 +234,7 @@ export function FertilizerOrderSystem() {
             </CardHeader>
             <CardContent className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                 {showSkeletons ? (
-                    Array.from({length: 6}).map((_, i) => <Skeleton key={i} className="h-96 w-full" />)
+                    Array.from({length: 9}).map((_, i) => <Skeleton key={i} className="h-96 w-full" />)
                 ) : (
                     fertilizers.map((fertilizer) => (
                         <Card key={fertilizer.id} className="flex flex-col">
@@ -239,12 +269,19 @@ export function FertilizerOrderSystem() {
     {/* Product Guideline Dialog */}
     <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
         <DialogContent className="max-w-3xl">
-            <DialogHeader>
-              <DialogTitle>{selectedFertilizer?.name || <Skeleton className="h-8 w-3/4" />}</DialogTitle>
+             <DialogHeader>
               {selectedFertilizer ? (
-                <DialogDescription>{selectedFertilizer?.description}</DialogDescription>
+                <>
+                    <DialogTitle>{selectedFertilizer.name}</DialogTitle>
+                    <DialogDescription>{selectedFertilizer.description}</DialogDescription>
+                </>
               ) : (
-                 <div className="space-y-2 pt-1"><Skeleton className="h-4 w-full" /><Skeleton className="h-4 w-5/6" /></div>
+                <>
+                    <DialogTitle><Skeleton className="h-8 w-3/4" /></DialogTitle>
+                    <DialogDescription>
+                        <div className="space-y-2 pt-1"><Skeleton className="h-4 w-full" /><Skeleton className="h-4 w-5/6" /></div>
+                    </DialogDescription>
+                </>
               )}
             </DialogHeader>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6 py-4">
@@ -289,7 +326,3 @@ export function FertilizerOrderSystem() {
     </>
   );
 }
-
-    
-
-    
