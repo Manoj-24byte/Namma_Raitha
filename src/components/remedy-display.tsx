@@ -24,13 +24,20 @@ export function RemedyDisplay(props: RemedyDisplayProps) {
   const { language, translate, getUiText, isTranslating } = useLanguage();
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [currentContent, setCurrentContent] = useState<RemedyDisplayProps>(props);
+  const [isContentTranslating, setIsContentTranslating] = useState(false);
   const { toast } = useToast();
 
   const currentUiText = getUiText();
 
   useEffect(() => {
     const translateContent = async () => {
-      if (language === 'kn' && !isTranslating) {
+      if (language === 'en') {
+        setCurrentContent(props);
+        return;
+      }
+      
+      setIsContentTranslating(true);
+      try {
         const [diseaseName, remedies, prevention, fertilizerRecommendation, vendorInfo] = await Promise.all([
           translate(props.diseaseName, `remedy_disease_${props.diseaseName}`),
           translate(props.remedies, `remedy_remedies_${props.diseaseName}`),
@@ -39,12 +46,20 @@ export function RemedyDisplay(props: RemedyDisplayProps) {
           translate(props.vendorInfo, `remedy_vendor_${props.diseaseName}`),
         ]);
         setCurrentContent({ ...props, diseaseName, remedies, prevention, fertilizerRecommendation, vendorInfo });
-      } else {
-        setCurrentContent(props);
+      } catch (error) {
+        console.error("Failed to translate remedy content", error);
+        toast({
+          variant: "destructive",
+          title: "Translation Error",
+          description: currentUiText.translationError
+        });
+        setCurrentContent(props); // Fallback to original props on error
+      } finally {
+        setIsContentTranslating(false);
       }
     };
     translateContent();
-  }, [language, props, translate, isTranslating]);
+  }, [language, props, translate, currentUiText.translationError, toast]);
   
   const fullTextToRead = useMemo(() => `
     Disease: ${currentContent.diseaseName}.
@@ -81,6 +96,22 @@ export function RemedyDisplay(props: RemedyDisplayProps) {
   const renderContent = (content: string) => {
     return <div className="prose prose-sm max-w-none text-foreground whitespace-pre-wrap">{content}</div>;
   };
+
+  if (isContentTranslating) {
+    return (
+        <Card className="bg-primary/5 border-primary/20">
+            <CardHeader>
+                <CardTitle><Loader2 className="h-6 w-6 animate-spin" /></CardTitle>
+                <CardDescription>{currentUiText.translating || 'Translating...'}</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+                <div className="flex items-center justify-center p-8">
+                    <Loader2 className="h-8 w-8 animate-spin" />
+                </div>
+            </CardContent>
+        </Card>
+    )
+  }
 
   return (
     <Card className="bg-primary/5 border-primary/20">
@@ -157,3 +188,5 @@ export function RemedyDisplay(props: RemedyDisplayProps) {
     </Card>
   );
 }
+
+    

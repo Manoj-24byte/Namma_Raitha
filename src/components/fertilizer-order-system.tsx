@@ -14,7 +14,6 @@ import type { Guideline } from '@/lib/guidelines-db';
 import { Skeleton } from './ui/skeleton';
 import { useCart } from './cart-sheet';
 import { useLanguage } from '@/context/language-context';
-import type { uiText } from '@/context/language-context';
 
 const initialFertilizers = [
   {
@@ -80,35 +79,29 @@ const initialFertilizers = [
 ];
 
 type Fertilizer = typeof initialFertilizers[0];
+type DisplayFertilizer = Fertilizer & { translatedName: string, translatedDescription: string };
 
 export function FertilizerOrderSystem() {
   const { addToCart } = useCart();
   const { language, translate, getUiText, isTranslating } = useLanguage();
   const [fertilizers, setFertilizers] = useState<Fertilizer[]>(initialFertilizers);
   const [selectedFertilizer, setSelectedFertilizer] = useState<Fertilizer | null>(null);
+  const [translatedSelectedFertilizer, setTranslatedSelectedFertilizer] = useState<Fertilizer | null>(null);
   const [guideline, setGuideline] = useState<Guideline | null>(null);
   const [isLoadingGuideline, setIsLoadingGuideline] = useState(false);
   const { toast } = useToast();
 
   const currentUiText = getUiText();
 
-  const translateGuideline = async (guideline: Guideline): Promise<Guideline> => {
-    const [productName, category, guidelines, safety, applicationRate] = await Promise.all([
-        translate(guideline.productName, `g_pname_${guideline.id}`),
-        translate(guideline.category, `g_cat_${guideline.id}`),
-        Promise.all(guideline.guidelines.map((line, i) => translate(line, `g_guide_${guideline.id}_${i}`))),
-        Promise.all(guideline.safety.map((line, i) => translate(line, `g_safety_${guideline.id}_${i}`))),
-        translate(guideline.applicationRate, `g_rate_${guideline.id}`)
-    ]);
-
-    return {
-        ...guideline,
-        productName,
-        category: category as any,
-        guidelines,
-        safety,
-        applicationRate,
-    };
+  const translateGuideline = async (g: Guideline): Promise<Guideline> => {
+      const [productName, category, guidelines, safety, applicationRate] = await Promise.all([
+          translate(g.productName, `g_pname_${g.id}`),
+          translate(g.category, `g_cat_${g.id}`),
+          Promise.all(g.guidelines.map((line, i) => translate(line, `g_guide_${g.id}_${i}`))),
+          Promise.all(g.safety.map((line, i) => translate(line, `g_safety_${g.id}_${i}`))),
+          translate(g.applicationRate, `g_rate_${g.id}`)
+      ]);
+      return { ...g, productName, category: category as any, guidelines, safety, applicationRate };
   };
 
   useEffect(() => {
@@ -133,16 +126,30 @@ export function FertilizerOrderSystem() {
 
   const handleProductClick = async (fertilizer: Fertilizer) => {
     setSelectedFertilizer(fertilizer);
-    setIsLoadingGuideline(true);
     setGuideline(null);
+    setTranslatedSelectedFertilizer(null);
+    setIsLoadingGuideline(true);
 
     const response = await getUsageGuidelinesAction(fertilizer.guidelineId, 'id');
+    
     if (response.success && response.data && response.data.length > 0) {
         let guidelineData = response.data[0];
         if (language === 'kn') {
-            guidelineData = await translateGuideline(guidelineData);
+            const [translatedFert, translatedGuideline] = await Promise.all([
+                (async () => {
+                    const name = await translate(fertilizer.name, `fertilizer_name_${fertilizer.id}`);
+                    const description = await translate(fertilizer.description, `fertilizer_desc_${fertilizer.id}`);
+                    const vendor = await translate(fertilizer.vendor, `fertilizer_vendor_${fertilizer.id}`);
+                    return { ...fertilizer, name, description, vendor };
+                })(),
+                translateGuideline(guidelineData)
+            ]);
+            setTranslatedSelectedFertilizer(translatedFert);
+            setGuideline(translatedGuideline);
+        } else {
+            setGuideline(guidelineData);
+            setTranslatedSelectedFertilizer(fertilizer);
         }
-        setGuideline(guidelineData);
     } else {
         console.error("Could not fetch guidelines");
     }
@@ -176,6 +183,8 @@ export function FertilizerOrderSystem() {
     </ul>
   );
 
+  const displayFertilizerInModal = translatedSelectedFertilizer || selectedFertilizer;
+
   return (
     <>
     <div>
@@ -185,7 +194,7 @@ export function FertilizerOrderSystem() {
                 <CardDescription>{currentUiText.marketplaceDescription}</CardDescription>
             </CardHeader>
             <CardContent className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                {(isTranslating && language === 'kn') ? (
+                {(isTranslating && language === 'kn' && fertilizers[0]?.name === initialFertilizers[0]?.name) ? (
                     Array.from({length: 6}).map((_, i) => <Skeleton key={i} className="h-96 w-full" />)
                 ) : (
                     fertilizers.map((fertilizer) => (
@@ -221,15 +230,15 @@ export function FertilizerOrderSystem() {
     {/* Product Guideline Dialog */}
     <Dialog open={!!selectedFertilizer} onOpenChange={(isOpen) => !isOpen && setSelectedFertilizer(null)}>
         <DialogContent className="max-w-3xl">
-          {selectedFertilizer && (
+          {displayFertilizerInModal && (
             <>
             <DialogHeader>
-              <DialogTitle className="text-2xl">{selectedFertilizer.name}</DialogTitle>
-              <DialogDescription>{selectedFertilizer.description}</DialogDescription>
+              <DialogTitle className="text-2xl">{displayFertilizerInModal.name}</DialogTitle>
+              <DialogDescription>{displayFertilizerInModal.description}</DialogDescription>
             </DialogHeader>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6 py-4">
                 <div className="relative w-full h-64 rounded-lg overflow-hidden">
-                    <Image src={selectedFertilizer.image} alt={selectedFertilizer.name} fill className="object-cover" data-ai-hint={selectedFertilizer.dataAiHint} />
+                    <Image src={displayFertilizerInModal.image} alt={displayFertilizerInModal.name} fill className="object-cover" data-ai-hint={displayFertilizerInModal.dataAiHint} />
                 </div>
                 <div className="space-y-4">
                     {isLoadingGuideline ? (
@@ -268,3 +277,5 @@ export function FertilizerOrderSystem() {
     </>
   );
 }
+
+    

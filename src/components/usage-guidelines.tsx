@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState, useEffect, useTransition, useMemo } from 'react';
+import { useState, useEffect, useTransition, useMemo, useCallback } from 'react';
 import { Card, CardHeader, CardTitle, CardContent, CardDescription } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -13,7 +13,6 @@ import { Badge } from './ui/badge';
 import { useLanguage } from '@/context/language-context';
 
 type EnglishCategory = 'All' | 'Fertilizer' | 'Pesticide' | 'Seed';
-type KannadaCategory = 'ಎಲ್ಲಾ' | 'ಗೊಬ್ಬರ' | 'ಕೀಟನಾಶಕ' | 'ಬೀಜ';
 
 const categoryIcons: { [key: string]: React.ReactNode } = {
     'Fertilizer': <Wheat className="h-5 w-5 text-green-600" />,
@@ -34,16 +33,6 @@ export function UsageGuidelines() {
 
   const currentUiText = getUiText();
   const categories = useMemo(() => currentUiText.categories, [currentUiText.categories]);
-  
-  const categoryMap = useMemo(() => ({
-    'All': 'ಎಲ್ಲಾ',
-    'Fertilizer': 'ಗೊಬ್ಬರ',
-    'Pesticide': 'ಕೀಟನಾಶಕ',
-    'Seed': 'ಬೀಜ'
-  }), []);
-
-  const reverseCategoryMap = useMemo(() => Object.fromEntries(Object.entries(categoryMap).map(([k, v]) => [v, k])), [categoryMap]);
-
 
   useEffect(() => {
     startTransition(async () => {
@@ -54,7 +43,7 @@ export function UsageGuidelines() {
     });
   }, []);
 
-  const translateGuideline = async (guideline: Guideline): Promise<Guideline> => {
+  const translateGuideline = useCallback(async (guideline: Guideline): Promise<Guideline> => {
     const [productName, category, guidelines, safety, applicationRate] = await Promise.all([
         translate(guideline.productName, `g_pname_${guideline.id}`),
         translate(guideline.category, `g_cat_${guideline.id}`),
@@ -71,7 +60,7 @@ export function UsageGuidelines() {
         safety,
         applicationRate,
     };
-  };
+  }, [translate]);
 
   useEffect(() => {
     const processGuidelines = async () => {
@@ -80,13 +69,12 @@ export function UsageGuidelines() {
         startTransition(async () => {
             let results = initialGuidelines;
             
-            // Filter by category in English first, regardless of current language
             if (selectedCategory !== 'All') {
                 results = results.filter(item => item.category === selectedCategory);
             }
-
+            
+            const lowerCaseQuery = searchQuery.toLowerCase();
             if (searchQuery) {
-                 const lowerCaseQuery = searchQuery.toLowerCase();
                  results = results.filter(item => 
                     item.productName.toLowerCase().includes(lowerCaseQuery)
                  );
@@ -94,7 +82,15 @@ export function UsageGuidelines() {
             
             if (language === 'kn') {
                 const translated = await Promise.all(results.map(item => translateGuideline(item)));
-                setDisplayGuidelines(translated);
+                
+                // Client-side search for translated results
+                 if (searchQuery) {
+                     setDisplayGuidelines(translated.filter(item => 
+                        item.productName.toLowerCase().includes(lowerCaseQuery)
+                     ));
+                 } else {
+                    setDisplayGuidelines(translated);
+                 }
             } else {
                 setDisplayGuidelines(results);
             }
@@ -102,7 +98,7 @@ export function UsageGuidelines() {
     };
 
     processGuidelines();
-  }, [searchQuery, selectedCategory, language, initialGuidelines, translate]);
+  }, [searchQuery, selectedCategory, language, initialGuidelines, translateGuideline]);
 
 
   const renderList = (items: string[]) => (
@@ -184,3 +180,5 @@ export function UsageGuidelines() {
     </div>
   );
 }
+
+    
