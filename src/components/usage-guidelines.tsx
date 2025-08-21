@@ -6,24 +6,23 @@ import { Card, CardHeader, CardTitle, CardContent, CardDescription } from '@/com
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { getUsageGuidelinesAction } from '@/app/actions';
-import { type Guideline, guidelinesData } from '@/lib/guidelines-db';
+import { type Guideline } from '@/lib/guidelines-db';
 import { Skeleton } from '@/components/ui/skeleton';
-import { AlertCircle, ChevronRight, Loader2, Shield, SprayCan, Wheat } from 'lucide-react';
+import { AlertCircle, Loader2, Shield, SprayCan, Wheat } from 'lucide-react';
 import { Badge } from './ui/badge';
 import { useLanguage } from '@/context/language-context';
 
 type EnglishCategory = 'All' | 'Fertilizer' | 'Pesticide' | 'Seed';
 const englishCategories: EnglishCategory[] = ['All', 'Fertilizer', 'Pesticide', 'Seed'];
 
-const categoryIcons: { [key in EnglishCategory]: React.ReactNode } = {
-    'All': <Wheat className="h-5 w-5 text-gray-600" />,
+const categoryIcons: { [key in 'Fertilizer' | 'Pesticide' | 'Seed']: React.ReactNode } = {
     'Fertilizer': <Wheat className="h-5 w-5 text-green-600" />,
     'Pesticide': <SprayCan className="h-5 w-5 text-red-600" />,
-    'Seed': <ChevronRight className="h-5 w-5 text-yellow-600" />,
+    'Seed': <Wheat className="h-5 w-5 text-yellow-600" />, // Using Wheat for Seed as well
 };
 
 export function UsageGuidelines() {
-  const [initialGuidelines, setInitialGuidelines] = useState<Guideline[]>([]);
+  const [allGuidelines, setAllGuidelines] = useState<Guideline[]>([]);
   const [displayGuidelines, setDisplayGuidelines] = useState<Guideline[]>([]);
   const [selectedCategory, setSelectedCategory] = useState<EnglishCategory>('All');
   const [searchQuery, setSearchQuery] = useState('');
@@ -33,17 +32,18 @@ export function UsageGuidelines() {
   const currentUiText = getUiText();
   const categories = useMemo(() => currentUiText.categories, [currentUiText.categories]);
 
+  // Fetch all guidelines once on mount
   useEffect(() => {
     startTransition(async () => {
       const response = await getUsageGuidelinesAction('', 'All');
       if (response.success && response.data) {
-        setInitialGuidelines(response.data);
+        setAllGuidelines(response.data);
       }
     });
   }, []);
 
   const translateGuideline = useCallback(async (guideline: Guideline): Promise<Guideline> => {
-    if (language === 'en') return guideline;
+    if (language === 'en') return { ...guideline };
     const [productName, category, guidelines, safety, applicationRate] = await Promise.all([
         translate(guideline.productName, `g_pname_${guideline.id}`),
         translate(guideline.category, `g_cat_${guideline.id}`),
@@ -55,7 +55,7 @@ export function UsageGuidelines() {
     return {
         ...guideline,
         productName,
-        category: category as any, // The translated category name
+        category: category as any,
         guidelines,
         safety,
         applicationRate,
@@ -63,35 +63,32 @@ export function UsageGuidelines() {
   }, [translate, language]);
 
   useEffect(() => {
-    const processGuidelines = async () => {
-        if (!initialGuidelines.length) return;
+    const processAndTranslateGuidelines = async () => {
+        if (!allGuidelines.length) return;
 
         startTransition(async () => {
-            let results = initialGuidelines;
-            
-            // Filter by category in English first
-            if (selectedCategory !== 'All') {
-                results = results.filter(item => item.category === selectedCategory);
-            }
-            
+            // 1. Filter by category (using original English categories)
+            let filteredGuidelines = selectedCategory === 'All'
+                ? allGuidelines
+                : allGuidelines.filter(item => item.category === selectedCategory);
+
+            // 2. Translate the filtered results
+            const translatedGuidelines = await Promise.all(filteredGuidelines.map(translateGuideline));
+
+            // 3. Filter by search query on the translated text
             const lowerCaseQuery = searchQuery.toLowerCase();
-
-            // Then, translate the filtered results
-            const translatedResults = await Promise.all(results.map(translateGuideline));
-
-            // Finally, filter by search query on the translated results
-            if (searchQuery) {
-                 setDisplayGuidelines(translatedResults.filter(item => 
+            const finalGuidelines = searchQuery
+                ? translatedGuidelines.filter(item => 
                     item.productName.toLowerCase().includes(lowerCaseQuery)
-                 ));
-            } else {
-                setDisplayGuidelines(translatedResults);
-            }
+                 )
+                : translatedGuidelines;
+            
+            setDisplayGuidelines(finalGuidelines);
         });
     };
 
-    processGuidelines();
-  }, [searchQuery, selectedCategory, language, initialGuidelines, translateGuideline]);
+    processAndTranslateGuidelines();
+  }, [searchQuery, selectedCategory, language, allGuidelines, translateGuideline]);
 
 
   const renderList = (items: string[]) => (
@@ -100,7 +97,7 @@ export function UsageGuidelines() {
     </ul>
   );
   
-  const isLoading = isPending || (isTranslating && displayGuidelines.length === 0 && initialGuidelines.length > 0);
+  const isLoading = isPending || isTranslating;
 
   return (
     <div className="space-y-6">
@@ -142,7 +139,7 @@ export function UsageGuidelines() {
                 <Card key={item.id}>
                     <CardHeader>
                         <div className="flex items-center gap-3">
-                           {categoryIcons[guidelinesData.find(g => g.id === item.id)?.category ?? 'Fertilizer']}
+                           {categoryIcons[item.category as 'Fertilizer' | 'Pesticide' | 'Seed'] || <Wheat className="h-5 w-5 text-gray-600" />}
                            <CardTitle className="text-xl">{item.productName}</CardTitle>
                            <Badge variant="secondary">{item.category}</Badge>
                         </div>
@@ -165,7 +162,7 @@ export function UsageGuidelines() {
             ))
           ) : (
              <div className="text-center text-muted-foreground py-8">
-                {isPending || (isTranslating && initialGuidelines.length === 0) ? <Loader2 className="mx-auto h-8 w-8 animate-spin" /> : <p>{currentUiText.noResults}</p>}
+                {isPending ? <Loader2 className="mx-auto h-8 w-8 animate-spin" /> : <p>{currentUiText.noResults}</p>}
             </div>
           )
         )}
@@ -173,5 +170,3 @@ export function UsageGuidelines() {
     </div>
   );
 }
-
-    

@@ -24,45 +24,45 @@ export function RemedyDisplay(props: RemedyDisplayProps) {
   const { language, translate, getUiText } = useLanguage();
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [translatedContent, setTranslatedContent] = useState<RemedyDisplayProps>(props);
-  const [isContentTranslating, setIsContentTranslating] = useState(true);
+  const [isContentTranslating, setIsContentTranslating] = useState(false);
   const { toast } = useToast();
 
   const currentUiText = getUiText();
 
+  const translateContent = useCallback(async (content: RemedyDisplayProps) => {
+    if (language === 'en') {
+      setTranslatedContent(content);
+      return;
+    }
+    
+    setIsContentTranslating(true);
+    try {
+      // Use a unique key based on the English disease name to ensure consistent caching
+      const uniqueKey = content.diseaseName.replace(/\s+/g, '_');
+      const [diseaseName, remedies, prevention, fertilizerRecommendation, vendorInfo] = await Promise.all([
+        translate(content.diseaseName, `remedy_disease_${uniqueKey}`),
+        translate(content.remedies, `remedy_remedies_${uniqueKey}`),
+        translate(content.prevention, `remedy_prevention_${uniqueKey}`),
+        translate(content.fertilizerRecommendation, `remedy_fertilizer_${uniqueKey}`),
+        translate(content.vendorInfo, `remedy_vendor_${uniqueKey}`),
+      ]);
+      setTranslatedContent({ ...content, diseaseName, remedies, prevention, fertilizerRecommendation, vendorInfo });
+    } catch (error) {
+      console.error("Failed to translate remedy content", error);
+      toast({
+        variant: "destructive",
+        title: currentUiText.translationErrorTitle,
+        description: currentUiText.translationError
+      });
+      setTranslatedContent(content); // Fallback to original props on error
+    } finally {
+      setIsContentTranslating(false);
+    }
+  }, [language, translate, toast, currentUiText]);
+
   useEffect(() => {
-    const translateContent = async () => {
-      setIsContentTranslating(true);
-      if (language === 'en') {
-        setTranslatedContent(props);
-        setIsContentTranslating(false);
-        return;
-      }
-      
-      try {
-        const uniqueKey = props.diseaseName.replace(/\s+/g, '_');
-        const [diseaseName, remedies, prevention, fertilizerRecommendation, vendorInfo] = await Promise.all([
-          translate(props.diseaseName, `remedy_disease_${uniqueKey}`),
-          translate(props.remedies, `remedy_remedies_${uniqueKey}`),
-          translate(props.prevention, `remedy_prevention_${uniqueKey}`),
-          translate(props.fertilizerRecommendation, `remedy_fertilizer_${uniqueKey}`),
-          translate(props.vendorInfo, `remedy_vendor_${uniqueKey}`),
-        ]);
-        setTranslatedContent({ ...props, diseaseName, remedies, prevention, fertilizerRecommendation, vendorInfo });
-      } catch (error) {
-        console.error("Failed to translate remedy content", error);
-        toast({
-          variant: "destructive",
-          title: "Translation Error",
-          description: currentUiText.translationError
-        });
-        setTranslatedContent(props); // Fallback to original props on error
-      } finally {
-        setIsContentTranslating(false);
-      }
-    };
-    translateContent();
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [language, props.diseaseName]); // Rerun only when language or disease changes
+    translateContent(props);
+  }, [language, props, translateContent]);
   
   const fullTextToRead = useMemo(() => `
     Disease: ${translatedContent.diseaseName}.
@@ -74,9 +74,10 @@ export function RemedyDisplay(props: RemedyDisplayProps) {
 
   useEffect(() => {
     const synth = window.speechSynthesis;
-    // Ensure any ongoing speech is stopped when the component unmounts or text changes
     return () => {
-      synth.cancel();
+      if (synth.speaking) {
+        synth.cancel();
+      }
     };
   }, []);
 
@@ -87,9 +88,16 @@ export function RemedyDisplay(props: RemedyDisplayProps) {
         synth.cancel();
         setIsSpeaking(false);
     } else {
+        if (synth.speaking) { // Cancel any previous utterance before starting a new one
+            synth.cancel();
+        }
         const utterance = new SpeechSynthesisUtterance(fullTextToRead);
         utterance.lang = language === 'kn' ? 'kn-IN' : 'en-US';
         utterance.onend = () => setIsSpeaking(false);
+        utterance.onerror = (e) => {
+            console.error("Speech synthesis error", e);
+            setIsSpeaking(false);
+        };
         synth.speak(utterance);
         setIsSpeaking(true);
     }
@@ -192,5 +200,3 @@ export function RemedyDisplay(props: RemedyDisplayProps) {
     </Card>
   );
 }
-
-    

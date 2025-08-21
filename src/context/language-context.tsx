@@ -1,6 +1,7 @@
+
 'use client';
 
-import { createContext, useContext, useState, useCallback, useRef, useEffect, type ReactNode } from 'react';
+import { createContext, useContext, useState, useCallback, useRef, type ReactNode } from 'react';
 import { translateTextAction } from '@/app/actions';
 import { useToast } from '@/hooks/use-toast';
 
@@ -36,6 +37,8 @@ export const uiText = {
         remedies: 'Recommended Remedies',
         prevention: 'Prevention',
         fertilizer: 'Fertilizer Recommendation',
+        translating: 'Translating...',
+        translationErrorTitle: 'Translation Error',
         translationError: 'Failed to translate content.',
     },
     kn: {
@@ -67,6 +70,8 @@ export const uiText = {
         remedies: 'ಶಿಫಾರಸು ಮಾಡಲಾದ ಪರಿಹಾರಗಳು',
         prevention: 'ತಡೆಗಟ್ಟುವಿಕೆ',
         fertilizer: 'ಗೊಬ್ಬರ ಶಿಫಾರಸು',
+        translating: 'ಭಾಷಾಂತರಿಸಲಾಗುತ್ತಿದೆ...',
+        translationErrorTitle: 'ಅನುವಾದ ದೋಷ',
         translationError: 'ವಿಷಯವನ್ನು ಅನುವಾದಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ.',
     },
 };
@@ -100,15 +105,30 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
     };
     
     const translate = useCallback(async (text: string, key: string): Promise<string> => {
-        if (language === 'en') return text;
-        if (!text) return '';
+        if (language === 'en' || !text) return text;
 
         const cacheKey = `${language}:${key}`;
         if (translationCache.current[cacheKey]) {
             return translationCache.current[cacheKey];
         }
         
-        setIsTranslating(true);
+        let activeRequests = 0;
+
+        const startRequest = () => {
+            activeRequests++;
+            if (!isTranslating) {
+                setIsTranslating(true);
+            }
+        };
+
+        const endRequest = () => {
+            activeRequests--;
+            if (activeRequests === 0 && isTranslating) {
+                setIsTranslating(false);
+            }
+        };
+
+        startRequest();
         try {
             const response = await translateTextAction({ text, targetLanguage: 'kn' });
             if (response.success && response.data) {
@@ -116,14 +136,14 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
                 translationCache.current[cacheKey] = translatedText;
                 return translatedText;
             }
-            return text;
+            return text; // Fallback to original text on failure
         } catch (error) {
             console.error(`Translation failed for key ${key}:`, error);
-            return text; 
+            return text; // Fallback to original text on error
         } finally {
-            setIsTranslating(false);
+            endRequest();
         }
-    }, [language]);
+    }, [language, isTranslating]);
     
     const getUiText = useCallback(() => {
         return uiText[language];

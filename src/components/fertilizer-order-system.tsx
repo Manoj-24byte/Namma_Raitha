@@ -79,6 +79,7 @@ const initialFertilizers = [
 ];
 
 type Fertilizer = typeof initialFertilizers[0];
+type TranslatedFertilizer = Fertilizer & { originalName: string };
 
 export function FertilizerOrderSystem() {
   const { addToCart } = useCart();
@@ -91,9 +92,9 @@ export function FertilizerOrderSystem() {
   const { toast } = useToast();
 
   const currentUiText = getUiText();
-
+  
   const translateFertilizer = useCallback(async (f: Fertilizer): Promise<Fertilizer> => {
-      if (language === 'en') return f;
+      if (language === 'en') return { ...f };
       const [name, description, vendor] = await Promise.all([
           translate(f.name, `fertilizer_name_${f.id}`),
           translate(f.description, `fertilizer_desc_${f.id}`),
@@ -102,8 +103,8 @@ export function FertilizerOrderSystem() {
       return { ...f, name, description, vendor };
   }, [language, translate]);
 
-  const translateGuideline = useCallback(async (g: Guideline): Promise<Guideline> => {
-      if (language === 'en') return g;
+  const translateGuideline = useCallback(async (g: Guideline | null): Promise<Guideline | null> => {
+      if (language === 'en' || !g) return g;
       const [productName, category, guidelines, safety, applicationRate] = await Promise.all([
           translate(g.productName, `g_pname_${g.id}`),
           translate(g.category, `g_cat_${g.id}`),
@@ -114,24 +115,35 @@ export function FertilizerOrderSystem() {
       return { ...g, productName, category: category as any, guidelines, safety, applicationRate };
   }, [language, translate]);
 
+
   useEffect(() => {
-    const translateFertilizers = async () => {
+    const translateAllFertilizers = async () => {
       const translated = await Promise.all(initialFertilizers.map(translateFertilizer));
       setFertilizers(translated);
     };
-    translateFertilizers();
+
+    if (language !== 'en') {
+      translateAllFertilizers();
+    } else {
+      setFertilizers(initialFertilizers);
+    }
   }, [language, translateFertilizer]);
 
-  const handleProductClick = async (fertilizer: Fertilizer) => {
+  const handleProductClick = async (clickedFertilizer: Fertilizer) => {
     setIsLoadingGuideline(true);
     setIsDialogOpen(true);
     setGuideline(null);
 
-    // We already have the translated fertilizer from the main grid state
-    setSelectedFertilizer(fertilizer); 
+    // Always start with the original English data to ensure consistent translation keys
+    const originalFertilizer = initialFertilizers.find(f => f.id === clickedFertilizer.id);
+    if (!originalFertilizer) return;
 
-    const response = await getUsageGuidelinesAction(fertilizer.guidelineId, 'id');
-    
+    // Translate the fertilizer details for the dialog
+    const translatedFertilizer = await translateFertilizer(originalFertilizer);
+    setSelectedFertilizer(translatedFertilizer); 
+
+    // Fetch and translate the guidelines
+    const response = await getUsageGuidelinesAction(originalFertilizer.guidelineId, 'id');
     if (response.success && response.data && response.data.length > 0) {
         const guidelineData = response.data[0];
         const translatedGuideline = await translateGuideline(guidelineData);
@@ -155,7 +167,6 @@ export function FertilizerOrderSystem() {
   }
   
   const handleAddToCart = (product: Fertilizer) => {
-    // We pass the original English name to the cart to avoid translation issues there
     const originalProduct = initialFertilizers.find(f => f.id === product.id) || product;
     addToCart({
       id: originalProduct.id,
@@ -176,6 +187,8 @@ export function FertilizerOrderSystem() {
     </ul>
   );
 
+  const showSkeletons = isTranslating && fertilizers.length > 0 && fertilizers[0].name === initialFertilizers[0].name;
+
   return (
     <>
     <div>
@@ -185,7 +198,7 @@ export function FertilizerOrderSystem() {
                 <CardDescription>{currentUiText.marketplaceDescription}</CardDescription>
             </CardHeader>
             <CardContent className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                {isTranslating && fertilizers.some(f => f.name === initialFertilizers.find(i => i.id === f.id)?.name) ? (
+                {showSkeletons ? (
                     Array.from({length: 6}).map((_, i) => <Skeleton key={i} className="h-96 w-full" />)
                 ) : (
                     fertilizers.map((fertilizer) => (
@@ -268,5 +281,3 @@ export function FertilizerOrderSystem() {
     </>
   );
 }
-
-    
