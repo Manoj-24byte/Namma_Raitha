@@ -7,9 +7,9 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
 import { Separator } from './ui/separator';
-import { translateTextAction } from '@/app/actions';
 import { useToast } from '@/hooks/use-toast';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from './ui/accordion';
+import { useLanguage } from '@/context/language-context';
 
 export interface RemedyDisplayProps {
   diseaseName: string;
@@ -19,8 +19,6 @@ export interface RemedyDisplayProps {
   fertilizerRecommendation: string;
   vendorInfo: string;
 }
-
-type TranslatedContent = RemedyDisplayProps;
 
 const uiText = {
     en: {
@@ -44,18 +42,29 @@ const uiText = {
 };
 
 export function RemedyDisplay(props: RemedyDisplayProps) {
-  const [language, setLanguage] = useState<'en' | 'kn'>('en');
-  const [isTranslating, setIsTranslating] = useState(false);
+  const { language, translate } = useLanguage();
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [currentContent, setCurrentContent] = useState<RemedyDisplayProps>(props);
   const { toast } = useToast();
 
-  // Update content when props change
   useEffect(() => {
-    setCurrentContent(props);
-    setLanguage('en'); // Reset to English when new content arrives
-  }, [props]);
-
+    const translateContent = async () => {
+      if (language === 'kn') {
+        const [diseaseName, remedies, prevention, fertilizerRecommendation, vendorInfo] = await Promise.all([
+          translate(props.diseaseName, `remedy_disease_${props.diseaseName}`),
+          translate(props.remedies, `remedy_remedies_${props.diseaseName}`),
+          translate(props.prevention, `remedy_prevention_${props.diseaseName}`),
+          translate(props.fertilizerRecommendation, `remedy_fertilizer_${props.diseaseName}`),
+          translate(props.vendorInfo, `remedy_vendor_${props.diseaseName}`),
+        ]);
+        setCurrentContent({ ...props, diseaseName, remedies, prevention, fertilizerRecommendation, vendorInfo });
+      } else {
+        setCurrentContent(props);
+      }
+    };
+    translateContent();
+  }, [language, props, translate]);
+  
   const fullTextToRead = useMemo(() => `
     Disease: ${currentContent.diseaseName}.
     Remedies: ${currentContent.remedies}.
@@ -86,48 +95,6 @@ export function RemedyDisplay(props: RemedyDisplayProps) {
     setIsSpeaking(prev => !prev);
   }, []);
   
-  const handleTranslate = useCallback(async () => {
-    const targetLanguage = language === 'en' ? 'kn' : 'en';
-
-    if (targetLanguage === 'en') {
-      setCurrentContent(props);
-      setLanguage('en');
-      return;
-    }
-
-    setIsTranslating(true);
-    try {
-      const translateField = async (text: string) => {
-        if (!text) return '';
-        const res = await translateTextAction({ text, targetLanguage: 'kn' });
-        if (res.success) return res.data!.translatedText;
-        console.warn(`Failed to translate: "${text}"`);
-        return text; // Fallback to original text
-      };
-
-      const [diseaseName, remedies, prevention, fertilizerRecommendation, vendorInfo] = await Promise.all([
-        translateField(props.diseaseName),
-        translateField(props.remedies),
-        translateField(props.prevention),
-        translateField(props.fertilizerRecommendation),
-        translateField(props.vendorInfo),
-      ]);
-      
-      setCurrentContent({ ...props, diseaseName, remedies, prevention, fertilizerRecommendation, vendorInfo });
-      setLanguage('kn');
-
-    } catch (error) {
-      console.error(error);
-      toast({
-        variant: 'destructive',
-        title: 'Translation Error',
-        description: uiText[language].translationError,
-      });
-    } finally {
-      setIsTranslating(false);
-    }
-  }, [language, props, toast]);
-  
   const confidencePercentage = Math.round(currentContent.confidence * 100);
   const currentUiText = uiText[language];
 
@@ -144,9 +111,6 @@ export function RemedyDisplay(props: RemedyDisplayProps) {
                 <CardDescription>{currentUiText.diagnosisResult}</CardDescription>
             </div>
             <div className="flex gap-2">
-                <Button variant="outline" size="icon" onClick={handleTranslate} title={language === 'en' ? "Switch to Kannada" : "Switch to English"} disabled={isTranslating}>
-                    {isTranslating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Languages className="h-4 w-4" />}
-                </Button>
                 <Button variant="outline" size="icon" onClick={handleSpeak} title={isSpeaking ? "Stop reading" : "Read aloud"}>
                     {isSpeaking ? <StopCircle className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
                 </Button>

@@ -6,13 +6,14 @@ import Image from 'next/image';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
-import { ShoppingCart, Languages, Loader2 } from 'lucide-react';
-import { translateTextAction, getUsageGuidelinesAction } from '@/app/actions';
+import { ShoppingCart, Loader2 } from 'lucide-react';
+import { getUsageGuidelinesAction } from '@/app/actions';
 import { Badge } from './ui/badge';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import type { Guideline } from '@/lib/guidelines-db';
 import { Skeleton } from './ui/skeleton';
 import { useCart } from './cart-sheet';
+import { useLanguage } from '@/context/language-context';
 
 const initialFertilizers = [
   {
@@ -107,54 +108,32 @@ const uiText = {
 
 export function FertilizerOrderSystem() {
   const { addToCart } = useCart();
-  const [language, setLanguage] = useState<'en' | 'kn'>('en');
-  const [isTranslating, setIsTranslating] = useState(false);
-  const [translatedFertilizers, setTranslatedFertilizers] = useState<Fertilizer[] | null>(null);
+  const { language, translate, getTranslation, isTranslating } = useLanguage();
+  const [fertilizers, setFertilizers] = useState<Fertilizer[]>(initialFertilizers);
   const [selectedFertilizer, setSelectedFertilizer] = useState<Fertilizer | null>(null);
   const [guideline, setGuideline] = useState<Guideline | null>(null);
   const [isLoadingGuideline, setIsLoadingGuideline] = useState(false);
   const { toast } = useToast();
 
-  const handleLanguageToggle = async () => {
-    const newLang = language === 'en' ? 'kn' : 'en';
-    if (newLang === 'en') {
-      setLanguage('en');
-      setTranslatedFertilizers(null);
-      return;
-    }
+  useEffect(() => {
+    const translateFertilizers = async () => {
+      if (language === 'kn') {
+        const translated = await Promise.all(
+          initialFertilizers.map(async (f) => {
+            const name = await translate(f.name, `fertilizer_name_${f.id}`);
+            const description = await translate(f.description, `fertilizer_desc_${f.id}`);
+            const vendor = await translate(f.vendor, `fertilizer_vendor_${f.id}`);
+            return { ...f, name, description, vendor };
+          })
+        );
+        setFertilizers(translated);
+      } else {
+        setFertilizers(initialFertilizers);
+      }
+    };
+    translateFertilizers();
+  }, [language, translate]);
 
-    if (translatedFertilizers) {
-      setLanguage('kn');
-      return;
-    }
-
-    setIsTranslating(true);
-    try {
-      const translations = await Promise.all(
-        initialFertilizers.map(async (f) => {
-          const [nameRes, descRes, vendorRes] = await Promise.all([
-            translateTextAction({ text: f.name, targetLanguage: 'kn' }),
-            translateTextAction({ text: f.description, targetLanguage: 'kn' }),
-            translateTextAction({ text: f.vendor, targetLanguage: 'kn' })
-          ]);
-          
-          return {
-            ...f,
-            name: nameRes.success ? nameRes.data!.translatedText : f.name,
-            description: descRes.success ? descRes.data!.translatedText : f.description,
-            vendor: vendorRes.success ? vendorRes.data!.translatedText : f.vendor,
-          };
-        })
-      );
-      setTranslatedFertilizers(translations);
-      setLanguage('kn');
-    } catch (error) {
-      console.error("Translation failed", error);
-      toast({ variant: 'destructive', title: "Translation Error", description: "Could not translate all content."});
-    } finally {
-        setIsTranslating(false);
-    }
-  };
 
   const handleProductClick = async (fertilizer: Fertilizer) => {
     setSelectedFertilizer(fertilizer);
@@ -163,14 +142,29 @@ export function FertilizerOrderSystem() {
 
     const response = await getUsageGuidelinesAction(fertilizer.guidelineId, 'id');
     if (response.success && response.data && response.data.length > 0) {
-        setGuideline(response.data[0]);
+        let guidelineData = response.data[0];
+        if (language === 'kn') {
+            const translatedProductName = await translate(guidelineData.productName, `guideline_name_${guidelineData.id}`);
+            const translatedCategory = await translate(guidelineData.category, `guideline_cat_${guidelineData.id}`);
+            const translatedGuidelines = await Promise.all(guidelineData.guidelines.map((g, i) => translate(g, `guideline_g_${guidelineData.id}_${i}`)));
+            const translatedSafety = await Promise.all(guidelineData.safety.map((s, i) => translate(s, `guideline_s_${guidelineData.id}_${i}`)));
+            const translatedRate = await translate(guidelineData.applicationRate, `guideline_rate_${guidelineData.id}`);
+            guidelineData = {
+                ...guidelineData,
+                productName: translatedProductName,
+                category: translatedCategory,
+                guidelines: translatedGuidelines,
+                safety: translatedSafety,
+                applicationRate: translatedRate,
+            };
+        }
+        setGuideline(guidelineData);
     } else {
         console.error("Could not fetch guidelines");
     }
     setIsLoadingGuideline(false);
   }
 
-  const currentFertilizers = language === 'kn' && translatedFertilizers ? translatedFertilizers : initialFertilizers;
   const currentUiText = uiText[language];
   const formatCurrency = (amount: number) => {
     return `Rs ${new Intl.NumberFormat('en-IN', {
@@ -204,42 +198,39 @@ export function FertilizerOrderSystem() {
     <div>
         <Card>
             <CardHeader>
-                <div className="flex justify-between items-center">
-                    <div>
-                        <CardTitle>{currentUiText.marketplaceTitle}</CardTitle>
-                        <CardDescription>{currentUiText.marketplaceDescription}</CardDescription>
-                    </div>
-                    <Button variant="outline" size="icon" onClick={handleLanguageToggle} disabled={isTranslating} title={language === 'en' ? "Switch to Kannada" : "Switch to English"}>
-                        {isTranslating ? <Loader2 className="animate-spin" /> : <Languages />}
-                    </Button>
-                </div>
+                <CardTitle>{getTranslation('marketplaceTitle', currentUiText.marketplaceTitle)}</CardTitle>
+                <CardDescription>{getTranslation('marketplaceDescription', currentUiText.marketplaceDescription)}</CardDescription>
             </CardHeader>
             <CardContent className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                {currentFertilizers.map((fertilizer) => (
-                    <Card key={fertilizer.id} className="flex flex-col">
-                        <div className="cursor-pointer flex-grow" onClick={() => handleProductClick(fertilizer)}>
-                          <CardHeader className="p-0">
-                              <div className="relative w-full h-48">
-                                  <Image src={fertilizer.image} alt={fertilizer.name} fill className="object-cover rounded-t-lg" data-ai-hint={fertilizer.dataAiHint} />
-                              </div>
-                              <div className="p-4">
-                                   <CardTitle className="text-lg">{fertilizer.name}</CardTitle>
-                                   <Badge variant="secondary">{currentUiText.vendor}: {fertilizer.vendor}</Badge>
-                              </div>
-                          </CardHeader>
-                          <CardContent className="flex-grow p-4 pt-0">
-                              <p className="text-sm text-muted-foreground">{fertilizer.description}</p>
-                          </CardContent>
-                        </div>
-                        <CardFooter className="p-4 pt-0 flex justify-between items-center mt-auto">
-                            <p className="text-xl font-bold text-primary">{formatCurrency(fertilizer.price)}</p>
-                            <Button onClick={() => handleAddToCart(fertilizer)}>
-                                <ShoppingCart className="mr-2 h-4 w-4"/>
-                                {currentUiText.addToCart}
-                            </Button>
-                        </CardFooter>
-                    </Card>
-                ))}
+                {(isTranslating && language === 'kn') ? (
+                    Array.from({length: 6}).map((_, i) => <Skeleton key={i} className="h-96 w-full" />)
+                ) : (
+                    fertilizers.map((fertilizer) => (
+                        <Card key={fertilizer.id} className="flex flex-col">
+                            <div className="cursor-pointer flex-grow" onClick={() => handleProductClick(fertilizer)}>
+                              <CardHeader className="p-0">
+                                  <div className="relative w-full h-48">
+                                      <Image src={fertilizer.image} alt={fertilizer.name} fill className="object-cover rounded-t-lg" data-ai-hint={fertilizer.dataAiHint} />
+                                  </div>
+                                  <div className="p-4">
+                                       <CardTitle className="text-lg">{fertilizer.name}</CardTitle>
+                                       <Badge variant="secondary">{currentUiText.vendor}: {fertilizer.vendor}</Badge>
+                                  </div>
+                              </CardHeader>
+                              <CardContent className="flex-grow p-4 pt-0">
+                                  <p className="text-sm text-muted-foreground">{fertilizer.description}</p>
+                              </CardContent>
+                            </div>
+                            <CardFooter className="p-4 pt-0 flex justify-between items-center mt-auto">
+                                <p className="text-xl font-bold text-primary">{formatCurrency(fertilizer.price)}</p>
+                                <Button onClick={() => handleAddToCart(fertilizer)}>
+                                    <ShoppingCart className="mr-2 h-4 w-4"/>
+                                    {currentUiText.addToCart}
+                                </Button>
+                            </CardFooter>
+                        </Card>
+                    ))
+                )}
             </CardContent>
         </Card>
     </div>
@@ -294,4 +285,3 @@ export function FertilizerOrderSystem() {
     </>
   );
 }
-    

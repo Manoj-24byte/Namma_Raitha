@@ -1,14 +1,16 @@
 
 'use client';
 
-import { Leaf, BookOpen, ShoppingCart } from 'lucide-react';
+import { Leaf, BookOpen, ShoppingCart, Languages, Loader2 } from 'lucide-react';
 import Link from 'next/link';
 import { Button } from './ui/button';
 import { useCart } from './cart-sheet';
 import { Badge } from './ui/badge';
+import { useLanguage } from '@/context/language-context';
 
 export function Header() {
   const { cart, setOpen } = useCart();
+  const { language, toggleLanguage, isTranslating } = useLanguage();
   const itemCount = cart.reduce((total, item) => total + item.quantity, 0);
 
   return (
@@ -21,13 +23,16 @@ export function Header() {
             </h1>
         </Link>
 
-        <nav className="flex items-center gap-4">
+        <nav className="flex items-center gap-2">
           <Link href="/guidelines" passHref>
             <Button variant="outline">
               <BookOpen className="mr-2 h-4 w-4" />
               Usage Guidelines
             </Button>
           </Link>
+          <Button variant="outline" size="icon" onClick={toggleLanguage} disabled={isTranslating} title={language === 'en' ? "Switch to Kannada" : "Switch to English"}>
+              {isTranslating ? <Loader2 className="animate-spin" /> : <Languages />}
+          </Button>
           <Button variant="outline" size="icon" className="relative" onClick={() => setOpen(true)}>
             <ShoppingCart className="h-5 w-5" />
             {itemCount > 0 && (

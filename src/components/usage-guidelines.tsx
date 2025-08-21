@@ -5,12 +5,12 @@ import { useState, useEffect, useTransition } from 'react';
 import { Card, CardHeader, CardTitle, CardContent, CardDescription } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
-import { getUsageGuidelinesAction, translateTextAction } from '@/app/actions';
+import { getUsageGuidelinesAction } from '@/app/actions';
 import { type Guideline } from '@/lib/guidelines-db';
 import { Skeleton } from '@/components/ui/skeleton';
-import { AlertCircle, ChevronRight, Languages, Loader2, Shield, SprayCan, Wheat } from 'lucide-react';
+import { AlertCircle, ChevronRight, Loader2, Shield, SprayCan, Wheat } from 'lucide-react';
 import { Badge } from './ui/badge';
-import { useToast } from '@/hooks/use-toast';
+import { useLanguage } from '@/context/language-context';
 
 
 const uiText = {
@@ -60,15 +60,12 @@ const categoryIcons: { [key: string]: React.ReactNode } = {
 };
 
 export function UsageGuidelines() {
-  const [guidelines, setGuidelines] = useState<Guideline[]>([]);
-  const [filteredGuidelines, setFilteredGuidelines] = useState<Guideline[]>([]);
+  const [initialGuidelines, setInitialGuidelines] = useState<Guideline[]>([]);
+  const [displayGuidelines, setDisplayGuidelines] = useState<Guideline[]>([]);
   const [selectedCategory, setSelectedCategory] = useState<Category>('All');
   const [searchQuery, setSearchQuery] = useState('');
   const [isPending, startTransition] = useTransition();
-  const [language, setLanguage] = useState<'en' | 'kn'>('en');
-  const [isTranslating, setIsTranslating] = useState(false);
-  const [translatedGuidelines, setTranslatedGuidelines] = useState<Guideline[]>([]);
-  const { toast } = useToast();
+  const { language, translate, isTranslating } = useLanguage();
 
   const currentUiText = uiText[language];
   const categories = Object.keys(uiText.en.categories) as Category[];
@@ -77,101 +74,80 @@ export function UsageGuidelines() {
     startTransition(async () => {
       const response = await getUsageGuidelinesAction('', 'All');
       if (response.success && response.data) {
-        setGuidelines(response.data);
-        setFilteredGuidelines(response.data);
+        setInitialGuidelines(response.data);
       }
     });
   }, []);
-
-  const handleLanguageToggle = async () => {
-    const targetLanguage = language === 'en' ? 'kn' : 'en';
-    if (targetLanguage === 'en') {
-        setLanguage('en');
-        return;
-    }
-
-    if (translatedGuidelines.length > 0) {
-        setLanguage('kn');
-        return;
-    }
-
-    setIsTranslating(true);
-    try {
-        const translations = await Promise.all(
-            guidelines.map(async (g) => {
-                const [productNameRes, categoryRes, guidelinesRes, safetyRes, applicationRateRes] = await Promise.all([
-                    translateTextAction({ text: g.productName, targetLanguage: 'kn' }),
-                    translateTextAction({ text: g.category, targetLanguage: 'kn' }),
-                    Promise.all(g.guidelines.map(line => translateTextAction({ text: line, targetLanguage: 'kn' }))),
-                    Promise.all(g.safety.map(line => translateTextAction({ text: line, targetLanguage: 'kn' }))),
-                    translateTextAction({ text: g.applicationRate, targetLanguage: 'kn' })
-                ]);
-
-                return {
-                    ...g,
-                    productName: productNameRes.success ? productNameRes.data!.translatedText : g.productName,
-                    category: categoryRes.success ? categoryRes.data!.translatedText as any : g.category,
-                    guidelines: guidelinesRes.map((res, i) => res.success ? res.data!.translatedText : g.guidelines[i]),
-                    safety: safetyRes.map((res, i) => res.success ? res.data!.translatedText : g.safety[i]),
-                    applicationRate: applicationRateRes.success ? applicationRateRes.data!.translatedText : g.applicationRate,
-                };
-            })
-        );
-        setTranslatedGuidelines(translations);
-        setLanguage('kn');
-    } catch (error) {
-        console.error("Translation failed", error);
-        toast({ variant: 'destructive', title: "Translation Error", description: currentUiText.translationError});
-    } finally {
-        setIsTranslating(false);
-    }
-  };
   
   useEffect(() => {
-    startTransition(() => {
-        const sourceGuidelines = language === 'kn' && translatedGuidelines.length > 0 ? translatedGuidelines : guidelines;
-        
-        let results = sourceGuidelines;
-        
-        const originalCategory = selectedCategory;
+    const processGuidelines = async () => {
+        if (!initialGuidelines.length) return;
 
-        if (originalCategory !== 'All') {
-             results = results.filter(item => {
-                const originalItem = guidelines.find(g => g.id === item.id);
-                return originalItem?.category === originalCategory;
-            });
-        }
-        
-        if (searchQuery) {
-            results = results.filter(item =>
-                item.productName.toLowerCase().includes(searchQuery.toLowerCase())
-            );
-        }
+        startTransition(async () => {
+            let results = initialGuidelines;
 
-        setFilteredGuidelines(results);
-    });
-  }, [searchQuery, selectedCategory, language, guidelines, translatedGuidelines]);
+            if (selectedCategory !== 'All') {
+                results = results.filter(item => item.category === selectedCategory);
+            }
 
+            if (searchQuery) {
+                const lowerCaseQuery = searchQuery.toLowerCase();
+                if (language === 'en') {
+                    results = results.filter(item => item.productName.toLowerCase().includes(lowerCaseQuery));
+                } else {
+                    // For translation, we filter the base English content then translate
+                    const filteredEnglish = results.filter(item => item.productName.toLowerCase().includes(lowerCaseQuery));
+                    const translated = await Promise.all(filteredEnglish.map(item => translateGuideline(item)));
+                    setDisplayGuidelines(translated);
+                    return;
+                }
+            }
+            
+            if (language === 'kn') {
+                const translated = await Promise.all(results.map(item => translateGuideline(item)));
+                setDisplayGuidelines(translated);
+            } else {
+                setDisplayGuidelines(results);
+            }
+        });
+    };
+
+    processGuidelines();
+  }, [searchQuery, selectedCategory, language, initialGuidelines, translate]);
+
+  const translateGuideline = async (guideline: Guideline): Promise<Guideline> => {
+    const [productName, category, guidelines, safety, applicationRate] = await Promise.all([
+        translate(guideline.productName, `g_pname_${guideline.id}`),
+        translate(guideline.category, `g_cat_${guideline.id}`),
+        Promise.all(guideline.guidelines.map((line, i) => translate(line, `g_guide_${guideline.id}_${i}`))),
+        Promise.all(guideline.safety.map((line, i) => translate(line, `g_safety_${guideline.id}_${i}`))),
+        translate(guideline.applicationRate, `g_rate_${guideline.id}`)
+    ]);
+
+    return {
+        ...guideline,
+        productName,
+        category: category as any,
+        guidelines,
+        safety,
+        applicationRate,
+    };
+  };
 
   const renderList = (items: string[]) => (
     <ul className="list-disc pl-5 space-y-1 text-sm">
         {items.map((item, index) => <li key={index}>{item}</li>)}
     </ul>
   );
+  
+  const isLoading = isPending || (isTranslating && language === 'kn');
 
   return (
     <div className="space-y-6">
       <Card>
         <CardHeader>
-          <div className="flex justify-between items-center">
-            <div>
-              <CardTitle className="text-2xl font-headline">{currentUiText.pageTitle}</CardTitle>
-              <CardDescription>{currentUiText.pageDescription}</CardDescription>
-            </div>
-            <Button variant="outline" size="icon" onClick={handleLanguageToggle} disabled={isTranslating} title={language === 'en' ? "Switch to Kannada" : "Switch to English"}>
-              {isTranslating ? <Loader2 className="animate-spin" /> : <Languages />}
-            </Button>
-          </div>
+          <CardTitle className="text-2xl font-headline">{currentUiText.pageTitle}</CardTitle>
+          <CardDescription>{currentUiText.pageDescription}</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
             <div className="flex flex-col sm:flex-row gap-4">
@@ -198,11 +174,11 @@ export function UsageGuidelines() {
       </Card>
       
       <div className="grid gap-6">
-        {isPending ? (
+        {isLoading ? (
             Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-48 w-full" />)
         ) : (
-          filteredGuidelines.length > 0 ? (
-            filteredGuidelines.map(item => (
+          displayGuidelines.length > 0 ? (
+            displayGuidelines.map(item => (
                 <Card key={item.id}>
                     <CardHeader>
                         <div className="flex items-center gap-3">
