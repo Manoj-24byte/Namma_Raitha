@@ -22,7 +22,7 @@ const initialFertilizers = [
     description: 'Promotes leafy growth, ideal for vegetables and lawns. 46-0-0 NPK ratio.',
     price: 270,
     image: 'https://placehold.co/600x400.png',
-    dataAiHint: 'fertilizer bag',
+    dataAiHint: 'urea fertilizer',
     vendor: 'CropMax Solutions',
     guidelineId: '1'
   },
@@ -32,7 +32,7 @@ const initialFertilizers = [
     description: 'Essential for root development and flowering. Diammonium Phosphate.',
     price: 1350,
     image: 'https://placehold.co/600x400.png',
-    dataAiHint: 'fertilizer pellets',
+    dataAiHint: 'phosphate fertilizer',
     vendor: 'AgriGrow Inc.',
     guidelineId: '4'
   },
@@ -42,7 +42,7 @@ const initialFertilizers = [
     description: 'Improves overall plant health, fruit quality, and stress resistance.',
     price: 2500,
     image: 'https://placehold.co/600x400.png',
-    dataAiHint: 'white powder',
+    dataAiHint: 'potting soil',
     vendor: 'Harvest Yield Ltd.',
     guidelineId: '1' // Placeholder, assuming similar guidelines to Urea for now
   },
@@ -52,7 +52,7 @@ const initialFertilizers = [
     description: 'A versatile fertilizer for gardens, flowers, and trees.',
     price: 1200,
     image: 'https://placehold.co/600x400.png',
-    dataAiHint: 'garden fertilizer',
+    dataAiHint: 'fertilizer granules',
     vendor: 'SoilSavvy Co.',
     guidelineId: '1' // Placeholder
   },
@@ -62,7 +62,7 @@ const initialFertilizers = [
     description: 'Enriches soil with essential organic matter and micronutrients.',
     price: 950,
     image: 'https://placehold.co/600x400.png',
-    dataAiHint: 'rich soil',
+    dataAiHint: 'organic compost',
     vendor: 'GreenEarth Organics',
     guidelineId: '1' // Placeholder
   },
@@ -72,7 +72,7 @@ const initialFertilizers = [
     description: 'Contains Iron, Zinc, and Manganese to correct deficiencies.',
     price: 800,
     image: 'https://placehold.co/600x400.png',
-    dataAiHint: 'gardening tools',
+    dataAiHint: 'colorful minerals',
     vendor: 'AgriGrow Inc.',
     guidelineId: '1' // Placeholder
   }
@@ -93,7 +93,7 @@ export function FertilizerOrderSystem() {
   const currentUiText = getUiText();
   
   const translateFertilizer = useCallback(async (f: Fertilizer): Promise<Fertilizer> => {
-      if (language === 'en') return { ...f };
+      if (language === 'en' || !f) return { ...f };
       const [name, description, vendor] = await Promise.all([
           translate(f.name, `fertilizer_name_${f.id}`),
           translate(f.description, `fertilizer_desc_${f.id}`),
@@ -140,8 +140,8 @@ export function FertilizerOrderSystem() {
     if (!originalFertilizer) return; // Should not happen
 
     // Translate the fertilizer details for the dialog first
-    const translatedFertilizer = await translateFertilizer(originalFertilizer);
-    setSelectedFertilizer(translatedFertilizer);
+    const translatedFertilizerForDialog = await translateFertilizer(originalFertilizer);
+    setSelectedFertilizer(translatedFertilizerForDialog);
 
     try {
       // Fetch guidelines based on the original English guidelineId
@@ -292,5 +292,3 @@ export function FertilizerOrderSystem() {
     </>
   );
 }
-
-    
