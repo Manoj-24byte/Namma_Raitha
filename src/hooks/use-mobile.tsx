@@ -1,17 +1,19 @@
 
 "use client"
 
-import * as React from "react"
+import { useState, useEffect } from "react"
 
 const MOBILE_BREAKPOINT = 768
 
 export function useIsMobile() {
-  const [isMobile, setIsMobile] = React.useState(false)
+  const [isMobile, setIsMobile] = useState(false)
+  const [hasMounted, setHasMounted] = useState(false)
 
-  React.useEffect(() => {
+  useEffect(() => {
+    setHasMounted(true)
+
     const mql = window.matchMedia(`(max-width: ${MOBILE_BREAKPOINT - 1}px)`)
     
-    // Set the initial value after the component has mounted
     setIsMobile(mql.matches);
 
     const onChange = () => {
@@ -23,5 +25,6 @@ export function useIsMobile() {
     return () => mql.removeEventListener("change", onChange)
   }, [])
 
-  return isMobile
+  // Only return the actual isMobile value once the component has mounted on the client
+  return hasMounted ? isMobile : false;
 }
