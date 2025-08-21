@@ -1,3 +1,4 @@
+
 'use server';
 
 /**
@@ -9,7 +10,7 @@
  */
 
 import {ai} from '@/ai/genkit';
-import {z} from 'genkit';
+import {z, retriable} from 'genkit';
 
 const TranslateTextInputSchema = z.object({
   text: z.string().describe('The text to translate.'),
@@ -43,7 +44,16 @@ const translateTextFlow = ai.defineFlow(
     outputSchema: TranslateTextOutputSchema,
   },
   async (input) => {
-    const {output} = await prompt(input);
-    return output!;
+    const translateFn = retriable(
+        'translate-with-retry',
+        async (textToTranslate: string, targetLanguage: string) => {
+            const {output} = await prompt({text: textToTranslate, targetLanguage});
+            if (!output) {
+                throw new Error('Translation failed');
+            }
+            return output;
+        }
+    );
+    return await translateFn(input.text, input.targetLanguage);
   }
 );
