@@ -105,6 +105,66 @@ const initialFertilizers = [
     dataAiHint: 'pesticide bottle',
     vendor: 'CropMax Solutions',
     guidelineId: '5'
+  },
+  {
+    id: 'seed-2',
+    name: 'Hybrid Tomato Seeds',
+    description: 'Produces large, juicy tomatoes. High resistance to wilt and mosaic virus.',
+    price: 650,
+    image: 'https://placehold.co/600x400.png',
+    dataAiHint: 'tomato seeds packet',
+    vendor: 'Harvest Yield Ltd.',
+    guidelineId: '3'
+  },
+  {
+    id: 'pest-3',
+    name: 'Spinosad Insecticide',
+    description: 'Organic insecticide derived from fermentation, effective on caterpillars.',
+    price: 1800,
+    image: 'https://placehold.co/600x400.png',
+    dataAiHint: 'organic insecticide',
+    vendor: 'GreenEarth Organics',
+    guidelineId: '2'
+  },
+  {
+    id: 'fert-7',
+    name: 'Calcium Nitrate Fertilizer',
+    description: 'Provides soluble calcium and nitrogen. Prevents blossom end rot.',
+    price: 900,
+    image: 'https://placehold.co/600x400.png',
+    dataAiHint: 'calcium nitrate fertilizer',
+    vendor: 'AgriGrow Inc.',
+    guidelineId: '1'
+  },
+  {
+    id: 'pest-4',
+    name: 'Mancozeb Fungicide',
+    description: 'A broad-spectrum fungicide for controlling various fungal diseases.',
+    price: 850,
+    image: 'https://placehold.co/600x400.png',
+    dataAiHint: 'fungicide powder',
+    vendor: 'CropMax Solutions',
+    guidelineId: '5'
+  },
+  {
+    id: 'seed-3',
+    name: 'Hybrid Chilli Seeds',
+    description: 'High-yield and spicy variety, suitable for various climates.',
+    price: 450,
+    image: 'https://placehold.co/600x400.png',
+    dataAiHint: 'chilli seeds packet',
+    vendor: 'SoilSavvy Co.',
+    guidelineId: '3'
+  },
+  {
+    id: 'fert-8',
+    name: 'Magnesium Sulphate',
+    description: 'Corrects magnesium deficiency, improves photosynthesis.',
+    price: 600,
+    image: 'https://placehold.co/600x400.png',
+    dataAiHint: 'magnesium sulphate',
+    vendor: 'SoilSavvy Co.',
+    guidelineId: '1'
   }
 ];
 
