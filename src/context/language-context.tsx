@@ -16,7 +16,7 @@ type TranslationRequest = {
 
 export const uiText = {
     en: {
-        appName: 'AgriAssist',
+        appName: 'Namma Raitha',
         usageGuidelinesLink: 'Usage Guidelines',
         languageToggle: 'Switch to Kannada',
         openCart: 'Open Cart',
@@ -49,7 +49,7 @@ export const uiText = {
         translationError: 'Failed to translate content.',
     },
     kn: {
-        appName: 'ಅಗ್ರಿಅಸಿಸ್ಟ್',
+        appName: 'ನಮ್ಮ ರೈತ',
         usageGuidelinesLink: 'ಬಳಕೆಯ ಮಾರ್ಗಸೂಚಿಗಳು',
         languageToggle: 'ಇಂಗ್ಲಿಷ್‌ಗೆ ಬದಲಿಸಿ',
         openCart: 'ಕಾರ್ಟ್ ತೆರೆಯಿರಿ',

@@ -8,7 +8,7 @@ export default function Home() {
         <FertilizerOrderSystem />
       </main>
       <footer className="text-center p-4 text-sm text-muted-foreground">
-        AgriAssist | Built with Next.js for modern farming.
+        Namma Raitha | Built with Next.js for modern farming.
       </footer>
     </div>
   );

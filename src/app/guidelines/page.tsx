@@ -8,7 +8,7 @@ export default function GuidelinesPage() {
         <UsageGuidelines />
       </main>
       <footer className="text-center p-4 text-sm text-muted-foreground">
-        AgriAssist | Usage Guidelines
+        Namma Raitha | Usage Guidelines
       </footer>
     </div>
   );

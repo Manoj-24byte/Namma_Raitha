@@ -11,7 +11,7 @@ import { CartSheet } from '@/components/cart-sheet';
 import { LanguageProvider } from '@/context/language-context';
 
 export const metadata: Metadata = {
-  title: 'AgriAssist',
+  title: 'Namma Raitha',
   description: 'AI-powered crop disease detection and remedy recommendations.',
 };
 
