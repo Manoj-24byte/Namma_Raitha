@@ -1,11 +1,18 @@
 
 'use client';
 
-import { createContext, useContext, useState, useCallback, useRef, type ReactNode } from 'react';
-import { translateTextAction } from '@/app/actions';
+import { createContext, useContext, useState, useCallback, useRef, type ReactNode, useEffect } from 'react';
+import { translateTextBatchAction } from '@/app/actions';
 import { useToast } from '@/hooks/use-toast';
 
 type Language = 'en' | 'kn';
+
+type TranslationRequest = {
+    key: string;
+    text: string;
+    resolve: (translated: string) => void;
+    reject: (error: any) => void;
+}
 
 export const uiText = {
     en: {
@@ -98,52 +105,73 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
     const [language, setLanguage] = useState<Language>('en');
     const [isTranslating, setIsTranslating] = useState(false);
     const translationCache = useRef<Record<string, string>>({});
-    const { toast } = useToast();
+    const translationQueue = useRef<TranslationRequest[]>([]);
+    const debounceTimer = useRef<NodeJS.Timeout | null>(null);
 
     const toggleLanguage = () => {
         setLanguage(prevLang => (prevLang === 'en' ? 'kn' : 'en'));
     };
-    
-    const translate = useCallback(async (text: string, key: string): Promise<string> => {
-        if (language === 'en' || !text) return text;
 
-        const cacheKey = `${language}:${key}`;
-        if (translationCache.current[cacheKey]) {
-            return translationCache.current[cacheKey];
-        }
-        
-        let activeRequests = 0;
+    const processTranslationQueue = useCallback(async () => {
+        if (translationQueue.current.length === 0) return;
 
-        const startRequest = () => {
-            activeRequests++;
-            if (!isTranslating) {
-                setIsTranslating(true);
-            }
-        };
+        const requestsToProcess = [...translationQueue.current];
+        translationQueue.current = [];
 
-        const endRequest = () => {
-            activeRequests--;
-            if (activeRequests === 0 && isTranslating) {
-                setIsTranslating(false);
-            }
-        };
+        setIsTranslating(true);
 
-        startRequest();
         try {
-            const response = await translateTextAction({ text, targetLanguage: 'kn' });
+            const batch = requestsToProcess.map(({ key, text }) => ({ key, text }));
+            const response = await translateTextBatchAction({ texts: batch, targetLanguage: 'kn' });
+
             if (response.success && response.data) {
-                const translatedText = response.data.translatedText;
-                translationCache.current[cacheKey] = translatedText;
-                return translatedText;
+                const translations = new Map(response.data.translations.map(t => [t.key, t.translated]));
+                
+                requestsToProcess.forEach(({ key, resolve }) => {
+                    const translated = translations.get(key);
+                    if (translated) {
+                        translationCache.current[key] = translated;
+                        resolve(translated);
+                    } else {
+                        // This case should ideally not happen if the API is correct
+                        resolve(''); // Resolve with empty to avoid hanging
+                    }
+                });
+            } else {
+                throw new Error(response.error || 'Batch translation failed');
             }
-            return text; // Fallback to original text on failure
         } catch (error) {
-            console.error(`Translation failed for key ${key}:`, error);
-            return text; // Fallback to original text on error
+            console.error('Error processing translation queue:', error);
+            requestsToProcess.forEach(({ reject }) => reject(error));
         } finally {
-            endRequest();
+            setIsTranslating(false);
         }
-    }, [language, isTranslating]);
+    }, []);
+    
+    const translate = useCallback((text: string, key: string): Promise<string> => {
+        return new Promise((resolve, reject) => {
+            if (language === 'en' || !text) {
+                resolve(text);
+                return;
+            }
+
+            const cacheKey = `${language}:${key}`;
+            if (translationCache.current[cacheKey]) {
+                resolve(translationCache.current[cacheKey]);
+                return;
+            }
+
+            if (debounceTimer.current) {
+                clearTimeout(debounceTimer.current);
+            }
+
+            translationQueue.current.push({ key: cacheKey, text, resolve, reject });
+
+            debounceTimer.current = setTimeout(() => {
+                processTranslationQueue();
+            }, 100); // 100ms debounce window
+        });
+    }, [language, processTranslationQueue]);
     
     const getUiText = useCallback(() => {
         return uiText[language];

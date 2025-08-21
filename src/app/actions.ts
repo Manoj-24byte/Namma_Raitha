@@ -7,6 +7,7 @@ import { translateText, type TranslateTextInput } from '@/ai/flows/translate-tex
 import { getWeatherInfo, type GetWeatherInfoInput } from '@/ai/flows/get-weather-info';
 import { diagnoseImage, type DiagnoseImageInput } from '@/ai/flows/diagnose-image-query';
 import { fetchGuidelines, type Guideline } from '@/lib/guidelines-db';
+import { translateTextBatch, type TranslateTextBatchInput } from '@/ai/flows/translate-text-batch';
 
 
 export async function getRemediesAction(input: GenerateRemediesInput) {
@@ -36,6 +37,16 @@ export async function translateTextAction(input: TranslateTextInput) {
     } catch (error) {
         console.error('Error translating text:', error);
         return { success: false, error: 'Failed to translate text.' };
+    }
+}
+
+export async function translateTextBatchAction(input: TranslateTextBatchInput) {
+    try {
+        const result = await translateTextBatch(input);
+        return { success: true, data: result };
+    } catch (error) {
+        console.error('Error in batch translation:', error);
+        return { success: false, error: 'Failed to translate batch.' };
     }
 }
 
