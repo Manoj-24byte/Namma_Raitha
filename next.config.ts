@@ -1,3 +1,4 @@
+
 import type {NextConfig} from 'next';
 
 const nextConfig: NextConfig = {
@@ -21,10 +22,11 @@ const nextConfig: NextConfig = {
   experimental: {
     serverActions: {
       bodySizeLimit: '2mb',
-      serverActions: {
-        maxDuration: 300,
-      }
+      maxDuration: 300,
     },
+    allowedDevOrigins: [
+        'https://*.cloudworkstations.dev',
+    ]
   },
 };
 
