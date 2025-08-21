@@ -171,7 +171,7 @@ const initialFertilizers = [
 type Fertilizer = typeof initialFertilizers[0];
 
 export function FertilizerOrderSystem() {
-  const { addToCart } = useCart();
+  const { addToCart, setOpen: setCartOpen } = useCart();
   const { language, translate, getUiText, isTranslating } = useLanguage();
   const [fertilizers, setFertilizers] = useState<Fertilizer[]>(initialFertilizers);
   const [selectedFertilizer, setSelectedFertilizer] = useState<Fertilizer | null>(null);
@@ -386,3 +386,5 @@ export function FertilizerOrderSystem() {
     </>
   );
 }
+
+    
