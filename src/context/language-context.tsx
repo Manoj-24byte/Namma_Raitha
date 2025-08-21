@@ -1,4 +1,3 @@
-
 'use client';
 
 import { createContext, useContext, useState, useCallback, useRef, useEffect, type ReactNode } from 'react';
@@ -7,11 +6,76 @@ import { useToast } from '@/hooks/use-toast';
 
 type Language = 'en' | 'kn';
 
+export const uiText = {
+    en: {
+        appName: 'AgriAssist',
+        usageGuidelinesLink: 'Usage Guidelines',
+        languageToggle: 'Switch to Kannada',
+        openCart: 'Open Cart',
+        marketplaceTitle: 'Fertilizer Procurement from Vendors and Companies',
+        marketplaceDescription: 'Browse our selection of high-quality fertilizers and place your order. Click on a product for more details.',
+        addToCart: 'Add to Cart',
+        addedToCart: 'Added to Cart',
+        addedToCartDesc: (name: string) => `${name} has been added to your cart.`,
+        vendor: 'Vendor',
+        guidelinesPageTitle: 'Usage Guidelines for Agricultural Products',
+        guidelinesPageDescription: 'Find important information on how to use various agricultural products safely and effectively.',
+        searchPlaceholder: 'Search by product name...',
+        categories: {
+            'All': 'All',
+            'Fertilizer': 'Fertilizer',
+            'Pesticide': 'Pesticide',
+            'Seed': 'Seed'
+        },
+        usageGuidelines: 'Usage Guidelines',
+        safetyPrecautions: 'Safety Precautions',
+        applicationRate: 'Application Rate',
+        noResults: 'No guidelines found matching your criteria.',
+        diagnosisResult: 'Diagnosis Result',
+        confidence: 'Confidence',
+        remedies: 'Recommended Remedies',
+        prevention: 'Prevention',
+        fertilizer: 'Fertilizer Recommendation',
+        translationError: 'Failed to translate content.',
+    },
+    kn: {
+        appName: 'ಅಗ್ರಿಅಸಿಸ್ಟ್',
+        usageGuidelinesLink: 'ಬಳಕೆಯ ಮಾರ್ಗಸೂಚಿಗಳು',
+        languageToggle: 'ಇಂಗ್ಲಿಷ್‌ಗೆ ಬದಲಿಸಿ',
+        openCart: 'ಕಾರ್ಟ್ ತೆರೆಯಿರಿ',
+        marketplaceTitle: 'ಮಾರಾಟಗಾರರು ಮತ್ತು ಕಂಪನಿಗಳಿಂದ ಗೊಬ್ಬರ ಸಂಗ್ರಹಣೆ',
+        marketplaceDescription: 'ನಮ್ಮ ಉತ್ತಮ-ಗುಣಮಟ್ಟದ ಗೊಬ್ಬರಗಳ ಆಯ್ಕೆಯನ್ನು ಬ್ರೌಸ್ ಮಾಡಿ ಮತ್ತು ನಿಮ್ಮ ಆರ್ಡರ್ ಮಾಡಿ. ಹೆಚ್ಚಿನ ವಿವರಗಳಿಗಾಗಿ ಉತ್ಪನ್ನದ ಮೇಲೆ ಕ್ಲಿಕ್ ಮಾಡಿ.',
+        addToCart: 'ಕಾರ್ಟ್‌ಗೆ ಸೇರಿಸಿ',
+        addedToCart: 'ಕಾರ್ಟ್‌ಗೆ ಸೇರಿಸಲಾಗಿದೆ',
+        addedToCartDesc: (name: string) => `${name} ನಿಮ್ಮ ಕಾರ್ಟ್‌ಗೆ ಸೇರಿಸಲಾಗಿದೆ.`,
+        vendor: 'ಮಾರಾಟಗಾರ',
+        guidelinesPageTitle: 'ಕೃಷಿ ಉತ್ಪನ್ನಗಳಿಗೆ ಬಳಕೆಯ ಮಾರ್ಗಸೂಚಿಗಳು',
+        guidelinesPageDescription: 'ವಿವಿಧ ಕೃಷಿ ಉತ್ಪನ್ನಗಳನ್ನು ಸುರಕ್ಷಿತವಾಗಿ ಮತ್ತು ಪರಿಣಾಮಕಾರಿಯಾಗಿ ಬಳಸುವುದು ಹೇಗೆ ಎಂಬುದರ ಕುರಿತು ಪ್ರಮುಖ ಮಾಹಿತಿಯನ್ನು ಹುಡುಕಿ.',
+        searchPlaceholder: 'ಉತ್ಪನ್ನದ ಹೆಸರಿನಿಂದ ಹುಡುಕಿ...',
+        categories: {
+            'All': 'ಎಲ್ಲಾ',
+            'Fertilizer': 'ಗೊಬ್ಬರ',
+            'Pesticide': 'ಕೀಟನಾಶಕ',
+            'Seed': 'ಬೀಜ'
+        },
+        usageGuidelines: 'ಬಳಕೆಯ ಮಾರ್ಗಸೂಚಿಗಳು',
+        safetyPrecautions: 'ಸುರಕ್ಷತಾ ಮುನ್ನೆಚ್ಚರಿಕೆಗಳು',
+        applicationRate: 'ಅಪ್ಲಿಕೇಶನ್ ದರ',
+        noResults: 'ನಿಮ್ಮ ಮಾನದಂಡಗಳಿಗೆ ಹೊಂದುವ ಯಾವುದೇ ಮಾರ್ಗಸೂಚಿಗಳು ಕಂಡುಬಂದಿಲ್ಲ.',
+        diagnosisResult: 'ರೋಗನಿರ್ಣಯದ ಫಲಿತಾಂಶ',
+        confidence: 'ವಿಶ್ವಾಸ',
+        remedies: 'ಶಿಫಾರಸು ಮಾಡಲಾದ ಪರಿಹಾರಗಳು',
+        prevention: 'ತಡೆಗಟ್ಟುವಿಕೆ',
+        fertilizer: 'ಗೊಬ್ಬರ ಶಿಫಾರಸು',
+        translationError: 'ವಿಷಯವನ್ನು ಅನುವಾದಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ.',
+    },
+};
+
 interface LanguageContextType {
   language: Language;
   toggleLanguage: () => void;
   translate: (text: string, key: string) => Promise<string>;
-  getTranslation: (key: string, fallback: string) => string;
+  getUiText: () => typeof uiText.en | typeof uiText.kn;
   isTranslating: boolean;
 }
 
@@ -25,19 +89,6 @@ export const useLanguage = () => {
     return context;
 };
 
-const uiStrings = {
-    marketplaceTitle: {
-        en: 'Fertilizer Procurement from Vendors and Companies',
-        kn: 'ಮಾರಾಟಗಾರರು ಮತ್ತು ಕಂಪನಿಗಳಿಂದ ಗೊಬ್ಬರ ಸಂಗ್ರಹಣೆ',
-    },
-    marketplaceDescription: {
-        en: 'Browse our selection of high-quality fertilizers and place your order. Click on a product for more details.',
-        kn: 'ನಮ್ಮ ಉತ್ತಮ-ಗುಣಮಟ್ಟದ ಗೊಬ್ಬರಗಳ ಆಯ್ಕೆಯನ್ನು ಬ್ರೌಸ್ ಮಾಡಿ ಮತ್ತು ನಿಮ್ಮ ಆರ್ಡರ್ ಮಾಡಿ. ಹೆಚ್ಚಿನ ವಿವರಗಳಿಗಾಗಿ ಉತ್ಪನ್ನದ ಮೇಲೆ ಕ್ಲಿಕ್ ಮಾಡಿ.',
-    },
-    // Add other shared UI strings here
-};
-
-
 export function LanguageProvider({ children }: { children: ReactNode }) {
     const [language, setLanguage] = useState<Language>('en');
     const [isTranslating, setIsTranslating] = useState(false);
@@ -50,6 +101,7 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
     
     const translate = useCallback(async (text: string, key: string): Promise<string> => {
         if (language === 'en') return text;
+        if (!text) return '';
 
         const cacheKey = `${language}:${key}`;
         if (translationCache.current[cacheKey]) {
@@ -64,44 +116,17 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
                 translationCache.current[cacheKey] = translatedText;
                 return translatedText;
             }
-            // Fallback to original text on failure
             return text;
         } catch (error) {
             console.error(`Translation failed for key ${key}:`, error);
-            return text; // Fallback
+            return text; 
         } finally {
-            // This needs refinement to handle multiple parallel translations
             setIsTranslating(false);
         }
     }, [language]);
-
-    const getTranslation = useCallback((key: keyof typeof uiStrings, fallback: string) => {
-        if (language === 'en') {
-            return uiStrings[key]?.en || fallback;
-        }
-        return translationCache.current[`kn:${key}`] || uiStrings[key]?.kn || fallback;
-
-    }, [language]);
-
-    // Pre-translate UI strings
-    useEffect(() => {
-        if (language === 'kn') {
-            setIsTranslating(true);
-            const translateAll = async () => {
-                const promises = Object.entries(uiStrings).map(async ([key, value]) => {
-                    const cacheKey = `kn:${key}`;
-                     if (!translationCache.current[cacheKey]) {
-                        const res = await translateTextAction({ text: value.en, targetLanguage: 'kn'});
-                        if(res.success && res.data) {
-                            translationCache.current[cacheKey] = res.data.translatedText;
-                        }
-                     }
-                });
-                await Promise.all(promises);
-                setIsTranslating(false);
-            };
-            translateAll();
-        }
+    
+    const getUiText = useCallback(() => {
+        return uiText[language];
     }, [language]);
 
 
@@ -109,7 +134,7 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
         language,
         toggleLanguage,
         translate,
-        getTranslation,
+        getUiText,
         isTranslating,
     };
 

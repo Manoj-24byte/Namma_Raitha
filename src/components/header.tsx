@@ -1,4 +1,3 @@
-
 'use client';
 
 import { Leaf, BookOpen, ShoppingCart, Languages, Loader2 } from 'lucide-react';
@@ -10,8 +9,10 @@ import { useLanguage } from '@/context/language-context';
 
 export function Header() {
   const { cart, setOpen } = useCart();
-  const { language, toggleLanguage, isTranslating } = useLanguage();
+  const { language, toggleLanguage, isTranslating, getUiText } = useLanguage();
   const itemCount = cart.reduce((total, item) => total + item.quantity, 0);
+
+  const currentUiText = getUiText();
 
   return (
     <header className="py-4 px-4 md:px-8 border-b border-black/10 bg-background/80 backdrop-blur-sm sticky top-0 z-10">
@@ -19,7 +20,7 @@ export function Header() {
         <Link href="/" className="flex items-center gap-2">
             <Leaf className="text-primary" size={28} />
             <h1 className="text-2xl font-bold font-headline text-primary tracking-tight">
-            AgriAssist
+            {currentUiText.appName}
             </h1>
         </Link>
 
@@ -27,10 +28,10 @@ export function Header() {
           <Link href="/guidelines" passHref>
             <Button variant="outline">
               <BookOpen className="mr-2 h-4 w-4" />
-              Usage Guidelines
+              {currentUiText.usageGuidelinesLink}
             </Button>
           </Link>
-          <Button variant="outline" size="icon" onClick={toggleLanguage} disabled={isTranslating} title={language === 'en' ? "Switch to Kannada" : "Switch to English"}>
+          <Button variant="outline" size="icon" onClick={toggleLanguage} disabled={isTranslating} title={currentUiText.languageToggle}>
               {isTranslating ? <Loader2 className="animate-spin" /> : <Languages />}
           </Button>
           <Button variant="outline" size="icon" className="relative" onClick={() => setOpen(true)}>
@@ -40,7 +41,7 @@ export function Header() {
                 {itemCount}
               </Badge>
             )}
-            <span className="sr-only">Open Cart</span>
+            <span className="sr-only">{currentUiText.openCart}</span>
           </Button>
         </nav>
       </div>

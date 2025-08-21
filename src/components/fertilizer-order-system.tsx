@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -14,6 +13,7 @@ import type { Guideline } from '@/lib/guidelines-db';
 import { Skeleton } from './ui/skeleton';
 import { useCart } from './cart-sheet';
 import { useLanguage } from '@/context/language-context';
+import type { uiText } from '@/context/language-context';
 
 const initialFertilizers = [
   {
@@ -80,40 +80,16 @@ const initialFertilizers = [
 
 type Fertilizer = typeof initialFertilizers[0];
 
-const uiText = {
-  en: {
-    marketplaceTitle: 'Fertilizer Procurement from Vendors and Companies',
-    marketplaceDescription: 'Browse our selection of high-quality fertilizers and place your order. Click on a product for more details.',
-    addToCart: 'Add to Cart',
-    addedToCart: 'Added to Cart',
-    addedToCartDesc: (name: string) => `${name} has been added to your cart.`,
-    vendor: 'Vendor',
-    usageGuidelines: 'Usage Guidelines',
-    safetyPrecautions: 'Safety Precautions',
-    applicationRate: 'Application Rate',
-  },
-  kn: {
-    marketplaceTitle: 'ಮಾರಾಟಗಾರರು ಮತ್ತು ಕಂಪನಿಗಳಿಂದ ಗೊಬ್ಬರ ಸಂಗ್ರಹಣೆ',
-    marketplaceDescription: 'ನಮ್ಮ ಉತ್ತಮ-ಗುಣಮಟ್ಟದ ಗೊಬ್ಬರಗಳ ಆಯ್ಕೆಯನ್ನು ಬ್ರೌಸ್ ಮಾಡಿ ಮತ್ತು ನಿಮ್ಮ ಆರ್ಡರ್ ಮಾಡಿ. ಹೆಚ್ಚಿನ ವಿವರಗಳಿಗಾಗಿ ಉತ್ಪನ್ನದ ಮೇಲೆ ಕ್ಲಿಕ್ ಮಾಡಿ.',
-    addToCart: 'ಕಾರ್ಟ್‌ಗೆ ಸೇರಿಸಿ',
-    addedToCart: 'ಕಾರ್ಟ್‌ಗೆ ಸೇರಿಸಲಾಗಿದೆ',
-    addedToCartDesc: (name: string) => `${name} ನಿಮ್ಮ ಕಾರ್ಟ್‌ಗೆ ಸೇರಿಸಲಾಗಿದೆ.`,
-    vendor: 'ಮಾರಾಟಗಾರ',
-    usageGuidelines: 'ಬಳಕೆಯ ಮಾರ್ಗಸೂಚಿಗಳು',
-    safetyPrecautions: 'ಸುರಕ್ಷತಾ ಮುನ್ನೆಚ್ಚರಿಕೆಗಳು',
-    applicationRate: 'ಅಪ್ಲಿಕೇಶನ್ ದರ',
-  }
-};
-
-
 export function FertilizerOrderSystem() {
   const { addToCart } = useCart();
-  const { language, translate, getTranslation, isTranslating } = useLanguage();
+  const { language, translate, getUiText, isTranslating } = useLanguage();
   const [fertilizers, setFertilizers] = useState<Fertilizer[]>(initialFertilizers);
   const [selectedFertilizer, setSelectedFertilizer] = useState<Fertilizer | null>(null);
   const [guideline, setGuideline] = useState<Guideline | null>(null);
   const [isLoadingGuideline, setIsLoadingGuideline] = useState(false);
   const { toast } = useToast();
+
+  const currentUiText = getUiText();
 
   useEffect(() => {
     const translateFertilizers = async () => {
@@ -165,7 +141,6 @@ export function FertilizerOrderSystem() {
     setIsLoadingGuideline(false);
   }
 
-  const currentUiText = uiText[language];
   const formatCurrency = (amount: number) => {
     return `Rs ${new Intl.NumberFormat('en-IN', {
       minimumFractionDigits: 2,
@@ -198,8 +173,8 @@ export function FertilizerOrderSystem() {
     <div>
         <Card>
             <CardHeader>
-                <CardTitle>{getTranslation('marketplaceTitle', currentUiText.marketplaceTitle)}</CardTitle>
-                <CardDescription>{getTranslation('marketplaceDescription', currentUiText.marketplaceDescription)}</CardDescription>
+                <CardTitle>{currentUiText.marketplaceTitle}</CardTitle>
+                <CardDescription>{currentUiText.marketplaceDescription}</CardDescription>
             </CardHeader>
             <CardContent className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                 {(isTranslating && language === 'kn') ? (
@@ -274,7 +249,7 @@ export function FertilizerOrderSystem() {
                             </div>
                         </>
                     ) : (
-                       <p className="text-muted-foreground">No guidelines available for this product.</p>
+                       <p className="text-muted-foreground">{currentUiText.noResults}</p>
                     )}
                 </div>
             </div>

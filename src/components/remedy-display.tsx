@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect, useMemo, useCallback } from 'react';
@@ -20,32 +19,13 @@ export interface RemedyDisplayProps {
   vendorInfo: string;
 }
 
-const uiText = {
-    en: {
-        diagnosisResult: 'Diagnosis Result',
-        confidence: 'Confidence',
-        remedies: 'Recommended Remedies',
-        prevention: 'Prevention',
-        fertilizer: 'Fertilizer Recommendation',
-        vendor: 'Recommended Vendor',
-        translationError: 'Failed to translate content.',
-    },
-    kn: {
-        diagnosisResult: 'ರೋಗನಿರ್ಣಯದ ಫಲಿತಾಂಶ',
-        confidence: 'ವಿಶ್ವಾಸ',
-        remedies: 'ಶಿಫಾರಸು ಮಾಡಲಾದ ಪರಿಹಾರಗಳು',
-        prevention: 'ತಡೆಗಟ್ಟುವಿಕೆ',
-        fertilizer: 'ಗೊಬ್ಬರ ಶಿಫಾರಸು',
-        vendor: 'ಶಿಫಾರಸು ಮಾರಾಟಗಾರ',
-        translationError: 'ವಿಷಯವನ್ನು ಅನುವಾದಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ.',
-    },
-};
-
 export function RemedyDisplay(props: RemedyDisplayProps) {
-  const { language, translate } = useLanguage();
+  const { language, translate, getUiText } = useLanguage();
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [currentContent, setCurrentContent] = useState<RemedyDisplayProps>(props);
   const { toast } = useToast();
+
+  const currentUiText = getUiText();
 
   useEffect(() => {
     const translateContent = async () => {
@@ -96,7 +76,6 @@ export function RemedyDisplay(props: RemedyDisplayProps) {
   }, []);
   
   const confidencePercentage = Math.round(currentContent.confidence * 100);
-  const currentUiText = uiText[language];
 
   const renderContent = (content: string) => {
     return <div className="prose prose-sm max-w-none text-foreground whitespace-pre-wrap">{content}</div>;

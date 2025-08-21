@@ -9,27 +9,73 @@ import { getRemediesAction, getTextQueryAction, diagnoseImageAction } from '@/ap
 import { RemedyDisplay, type RemedyDisplayProps } from '@/components/remedy-display';
 import { Textarea } from './ui/textarea';
 import { ScrollArea } from './ui/scroll-area';
+import { useLanguage } from '@/context/language-context';
 
 interface Message {
     type: 'user' | 'bot' | 'remedy';
     content: string | RemedyDisplayProps;
 }
 
+const uiText = {
+  en: {
+    title: "AI Assistant",
+    welcome: "Hello! I'm your AI Agri-Assistant. You can ask me about plant symptoms, or upload a photo for diagnosis.",
+    uploadTitle: "Upload Image",
+    voiceTitle: "Use Voice",
+    sendTitle: "Send Message",
+    textareaPlaceholder: "Describe symptoms...",
+    thinking: "Thinking...",
+    voiceError: "Voice Error",
+    voiceErrorDesc: (error: string) => `An error occurred: ${error}`,
+    voiceNotSupported: "Voice Recognition Not Supported",
+    voiceNotSupportedDesc: "Your browser does not support speech recognition.",
+    diagnosisError: (error: string | undefined) => `I'm sorry, I encountered an error: ${error}`,
+    unexpectedError: "An unexpected error occurred.",
+    userImageUpload: "Uploaded an image for diagnosis.",
+    imageAnalysisFailed: (error: string | undefined) => `Image analysis failed: ${error}`,
+    remedyError: (error: string | undefined) => `I found the disease but could not get remedies: ${error}`,
+  },
+  kn: {
+    title: "ಎಐ ಸಹಾಯಕ",
+    welcome: "ನಮಸ್ಕಾರ! ನಾನು ನಿಮ್ಮ ಎಐ ಕೃಷಿ-ಸಹಾಯಕ. ನೀವು ಸಸ್ಯದ ರೋಗಲಕ್ಷಣಗಳ ಬಗ್ಗೆ ಕೇಳಬಹುದು, ಅಥವಾ ರೋಗನಿರ್ಣಯಕ್ಕಾಗಿ ಫೋಟೋವನ್ನು ಅಪ್‌ಲೋಡ್ ಮಾಡಬಹುದು.",
+    uploadTitle: "ಚಿತ್ರವನ್ನು ಅಪ್‌ಲೋಡ್ ಮಾಡಿ",
+    voiceTitle: "ಧ್ವನಿ ಬಳಸಿ",
+    sendTitle: "ಸಂದೇಶ ಕಳುಹಿಸಿ",
+    textareaPlaceholder: "ರೋಗಲಕ್ಷಣಗಳನ್ನು ವಿವರಿಸಿ...",
+    thinking: "ಆಲೋಚಿಸುತ್ತಿದೆ...",
+    voiceError: "ಧ್ವನಿ ದೋಷ",
+    voiceErrorDesc: (error: string) => `ದೋಷವೊಂದು ಸಂಭವಿಸಿದೆ: ${error}`,
+    voiceNotSupported: "ಧ್ವನಿ ಗುರುತಿಸುವಿಕೆ ಬೆಂಬಲಿತವಾಗಿಲ್ಲ",
+    voiceNotSupportedDesc: "ನಿಮ್ಮ ಬ್ರೌಸರ್ ಧ್ವನಿ ಗುರುತಿಸುವಿಕೆಯನ್ನು ಬೆಂಬಲಿಸುವುದಿಲ್ಲ.",
+    diagnosisError: (error: string | undefined) => `ಕ್ಷಮಿಸಿ, ದೋಷವೊಂದು ಎದುರಾಗಿದೆ: ${error}`,
+    unexpectedError: "ಅನಿರೀಕ್ಷಿತ ದೋಷವೊಂದು ಸಂಭವಿಸಿದೆ.",
+    userImageUpload: "ರೋಗನಿರ್ಣಯಕ್ಕಾಗಿ ಚಿತ್ರವನ್ನು ಅಪ್‌ಲೋಡ್ ಮಾಡಲಾಗಿದೆ.",
+    imageAnalysisFailed: (error: string | undefined) => `ಚಿತ್ರ ವಿಶ್ಲೇಷಣೆ ವಿಫಲವಾಗಿದೆ: ${error}`,
+    remedyError: (error: string | undefined) => `ನಾನು ರೋಗವನ್ನು ಕಂಡುಕೊಂಡಿದ್ದೇನೆ ಆದರೆ ಪರಿಹಾರಗಳನ್ನು ಪಡೆಯಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ: ${error}`,
+  },
+}
+
+
 export function AIAssistant() {
   const [isLoading, setIsLoading] = useState(false);
   const [isListening, setIsListening] = useState(false);
   const [textQuery, setTextQuery] = useState('');
-  const [messages, setMessages] = useState<Message[]>([
-    {
-      type: 'bot',
-      content: "Hello! I'm your AI Agri-Assistant. You can ask me about plant symptoms, or upload a photo for diagnosis."
-    }
-  ]);
+  const [messages, setMessages] = useState<Message[]>([]);
   const { toast } = useToast();
+  const { language } = useLanguage();
   
   const recognitionRef = useRef<any>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const scrollAreaRef = useRef<HTMLDivElement>(null);
+
+  const currentUiText = uiText[language];
+
+  useEffect(() => {
+    setMessages([{
+        type: 'bot',
+        content: currentUiText.welcome
+    }]);
+  }, [currentUiText.welcome]);
 
   useEffect(() => {
     if (scrollAreaRef.current) {
@@ -63,22 +109,22 @@ export function AIAssistant() {
           vendorInfo: response.data.vendorInfo,
         });
       } else {
-        addMessage('bot', `I'm sorry, I encountered an error: ${response.error}`);
+        addMessage('bot', currentUiText.diagnosisError(response.error));
       }
     } catch (e) {
       console.error(e);
-      addMessage('bot', 'An unexpected error occurred.');
+      addMessage('bot', currentUiText.unexpectedError);
     } finally {
       setIsLoading(false);
     }
-  }, [addMessage]);
+  }, [addMessage, currentUiText]);
 
   useEffect(() => {
     if ('SpeechRecognition' in window || 'webkitSpeechRecognition' in window) {
       const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
       const recognition = new SpeechRecognition();
       recognition.continuous = false;
-      recognition.lang = 'en-US';
+      recognition.lang = language === 'kn' ? 'kn-IN' : 'en-US';
 
       recognition.onresult = (event: any) => {
         const transcript = event.results[0][0].transcript;
@@ -87,7 +133,7 @@ export function AIAssistant() {
 
       recognition.onerror = (event: any) => {
         console.error('Speech recognition error', event.error);
-        toast({ variant: "destructive", title: "Voice Error", description: `An error occurred: ${event.error}` });
+        toast({ variant: "destructive", title: currentUiText.voiceError, description: currentUiText.voiceErrorDesc(event.error) });
         setIsListening(false);
       };
 
@@ -96,7 +142,7 @@ export function AIAssistant() {
       };
       recognitionRef.current = recognition;
     }
-  }, [toast, handleTextQuerySubmit]);
+  }, [toast, handleTextQuerySubmit, language, currentUiText]);
 
   
   const handleVoiceQuery = useCallback(() => {
@@ -110,11 +156,11 @@ export function AIAssistant() {
     } else {
       toast({
         variant: 'destructive',
-        title: 'Voice Recognition Not Supported',
-        description: 'Your browser does not support speech recognition.',
+        title: currentUiText.voiceNotSupported,
+        description: currentUiText.voiceNotSupportedDesc,
       });
     }
-  }, [isListening, toast]);
+  }, [isListening, toast, currentUiText]);
 
   const handleTextFormSubmit = useCallback(async (event: FormEvent) => {
     event.preventDefault();
@@ -124,13 +170,13 @@ export function AIAssistant() {
 
   const handleDiagnose = useCallback(async (photoDataUri: string) => {
     setIsLoading(true);
-    addMessage('user', `Uploaded an image for diagnosis.`);
+    addMessage('user', currentUiText.userImageUpload);
 
     try {
       const imageDiagnosisResponse = await diagnoseImageAction({ photoDataUri });
       
       if (!imageDiagnosisResponse.success || !imageDiagnosisResponse.data) {
-        addMessage('bot', `Image analysis failed: ${imageDiagnosisResponse.error}`);
+        addMessage('bot', currentUiText.imageAnalysisFailed(imageDiagnosisResponse.error));
         setIsLoading(false);
         return;
       }
@@ -153,15 +199,15 @@ export function AIAssistant() {
           vendorInfo: remedyResponse.data.vendorInfo,
         });
       } else {
-         addMessage('bot', `I found the disease but could not get remedies: ${remedyResponse.error}`);
+         addMessage('bot', currentUiText.remedyError(remedyResponse.error));
       }
     } catch (e) {
         console.error(e);
-        addMessage('bot', 'An unexpected error occurred during diagnosis.');
+        addMessage('bot', currentUiText.unexpectedError);
     } finally {
         setIsLoading(false);
     }
-  }, [addMessage]);
+  }, [addMessage, currentUiText]);
 
   const handleFileChange = useCallback(async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -183,7 +229,7 @@ export function AIAssistant() {
         <header className="p-4 border-b flex items-center justify-between sticky top-0 bg-card z-10">
             <h2 className="text-lg font-semibold flex items-center gap-2">
                 <Leaf className="text-primary"/>
-                AI Assistant
+                {currentUiText.title}
             </h2>
         </header>
 
@@ -206,7 +252,7 @@ export function AIAssistant() {
                     <div className="flex justify-start">
                          <div className="rounded-lg px-4 py-2 bg-muted flex items-center gap-2">
                             <Loader2 className="h-4 w-4 animate-spin"/>
-                            <span>Thinking...</span>
+                            <span>{currentUiText.thinking}</span>
                         </div>
                     </div>
                 )}
@@ -224,11 +270,11 @@ export function AIAssistant() {
                     accept="image/*"
                     disabled={isLoading || isListening}
                  />
-                <Button type="button" variant="ghost" size="icon" onClick={() => fileInputRef.current?.click()} disabled={isLoading || isListening} title="Upload Image">
+                <Button type="button" variant="ghost" size="icon" onClick={() => fileInputRef.current?.click()} disabled={isLoading || isListening} title={currentUiText.uploadTitle}>
                     <UploadCloud />
                 </Button>
                 <Textarea
-                    placeholder="Describe symptoms..."
+                    placeholder={currentUiText.textareaPlaceholder}
                     value={textQuery}
                     onChange={(e) => setTextQuery(e.target.value)}
                     disabled={isLoading || isListening}
@@ -241,10 +287,10 @@ export function AIAssistant() {
                         }
                     }}
                 />
-                <Button type="button" variant="ghost" size="icon" onClick={handleVoiceQuery} disabled={isLoading} title="Use Voice">
+                <Button type="button" variant="ghost" size="icon" onClick={handleVoiceQuery} disabled={isLoading} title={currentUiText.voiceTitle}>
                    {isListening ? <Waves className="text-red-500 animate-pulse" /> : <Mic />}
                 </Button>
-                <Button type="submit" size="icon" disabled={isLoading || isListening || !textQuery.trim()} title="Send Message">
+                <Button type="submit" size="icon" disabled={isLoading || isListening || !textQuery.trim()} title={currentUiText.sendTitle}>
                     <Send />
                 </Button>
             </form>
