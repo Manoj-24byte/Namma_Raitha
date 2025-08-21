@@ -18,7 +18,12 @@ const uiText = {
         pageTitle: 'Usage Guidelines for Agricultural Products',
         pageDescription: 'Find important information on how to use various agricultural products safely and effectively.',
         searchPlaceholder: 'Search by product name...',
-        categories: ['All', 'Fertilizer', 'Pesticide', 'Seed'],
+        categories: {
+            'All': 'All',
+            'Fertilizer': 'Fertilizer',
+            'Pesticide': 'Pesticide',
+            'Seed': 'Seed'
+        },
         guidelinesTitle: 'Usage Guidelines',
         safetyTitle: 'Safety Precautions',
         rateTitle: 'Application Rate',
@@ -29,7 +34,12 @@ const uiText = {
         pageTitle: 'ಕೃಷಿ ಉತ್ಪನ್ನಗಳಿಗೆ ಬಳಕೆಯ ಮಾರ್ಗಸೂಚಿಗಳು',
         pageDescription: 'ವಿವಿಧ ಕೃಷಿ ಉತ್ಪನ್ನಗಳನ್ನು ಸುರಕ್ಷಿತವಾಗಿ ಮತ್ತು ಪರಿಣಾಮಕಾರಿಯಾಗಿ ಬಳಸುವುದು ಹೇಗೆ ಎಂಬುದರ ಕುರಿತು ಪ್ರಮುಖ ಮಾಹಿತಿಯನ್ನು ಹುಡುಕಿ.',
         searchPlaceholder: 'ಉತ್ಪನ್ನದ ಹೆಸರಿನಿಂದ ಹುಡುಕಿ...',
-        categories: ['ಎಲ್ಲಾ', 'ಗೊಬ್ಬರ', 'ಕೀಟನಾಶಕ', 'ಬೀಜ'],
+        categories: {
+            'All': 'ಎಲ್ಲಾ',
+            'Fertilizer': 'ಗೊಬ್ಬರ',
+            'Pesticide': 'ಕೀಟನಾಶಕ',
+            'Seed': 'ಬೀಜ'
+        },
         guidelinesTitle: 'ಬಳಕೆಯ ಮಾರ್ಗಸೂಚಿಗಳು',
         safetyTitle: 'ಸುರಕ್ಷತಾ ಮುನ್ನೆಚ್ಚರಿಕೆಗಳು',
         rateTitle: 'ಅಪ್ಲಿಕೇಶನ್ ದರ',
@@ -37,6 +47,8 @@ const uiText = {
         translationError: 'ವಿಷಯವನ್ನು ಅನುವಾದಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ.',
     },
 };
+
+type Category = 'All' | 'Fertilizer' | 'Pesticide' | 'Seed';
 
 const categoryIcons: { [key: string]: React.ReactNode } = {
     'Fertilizer': <Wheat className="h-5 w-5 text-green-600" />,
@@ -50,7 +62,7 @@ const categoryIcons: { [key: string]: React.ReactNode } = {
 export function UsageGuidelines() {
   const [guidelines, setGuidelines] = useState<Guideline[]>([]);
   const [filteredGuidelines, setFilteredGuidelines] = useState<Guideline[]>([]);
-  const [selectedCategory, setSelectedCategory] = useState<'All' | 'Fertilizer' | 'Pesticide' | 'Seed'>('All');
+  const [selectedCategory, setSelectedCategory] = useState<Category>('All');
   const [searchQuery, setSearchQuery] = useState('');
   const [isPending, startTransition] = useTransition();
   const [language, setLanguage] = useState<'en' | 'kn'>('en');
@@ -59,8 +71,7 @@ export function UsageGuidelines() {
   const { toast } = useToast();
 
   const currentUiText = uiText[language];
-  const categories = language === 'en' ? uiText.en.categories : uiText.kn.categories;
-  const originalCategories = uiText.en.categories;
+  const categories = Object.keys(uiText.en.categories) as Category[];
 
   useEffect(() => {
     startTransition(async () => {
@@ -120,22 +131,14 @@ export function UsageGuidelines() {
     startTransition(() => {
         const sourceGuidelines = language === 'kn' && translatedGuidelines.length > 0 ? translatedGuidelines : guidelines;
         
-        let categoryToFilter: 'All' | 'Fertilizer' | 'Pesticide' | 'Seed' = 'All';
-        const categoryIndex = categories.indexOf(selectedCategory as any);
-        if (categoryIndex > 0) {
-            categoryToFilter = originalCategories[categoryIndex] as 'Fertilizer' | 'Pesticide' | 'Seed';
-        }
-        
         let results = sourceGuidelines;
+        
+        const originalCategory = selectedCategory;
 
-        if (categoryToFilter !== 'All') {
-            const originalCategoryToFilter = language === 'en' ? categoryToFilter : Object.keys(uiText.kn).find(key => (uiText.kn as any)[key] === categoryToFilter);
-            
-            const englishCategory = originalCategories[categories.indexOf(selectedCategory as any)];
-            
-            results = guidelines.filter(g => g.category === englishCategory).map(g => {
-                const translated = sourceGuidelines.find(t => t.id === g.id);
-                return translated || g;
+        if (originalCategory !== 'All') {
+             results = results.filter(item => {
+                const originalItem = guidelines.find(g => g.id === item.id);
+                return originalItem?.category === originalCategory;
             });
         }
         
@@ -155,8 +158,6 @@ export function UsageGuidelines() {
         {items.map((item, index) => <li key={index}>{item}</li>)}
     </ul>
   );
-
-  const displayGuidelines = language === 'kn' && translatedGuidelines.length > 0 ? filteredGuidelines : filteredGuidelines;
 
   return (
     <div className="space-y-6">
@@ -184,11 +185,11 @@ export function UsageGuidelines() {
                     {categories.map(category => (
                         <Button
                             key={category}
-                            variant={(selectedCategory as any) === category ? 'default' : 'outline'}
-                            onClick={() => setSelectedCategory(category as any)}
+                            variant={selectedCategory === category ? 'default' : 'outline'}
+                            onClick={() => setSelectedCategory(category)}
                             className="shrink-0"
                         >
-                            {category}
+                            {currentUiText.categories[category]}
                         </Button>
                     ))}
                 </div>
@@ -200,8 +201,8 @@ export function UsageGuidelines() {
         {isPending ? (
             Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-48 w-full" />)
         ) : (
-          displayGuidelines.length > 0 ? (
-            displayGuidelines.map(item => (
+          filteredGuidelines.length > 0 ? (
+            filteredGuidelines.map(item => (
                 <Card key={item.id}>
                     <CardHeader>
                         <div className="flex items-center gap-3">
