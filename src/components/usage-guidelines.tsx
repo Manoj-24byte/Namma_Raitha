@@ -6,21 +6,20 @@ import { Card, CardHeader, CardTitle, CardContent, CardDescription } from '@/com
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { getUsageGuidelinesAction } from '@/app/actions';
-import { type Guideline } from '@/lib/guidelines-db';
+import { type Guideline, guidelinesData } from '@/lib/guidelines-db';
 import { Skeleton } from '@/components/ui/skeleton';
 import { AlertCircle, ChevronRight, Loader2, Shield, SprayCan, Wheat } from 'lucide-react';
 import { Badge } from './ui/badge';
 import { useLanguage } from '@/context/language-context';
 
 type EnglishCategory = 'All' | 'Fertilizer' | 'Pesticide' | 'Seed';
+const englishCategories: EnglishCategory[] = ['All', 'Fertilizer', 'Pesticide', 'Seed'];
 
-const categoryIcons: { [key: string]: React.ReactNode } = {
+const categoryIcons: { [key in EnglishCategory]: React.ReactNode } = {
+    'All': <Wheat className="h-5 w-5 text-gray-600" />,
     'Fertilizer': <Wheat className="h-5 w-5 text-green-600" />,
     'Pesticide': <SprayCan className="h-5 w-5 text-red-600" />,
     'Seed': <ChevronRight className="h-5 w-5 text-yellow-600" />,
-    'ಗೊಬ್ಬರ': <Wheat className="h-5 w-5 text-green-600" />,
-    'ಕೀಟನಾಶಕ': <SprayCan className="h-5 w-5 text-red-600" />,
-    'ಬೀಜ': <ChevronRight className="h-5 w-5 text-yellow-600" />
 };
 
 export function UsageGuidelines() {
@@ -44,6 +43,7 @@ export function UsageGuidelines() {
   }, []);
 
   const translateGuideline = useCallback(async (guideline: Guideline): Promise<Guideline> => {
+    if (language === 'en') return guideline;
     const [productName, category, guidelines, safety, applicationRate] = await Promise.all([
         translate(guideline.productName, `g_pname_${guideline.id}`),
         translate(guideline.category, `g_cat_${guideline.id}`),
@@ -55,12 +55,12 @@ export function UsageGuidelines() {
     return {
         ...guideline,
         productName,
-        category: category as any,
+        category: category as any, // The translated category name
         guidelines,
         safety,
         applicationRate,
     };
-  }, [translate]);
+  }, [translate, language]);
 
   useEffect(() => {
     const processGuidelines = async () => {
@@ -69,30 +69,23 @@ export function UsageGuidelines() {
         startTransition(async () => {
             let results = initialGuidelines;
             
+            // Filter by category in English first
             if (selectedCategory !== 'All') {
                 results = results.filter(item => item.category === selectedCategory);
             }
             
             const lowerCaseQuery = searchQuery.toLowerCase();
+
+            // Then, translate the filtered results
+            const translatedResults = await Promise.all(results.map(translateGuideline));
+
+            // Finally, filter by search query on the translated results
             if (searchQuery) {
-                 results = results.filter(item => 
+                 setDisplayGuidelines(translatedResults.filter(item => 
                     item.productName.toLowerCase().includes(lowerCaseQuery)
-                 );
-            }
-            
-            if (language === 'kn') {
-                const translated = await Promise.all(results.map(item => translateGuideline(item)));
-                
-                // Client-side search for translated results
-                 if (searchQuery) {
-                     setDisplayGuidelines(translated.filter(item => 
-                        item.productName.toLowerCase().includes(lowerCaseQuery)
-                     ));
-                 } else {
-                    setDisplayGuidelines(translated);
-                 }
+                 ));
             } else {
-                setDisplayGuidelines(results);
+                setDisplayGuidelines(translatedResults);
             }
         });
     };
@@ -107,7 +100,7 @@ export function UsageGuidelines() {
     </ul>
   );
   
-  const isLoading = isPending || (isTranslating && displayGuidelines.length === 0);
+  const isLoading = isPending || (isTranslating && displayGuidelines.length === 0 && initialGuidelines.length > 0);
 
   return (
     <div className="space-y-6">
@@ -125,7 +118,7 @@ export function UsageGuidelines() {
                     className="flex-grow"
                 />
                 <div className="flex items-center gap-2 overflow-x-auto pb-2">
-                    {(Object.keys(categories) as EnglishCategory[]).map(category => (
+                    {englishCategories.map(category => (
                         <Button
                             key={category}
                             variant={selectedCategory === category ? 'default' : 'outline'}
@@ -149,7 +142,7 @@ export function UsageGuidelines() {
                 <Card key={item.id}>
                     <CardHeader>
                         <div className="flex items-center gap-3">
-                           {categoryIcons[item.category] || <Wheat className="h-5 w-5 text-gray-600" />}
+                           {categoryIcons[guidelinesData.find(g => g.id === item.id)?.category ?? 'Fertilizer']}
                            <CardTitle className="text-xl">{item.productName}</CardTitle>
                            <Badge variant="secondary">{item.category}</Badge>
                         </div>
@@ -172,7 +165,7 @@ export function UsageGuidelines() {
             ))
           ) : (
              <div className="text-center text-muted-foreground py-8">
-                {isPending || isTranslating ? <Loader2 className="mx-auto h-8 w-8 animate-spin" /> : <p>{currentUiText.noResults}</p>}
+                {isPending || (isTranslating && initialGuidelines.length === 0) ? <Loader2 className="mx-auto h-8 w-8 animate-spin" /> : <p>{currentUiText.noResults}</p>}
             </div>
           )
         )}

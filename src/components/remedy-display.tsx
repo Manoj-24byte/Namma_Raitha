@@ -21,31 +21,33 @@ export interface RemedyDisplayProps {
 }
 
 export function RemedyDisplay(props: RemedyDisplayProps) {
-  const { language, translate, getUiText, isTranslating } = useLanguage();
+  const { language, translate, getUiText } = useLanguage();
   const [isSpeaking, setIsSpeaking] = useState(false);
-  const [currentContent, setCurrentContent] = useState<RemedyDisplayProps>(props);
-  const [isContentTranslating, setIsContentTranslating] = useState(false);
+  const [translatedContent, setTranslatedContent] = useState<RemedyDisplayProps>(props);
+  const [isContentTranslating, setIsContentTranslating] = useState(true);
   const { toast } = useToast();
 
   const currentUiText = getUiText();
 
   useEffect(() => {
     const translateContent = async () => {
+      setIsContentTranslating(true);
       if (language === 'en') {
-        setCurrentContent(props);
+        setTranslatedContent(props);
+        setIsContentTranslating(false);
         return;
       }
       
-      setIsContentTranslating(true);
       try {
+        const uniqueKey = props.diseaseName.replace(/\s+/g, '_');
         const [diseaseName, remedies, prevention, fertilizerRecommendation, vendorInfo] = await Promise.all([
-          translate(props.diseaseName, `remedy_disease_${props.diseaseName}`),
-          translate(props.remedies, `remedy_remedies_${props.diseaseName}`),
-          translate(props.prevention, `remedy_prevention_${props.diseaseName}`),
-          translate(props.fertilizerRecommendation, `remedy_fertilizer_${props.diseaseName}`),
-          translate(props.vendorInfo, `remedy_vendor_${props.diseaseName}`),
+          translate(props.diseaseName, `remedy_disease_${uniqueKey}`),
+          translate(props.remedies, `remedy_remedies_${uniqueKey}`),
+          translate(props.prevention, `remedy_prevention_${uniqueKey}`),
+          translate(props.fertilizerRecommendation, `remedy_fertilizer_${uniqueKey}`),
+          translate(props.vendorInfo, `remedy_vendor_${uniqueKey}`),
         ]);
-        setCurrentContent({ ...props, diseaseName, remedies, prevention, fertilizerRecommendation, vendorInfo });
+        setTranslatedContent({ ...props, diseaseName, remedies, prevention, fertilizerRecommendation, vendorInfo });
       } catch (error) {
         console.error("Failed to translate remedy content", error);
         toast({
@@ -53,45 +55,47 @@ export function RemedyDisplay(props: RemedyDisplayProps) {
           title: "Translation Error",
           description: currentUiText.translationError
         });
-        setCurrentContent(props); // Fallback to original props on error
+        setTranslatedContent(props); // Fallback to original props on error
       } finally {
         setIsContentTranslating(false);
       }
     };
     translateContent();
-  }, [language, props, translate, currentUiText.translationError, toast]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [language, props.diseaseName]); // Rerun only when language or disease changes
   
   const fullTextToRead = useMemo(() => `
-    Disease: ${currentContent.diseaseName}.
-    Remedies: ${currentContent.remedies}.
-    Prevention: ${currentContent.prevention}.
-    Fertilizer Recommendation: ${currentContent.fertilizerRecommendation}.
-    Vendor Information: ${currentContent.vendorInfo}.
-  `, [currentContent]);
+    Disease: ${translatedContent.diseaseName}.
+    Remedies: ${translatedContent.remedies}.
+    Prevention: ${translatedContent.prevention}.
+    Fertilizer Recommendation: ${translatedContent.fertilizerRecommendation}.
+    Vendor Information: ${translatedContent.vendorInfo}.
+  `, [translatedContent]);
 
   useEffect(() => {
     const synth = window.speechSynthesis;
-    const utterance = new SpeechSynthesisUtterance(fullTextToRead);
-    utterance.lang = language === 'kn' ? 'kn-IN' : 'en-US';
-    utterance.onend = () => setIsSpeaking(false);
-    
-    // Clean up previous speech
-    synth.cancel();
-
-    if (isSpeaking) {
-      synth.speak(utterance);
-    }
-    
+    // Ensure any ongoing speech is stopped when the component unmounts or text changes
     return () => {
       synth.cancel();
     };
-  }, [fullTextToRead, language, isSpeaking]);
+  }, []);
+
 
   const handleSpeak = useCallback(() => {
-    setIsSpeaking(prev => !prev);
-  }, []);
+    const synth = window.speechSynthesis;
+    if (isSpeaking) {
+        synth.cancel();
+        setIsSpeaking(false);
+    } else {
+        const utterance = new SpeechSynthesisUtterance(fullTextToRead);
+        utterance.lang = language === 'kn' ? 'kn-IN' : 'en-US';
+        utterance.onend = () => setIsSpeaking(false);
+        synth.speak(utterance);
+        setIsSpeaking(true);
+    }
+  }, [isSpeaking, fullTextToRead, language]);
   
-  const confidencePercentage = Math.round(currentContent.confidence * 100);
+  const confidencePercentage = Math.round(translatedContent.confidence * 100);
 
   const renderContent = (content: string) => {
     return <div className="prose prose-sm max-w-none text-foreground whitespace-pre-wrap">{content}</div>;
@@ -118,7 +122,7 @@ export function RemedyDisplay(props: RemedyDisplayProps) {
       <CardHeader>
         <div className="flex justify-between items-start">
             <div>
-                <CardTitle className="font-headline text-2xl text-primary">{currentContent.diseaseName}</CardTitle>
+                <CardTitle className="font-headline text-2xl text-primary">{translatedContent.diseaseName}</CardTitle>
                 <CardDescription>{currentUiText.diagnosisResult}</CardDescription>
             </div>
             <div className="flex gap-2">
@@ -144,7 +148,7 @@ export function RemedyDisplay(props: RemedyDisplayProps) {
                   <h3 className="font-semibold text-lg">{currentUiText.remedies}</h3>
                 </AccordionTrigger>
                 <AccordionContent>
-                  {renderContent(currentContent.remedies)}
+                  {renderContent(translatedContent.remedies)}
                 </AccordionContent>
             </AccordionItem>
             
@@ -156,7 +160,7 @@ export function RemedyDisplay(props: RemedyDisplayProps) {
                     </div>
                 </AccordionTrigger>
                 <AccordionContent>
-                    {renderContent(currentContent.prevention)}
+                    {renderContent(translatedContent.prevention)}
                 </AccordionContent>
             </AccordionItem>
 
@@ -168,7 +172,7 @@ export function RemedyDisplay(props: RemedyDisplayProps) {
                     </div>
                 </AccordionTrigger>
                 <AccordionContent>
-                    {renderContent(currentContent.fertilizerRecommendation)}
+                    {renderContent(translatedContent.fertilizerRecommendation)}
                 </AccordionContent>
             </AccordionItem>
 
@@ -180,7 +184,7 @@ export function RemedyDisplay(props: RemedyDisplayProps) {
                     </div>
                 </AccordionTrigger>
                 <AccordionContent>
-                    {renderContent(currentContent.vendorInfo)}
+                    {renderContent(translatedContent.vendorInfo)}
                 </AccordionContent>
             </AccordionItem>
         </Accordion>
