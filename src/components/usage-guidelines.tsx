@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect, useTransition, useMemo } from 'react';
@@ -11,7 +12,8 @@ import { AlertCircle, ChevronRight, Loader2, Shield, SprayCan, Wheat } from 'luc
 import { Badge } from './ui/badge';
 import { useLanguage } from '@/context/language-context';
 
-type Category = 'All' | 'Fertilizer' | 'Pesticide' | 'Seed';
+type EnglishCategory = 'All' | 'Fertilizer' | 'Pesticide' | 'Seed';
+type KannadaCategory = 'ಎಲ್ಲಾ' | 'ಗೊಬ್ಬರ' | 'ಕೀಟನಾಶಕ' | 'ಬೀಜ';
 
 const categoryIcons: { [key: string]: React.ReactNode } = {
     'Fertilizer': <Wheat className="h-5 w-5 text-green-600" />,
@@ -25,13 +27,23 @@ const categoryIcons: { [key: string]: React.ReactNode } = {
 export function UsageGuidelines() {
   const [initialGuidelines, setInitialGuidelines] = useState<Guideline[]>([]);
   const [displayGuidelines, setDisplayGuidelines] = useState<Guideline[]>([]);
-  const [selectedCategory, setSelectedCategory] = useState<Category>('All');
+  const [selectedCategory, setSelectedCategory] = useState<EnglishCategory>('All');
   const [searchQuery, setSearchQuery] = useState('');
   const [isPending, startTransition] = useTransition();
   const { language, translate, isTranslating, getUiText } = useLanguage();
 
   const currentUiText = getUiText();
-  const categories = useMemo(() => Object.keys(currentUiText.categories) as Category[], [currentUiText.categories]);
+  const categories = useMemo(() => currentUiText.categories, [currentUiText.categories]);
+  
+  const categoryMap = useMemo(() => ({
+    'All': 'ಎಲ್ಲಾ',
+    'Fertilizer': 'ಗೊಬ್ಬರ',
+    'Pesticide': 'ಕೀಟನಾಶಕ',
+    'Seed': 'ಬೀಜ'
+  }), []);
+
+  const reverseCategoryMap = useMemo(() => Object.fromEntries(Object.entries(categoryMap).map(([k, v]) => [v, k])), [categoryMap]);
+
 
   useEffect(() => {
     startTransition(async () => {
@@ -68,6 +80,7 @@ export function UsageGuidelines() {
         startTransition(async () => {
             let results = initialGuidelines;
             
+            // Filter by category in English first, regardless of current language
             if (selectedCategory !== 'All') {
                 results = results.filter(item => item.category === selectedCategory);
             }
@@ -116,14 +129,14 @@ export function UsageGuidelines() {
                     className="flex-grow"
                 />
                 <div className="flex items-center gap-2 overflow-x-auto pb-2">
-                    {(Object.keys(currentUiText.categories) as Category[]).map(category => (
+                    {(Object.keys(categories) as EnglishCategory[]).map(category => (
                         <Button
                             key={category}
                             variant={selectedCategory === category ? 'default' : 'outline'}
                             onClick={() => setSelectedCategory(category)}
                             className="shrink-0"
                         >
-                            {currentUiText.categories[category]}
+                            {categories[category]}
                         </Button>
                     ))}
                 </div>

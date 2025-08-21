@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -91,6 +92,25 @@ export function FertilizerOrderSystem() {
 
   const currentUiText = getUiText();
 
+  const translateGuideline = async (guideline: Guideline): Promise<Guideline> => {
+    const [productName, category, guidelines, safety, applicationRate] = await Promise.all([
+        translate(guideline.productName, `g_pname_${guideline.id}`),
+        translate(guideline.category, `g_cat_${guideline.id}`),
+        Promise.all(guideline.guidelines.map((line, i) => translate(line, `g_guide_${guideline.id}_${i}`))),
+        Promise.all(guideline.safety.map((line, i) => translate(line, `g_safety_${guideline.id}_${i}`))),
+        translate(guideline.applicationRate, `g_rate_${guideline.id}`)
+    ]);
+
+    return {
+        ...guideline,
+        productName,
+        category: category as any,
+        guidelines,
+        safety,
+        applicationRate,
+    };
+  };
+
   useEffect(() => {
     const translateFertilizers = async () => {
       if (language === 'kn') {
@@ -120,19 +140,7 @@ export function FertilizerOrderSystem() {
     if (response.success && response.data && response.data.length > 0) {
         let guidelineData = response.data[0];
         if (language === 'kn') {
-            const translatedProductName = await translate(guidelineData.productName, `guideline_name_${guidelineData.id}`);
-            const translatedCategory = await translate(guidelineData.category, `guideline_cat_${guidelineData.id}`);
-            const translatedGuidelines = await Promise.all(guidelineData.guidelines.map((g, i) => translate(g, `guideline_g_${guidelineData.id}_${i}`)));
-            const translatedSafety = await Promise.all(guidelineData.safety.map((s, i) => translate(s, `guideline_s_${guidelineData.id}_${i}`)));
-            const translatedRate = await translate(guidelineData.applicationRate, `guideline_rate_${guidelineData.id}`);
-            guidelineData = {
-                ...guidelineData,
-                productName: translatedProductName,
-                category: translatedCategory,
-                guidelines: translatedGuidelines,
-                safety: translatedSafety,
-                applicationRate: translatedRate,
-            };
+            guidelineData = await translateGuideline(guidelineData);
         }
         setGuideline(guidelineData);
     } else {

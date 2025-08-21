@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect, useMemo, useCallback } from 'react';
@@ -20,7 +21,7 @@ export interface RemedyDisplayProps {
 }
 
 export function RemedyDisplay(props: RemedyDisplayProps) {
-  const { language, translate, getUiText } = useLanguage();
+  const { language, translate, getUiText, isTranslating } = useLanguage();
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [currentContent, setCurrentContent] = useState<RemedyDisplayProps>(props);
   const { toast } = useToast();
@@ -29,7 +30,7 @@ export function RemedyDisplay(props: RemedyDisplayProps) {
 
   useEffect(() => {
     const translateContent = async () => {
-      if (language === 'kn') {
+      if (language === 'kn' && !isTranslating) {
         const [diseaseName, remedies, prevention, fertilizerRecommendation, vendorInfo] = await Promise.all([
           translate(props.diseaseName, `remedy_disease_${props.diseaseName}`),
           translate(props.remedies, `remedy_remedies_${props.diseaseName}`),
@@ -43,7 +44,7 @@ export function RemedyDisplay(props: RemedyDisplayProps) {
       }
     };
     translateContent();
-  }, [language, props, translate]);
+  }, [language, props, translate, isTranslating]);
   
   const fullTextToRead = useMemo(() => `
     Disease: ${currentContent.diseaseName}.
