@@ -75,46 +75,10 @@ export function UsageGuidelines() {
       const response = await getUsageGuidelinesAction('', 'All');
       if (response.success && response.data) {
         setInitialGuidelines(response.data);
+        setDisplayGuidelines(response.data); // Initially set display to fetched data
       }
     });
   }, []);
-  
-  useEffect(() => {
-    const processGuidelines = async () => {
-        if (!initialGuidelines.length) return;
-
-        startTransition(async () => {
-            let results = initialGuidelines;
-
-            const englishCategory = selectedCategory === 'All' ? 'All' : (Object.keys(uiText.en.categories) as Category[]).find(key => 
-                uiText.en.categories[key as Category] === selectedCategory || uiText.kn.categories[key as Category] === selectedCategory
-            ) || 'All';
-
-            if (englishCategory !== 'All') {
-                results = results.filter(item => item.category === englishCategory);
-            }
-
-            if (searchQuery) {
-                const lowerCaseQuery = searchQuery.toLowerCase();
-                 results = initialGuidelines.filter(item => 
-                    item.productName.toLowerCase().includes(lowerCaseQuery)
-                 );
-                 if (englishCategory !== 'All') {
-                    results = results.filter(item => item.category === englishCategory);
-                 }
-            }
-            
-            if (language === 'kn') {
-                const translated = await Promise.all(results.map(item => translateGuideline(item)));
-                setDisplayGuidelines(translated);
-            } else {
-                setDisplayGuidelines(results);
-            }
-        });
-    };
-
-    processGuidelines();
-  }, [searchQuery, selectedCategory, language, initialGuidelines]);
 
   const translateGuideline = async (guideline: Guideline): Promise<Guideline> => {
     const [productName, category, guidelines, safety, applicationRate] = await Promise.all([
@@ -135,13 +99,55 @@ export function UsageGuidelines() {
     };
   };
 
+  useEffect(() => {
+    const processGuidelines = async () => {
+        if (!initialGuidelines.length) return;
+
+        startTransition(async () => {
+            let results = initialGuidelines;
+
+            const englishCategory = selectedCategory === 'All' ? 'All' : (Object.keys(uiText.en.categories) as Category[]).find(key => 
+                uiText.en.categories[key as Category] === selectedCategory || uiText.kn.categories[key as Category] === selectedCategory
+            ) || 'All';
+            
+            if (englishCategory !== 'All') {
+                results = results.filter(item => item.category === englishCategory);
+            }
+
+            if (searchQuery) {
+                 const lowerCaseQuery = searchQuery.toLowerCase();
+                 // When searching, filter from the original list, not the category-filtered one.
+                 let searchResults = initialGuidelines.filter(item => 
+                    item.productName.toLowerCase().includes(lowerCaseQuery)
+                 );
+                 // Then apply category filter if needed
+                 if (englishCategory !== 'All') {
+                    results = searchResults.filter(item => item.category === englishCategory);
+                 } else {
+                    results = searchResults;
+                 }
+            }
+            
+            if (language === 'kn') {
+                const translated = await Promise.all(results.map(item => translateGuideline(item)));
+                setDisplayGuidelines(translated);
+            } else {
+                setDisplayGuidelines(results);
+            }
+        });
+    };
+
+    processGuidelines();
+  }, [searchQuery, selectedCategory, language, initialGuidelines, translate]);
+
+
   const renderList = (items: string[]) => (
     <ul className="list-disc pl-5 space-y-1 text-sm">
         {items.map((item, index) => <li key={index}>{item}</li>)}
     </ul>
   );
   
-  const isLoading = isPending || (isTranslating && language === 'kn');
+  const isLoading = isPending || isTranslating;
 
   return (
     <div className="space-y-6">
@@ -175,7 +181,7 @@ export function UsageGuidelines() {
       </Card>
       
       <div className="grid gap-6">
-        {isLoading ? (
+        {isLoading && displayGuidelines.length === 0 ? (
             Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-48 w-full" />)
         ) : (
           displayGuidelines.length > 0 ? (
@@ -183,7 +189,7 @@ export function UsageGuidelines() {
                 <Card key={item.id}>
                     <CardHeader>
                         <div className="flex items-center gap-3">
-                           {categoryIcons[item.category]}
+                           {categoryIcons[item.category] || <Wheat className="h-5 w-5 text-gray-600" />}
                            <CardTitle className="text-xl">{item.productName}</CardTitle>
                            <Badge variant="secondary">{item.category}</Badge>
                         </div>
@@ -205,7 +211,9 @@ export function UsageGuidelines() {
                 </Card>
             ))
           ) : (
-            <p className="text-center text-muted-foreground py-8">{currentUiText.noResults}</p>
+             <div className="text-center text-muted-foreground py-8">
+                {isPending || isTranslating ? <Loader2 className="mx-auto h-8 w-8 animate-spin" /> : <p>{currentUiText.noResults}</p>}
+            </div>
           )
         )}
       </div>
