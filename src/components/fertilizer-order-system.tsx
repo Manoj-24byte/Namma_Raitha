@@ -42,7 +42,7 @@ const initialFertilizers = [
     description: 'Improves overall plant health, fruit quality, and stress resistance.',
     price: 2500,
     image: 'https://placehold.co/600x400.png',
-    dataAiHint: 'potting soil',
+    dataAiHint: 'potassium fertilizer',
     vendor: 'Harvest Yield Ltd.',
     guidelineId: '1' // Placeholder, assuming similar guidelines to Urea for now
   },
@@ -72,7 +72,7 @@ const initialFertilizers = [
     description: 'Contains Iron, Zinc, and Manganese to correct deficiencies.',
     price: 800,
     image: 'https://placehold.co/600x400.png',
-    dataAiHint: 'colorful minerals',
+    dataAiHint: 'micronutrient fertilizer',
     vendor: 'AgriGrow Inc.',
     guidelineId: '1' // Placeholder
   }
@@ -129,26 +129,19 @@ export function FertilizerOrderSystem() {
   }, [language, translateFertilizer]);
 
   const handleProductClick = async (clickedFertilizer: Fertilizer) => {
-    // Immediately set loading states and open the dialog
     setIsDialogOpen(true);
     setIsLoadingGuideline(true);
     setGuideline(null);
-    setSelectedFertilizer(null); // Clear previous selection
 
-    // Find the original English data to use as the source of truth for IDs
-    const originalFertilizer = initialFertilizers.find(f => f.id === clickedFertilizer.id);
-    if (!originalFertilizer) return; // Should not happen
+    const originalFertilizer = initialFertilizers.find(f => f.id === clickedFertilizer.id) ?? clickedFertilizer;
 
-    // Translate the fertilizer details for the dialog first
     const translatedFertilizerForDialog = await translateFertilizer(originalFertilizer);
     setSelectedFertilizer(translatedFertilizerForDialog);
 
     try {
-      // Fetch guidelines based on the original English guidelineId
       const response = await getUsageGuidelinesAction(originalFertilizer.guidelineId, 'id');
       if (response.success && response.data && response.data.length > 0) {
           const guidelineData = response.data[0];
-          // Translate the fetched guidelines
           const translatedGuideline = await translateGuideline(guidelineData);
           setGuideline(translatedGuideline);
       } else {
@@ -179,7 +172,6 @@ export function FertilizerOrderSystem() {
   }
   
   const handleAddToCart = (product: Fertilizer) => {
-    // Ensure we add the non-translated version to the cart
     const originalProduct = initialFertilizers.find(f => f.id === product.id) || product;
     addToCart({
       id: originalProduct.id,
@@ -248,8 +240,12 @@ export function FertilizerOrderSystem() {
     <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
         <DialogContent className="max-w-3xl">
             <DialogHeader>
-              <DialogTitle className="text-2xl">{selectedFertilizer?.name || <Skeleton className="h-8 w-3/4" />}</DialogTitle>
-              <DialogDescription>{selectedFertilizer?.description || <Skeleton className="h-4 w-full mt-2" />}</DialogDescription>
+              <DialogTitle>{selectedFertilizer?.name || <Skeleton className="h-8 w-3/4" />}</DialogTitle>
+              {selectedFertilizer ? (
+                <DialogDescription>{selectedFertilizer?.description}</DialogDescription>
+              ) : (
+                 <div className="space-y-2 pt-1"><Skeleton className="h-4 w-full" /><Skeleton className="h-4 w-5/6" /></div>
+              )}
             </DialogHeader>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6 py-4">
                 <div className="relative w-full h-64 rounded-lg overflow-hidden bg-muted">
@@ -262,10 +258,11 @@ export function FertilizerOrderSystem() {
                 <div className="space-y-4">
                     {(isLoadingGuideline || !guideline) ? (
                         <div className="space-y-4">
-                            <Skeleton className="h-8 w-1/2" />
+                            <Skeleton className="h-6 w-1/2" />
                             <Skeleton className="h-4 w-full" />
                             <Skeleton className="h-4 w-3/4" />
-                            <Skeleton className="h-8 w-1/2 mt-4" />
+                            <Skeleton className="h-4 w-full" />
+                            <Skeleton className="h-6 w-1/2 mt-4" />
                             <Skeleton className="h-4 w-full" />
                             <Skeleton className="h-4 w-3/4" />
                         </div>
@@ -292,3 +289,5 @@ export function FertilizerOrderSystem() {
     </>
   );
 }
+
+    
