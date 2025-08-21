@@ -22,7 +22,7 @@ const initialFertilizers = [
     description: 'Promotes leafy growth, ideal for vegetables and lawns. 46-0-0 NPK ratio.',
     price: 270,
     image: 'https://placehold.co/600x400.png',
-    dataAiHint: 'urea fertilizer',
+    dataAiHint: 'fertilizer bag',
     vendor: 'CropMax Solutions',
     guidelineId: '1'
   },
@@ -44,7 +44,7 @@ const initialFertilizers = [
     image: 'https://placehold.co/600x400.png',
     dataAiHint: 'potassium fertilizer',
     vendor: 'Harvest Yield Ltd.',
-    guidelineId: '1' // Placeholder, assuming similar guidelines to Urea for now
+    guidelineId: '1'
   },
   {
     id: 'fert-4',
@@ -54,7 +54,7 @@ const initialFertilizers = [
     image: 'https://placehold.co/600x400.png',
     dataAiHint: 'fertilizer granules',
     vendor: 'SoilSavvy Co.',
-    guidelineId: '1' // Placeholder
+    guidelineId: '1'
   },
   {
     id: 'fert-5',
@@ -64,7 +64,7 @@ const initialFertilizers = [
     image: 'https://placehold.co/600x400.png',
     dataAiHint: 'organic compost',
     vendor: 'GreenEarth Organics',
-    guidelineId: '1' // Placeholder
+    guidelineId: '1'
   },
   {
     id: 'fert-6',
@@ -74,7 +74,7 @@ const initialFertilizers = [
     image: 'https://placehold.co/600x400.png',
     dataAiHint: 'micronutrient fertilizer',
     vendor: 'AgriGrow Inc.',
-    guidelineId: '1' // Placeholder
+    guidelineId: '1'
   }
 ];
 
