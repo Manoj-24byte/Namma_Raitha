@@ -6,7 +6,7 @@ import Image from 'next/image';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
-import { ShoppingCart } from 'lucide-react';
+import { ShoppingCart, Loader2 } from 'lucide-react';
 import { getUsageGuidelinesAction } from '@/app/actions';
 import { Badge } from './ui/badge';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
@@ -79,7 +79,6 @@ const initialFertilizers = [
 ];
 
 type Fertilizer = typeof initialFertilizers[0];
-type TranslatedFertilizer = Fertilizer & { originalName: string };
 
 export function FertilizerOrderSystem() {
   const { addToCart } = useCart();
@@ -130,33 +129,46 @@ export function FertilizerOrderSystem() {
   }, [language, translateFertilizer]);
 
   const handleProductClick = async (clickedFertilizer: Fertilizer) => {
-    setIsLoadingGuideline(true);
+    // Immediately set loading states and open the dialog
     setIsDialogOpen(true);
+    setIsLoadingGuideline(true);
     setGuideline(null);
+    setSelectedFertilizer(null); // Clear previous selection
 
-    // Always start with the original English data to ensure consistent translation keys
+    // Find the original English data to use as the source of truth for IDs
     const originalFertilizer = initialFertilizers.find(f => f.id === clickedFertilizer.id);
-    if (!originalFertilizer) return;
+    if (!originalFertilizer) return; // Should not happen
 
-    // Translate the fertilizer details for the dialog
+    // Translate the fertilizer details for the dialog first
     const translatedFertilizer = await translateFertilizer(originalFertilizer);
-    setSelectedFertilizer(translatedFertilizer); 
+    setSelectedFertilizer(translatedFertilizer);
 
-    // Fetch and translate the guidelines
-    const response = await getUsageGuidelinesAction(originalFertilizer.guidelineId, 'id');
-    if (response.success && response.data && response.data.length > 0) {
-        const guidelineData = response.data[0];
-        const translatedGuideline = await translateGuideline(guidelineData);
-        setGuideline(translatedGuideline);
-    } else {
-        console.error("Could not fetch guidelines");
-        toast({
+    try {
+      // Fetch guidelines based on the original English guidelineId
+      const response = await getUsageGuidelinesAction(originalFertilizer.guidelineId, 'id');
+      if (response.success && response.data && response.data.length > 0) {
+          const guidelineData = response.data[0];
+          // Translate the fetched guidelines
+          const translatedGuideline = await translateGuideline(guidelineData);
+          setGuideline(translatedGuideline);
+      } else {
+          console.error("Could not fetch guidelines:", response.error);
+          toast({
+              variant: 'destructive',
+              title: "Error",
+              description: "Could not load guidelines for this product.",
+          });
+      }
+    } catch (error) {
+        console.error("Failed to fetch or translate guidelines:", error);
+         toast({
             variant: 'destructive',
             title: "Error",
-            description: "Could not load guidelines for this product.",
+            description: "An unexpected error occurred while loading guidelines.",
         });
+    } finally {
+        setIsLoadingGuideline(false);
     }
-    setIsLoadingGuideline(false);
   }
 
   const formatCurrency = (amount: number) => {
@@ -167,6 +179,7 @@ export function FertilizerOrderSystem() {
   }
   
   const handleAddToCart = (product: Fertilizer) => {
+    // Ensure we add the non-translated version to the cart
     const originalProduct = initialFertilizers.find(f => f.id === product.id) || product;
     addToCart({
       id: originalProduct.id,
@@ -234,27 +247,29 @@ export function FertilizerOrderSystem() {
     {/* Product Guideline Dialog */}
     <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
         <DialogContent className="max-w-3xl">
-          {selectedFertilizer && (
-            <>
             <DialogHeader>
-              <DialogTitle className="text-2xl">{selectedFertilizer.name}</DialogTitle>
-              <DialogDescription>{selectedFertilizer.description}</DialogDescription>
+              <DialogTitle className="text-2xl">{selectedFertilizer?.name || <Skeleton className="h-8 w-3/4" />}</DialogTitle>
+              <DialogDescription>{selectedFertilizer?.description || <Skeleton className="h-4 w-full mt-2" />}</DialogDescription>
             </DialogHeader>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6 py-4">
-                <div className="relative w-full h-64 rounded-lg overflow-hidden">
-                    <Image src={selectedFertilizer.image} alt={selectedFertilizer.name} fill className="object-cover" data-ai-hint={selectedFertilizer.dataAiHint} />
+                <div className="relative w-full h-64 rounded-lg overflow-hidden bg-muted">
+                    {selectedFertilizer ? (
+                        <Image src={selectedFertilizer.image} alt={selectedFertilizer.name} fill className="object-cover" data-ai-hint={selectedFertilizer.dataAiHint} />
+                    ) : (
+                        <Skeleton className="h-full w-full" />
+                    )}
                 </div>
                 <div className="space-y-4">
-                    {isLoadingGuideline ? (
+                    {(isLoadingGuideline || !guideline) ? (
                         <div className="space-y-4">
                             <Skeleton className="h-8 w-1/2" />
                             <Skeleton className="h-4 w-full" />
                             <Skeleton className="h-4 w-3/4" />
-                            <Skeleton className="h-8 w-1/2" />
+                            <Skeleton className="h-8 w-1/2 mt-4" />
                             <Skeleton className="h-4 w-full" />
                             <Skeleton className="h-4 w-3/4" />
                         </div>
-                    ) : guideline ? (
+                    ) : (
                         <>
                             <div>
                                 <h3 className="font-semibold text-lg mb-2">{currentUiText.usageGuidelines}</h3>
@@ -269,15 +284,13 @@ export function FertilizerOrderSystem() {
                                 <p className="text-sm text-muted-foreground">{guideline.applicationRate}</p>
                             </div>
                         </>
-                    ) : (
-                       <p className="text-muted-foreground">{currentUiText.noResults}</p>
                     )}
                 </div>
             </div>
-            </>
-          )}
         </DialogContent>
     </Dialog>
     </>
   );
 }
+
+    
