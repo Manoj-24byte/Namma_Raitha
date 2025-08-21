@@ -160,7 +160,7 @@ const Sidebar = React.forwardRef<
     }, []);
 
     if (!isClient) {
-        return null; // On the server, render nothing to avoid mismatch
+        return null;
     }
 
     if (isMobile) {
@@ -271,15 +271,10 @@ const SidebarInset = React.forwardRef<
         setIsClient(true);
     }, []);
 
-    if (!isClient) {
-        // Render a placeholder with base classes on the server
+    if (!isClient || isMobile) {
         return <div ref={ref} className={cn("flex-1", className)} {...props} />;
     }
   
-    if (isMobile) {
-        return <div ref={ref} className={cn("flex-1", className)} {...props} />;
-    }
-
     return (
         <div
             ref={ref}
