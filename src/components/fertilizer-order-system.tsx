@@ -1,4 +1,4 @@
-
+      
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
@@ -15,7 +15,8 @@ import { Skeleton } from './ui/skeleton';
 import { useCart } from './cart-sheet';
 import { useLanguage } from '@/context/language-context';
 
-const initialFertilizers = [
+const allProducts = [
+  // Fertilizers
   {
     id: 'fert-1',
     name: 'Nitrogen-Rich Urea',
@@ -24,7 +25,8 @@ const initialFertilizers = [
     image: 'https://placehold.co/600x400.png',
     dataAiHint: 'fertilizer bag',
     vendor: 'CropMax Solutions',
-    guidelineId: '1'
+    guidelineId: '1',
+    category: 'Fertilizer',
   },
   {
     id: 'fert-2',
@@ -34,7 +36,8 @@ const initialFertilizers = [
     image: 'https://placehold.co/600x400.png',
     dataAiHint: 'phosphate fertilizer',
     vendor: 'AgriGrow Inc.',
-    guidelineId: '4'
+    guidelineId: '4',
+    category: 'Fertilizer',
   },
   {
     id: 'fert-3',
@@ -44,7 +47,8 @@ const initialFertilizers = [
     image: 'https://placehold.co/600x400.png',
     dataAiHint: 'potassium fertilizer',
     vendor: 'Harvest Yield Ltd.',
-    guidelineId: '1'
+    guidelineId: '1',
+    category: 'Fertilizer',
   },
   {
     id: 'fert-4',
@@ -54,7 +58,8 @@ const initialFertilizers = [
     image: 'https://placehold.co/600x400.png',
     dataAiHint: 'fertilizer granules',
     vendor: 'SoilSavvy Co.',
-    guidelineId: '1'
+    guidelineId: '1',
+    category: 'Fertilizer',
   },
   {
     id: 'fert-5',
@@ -64,67 +69,8 @@ const initialFertilizers = [
     image: 'https://placehold.co/600x400.png',
     dataAiHint: 'organic compost',
     vendor: 'GreenEarth Organics',
-    guidelineId: '1'
-  },
-  {
-    id: 'fert-6',
-    name: 'Micronutrient Mix',
-    description: 'Contains Iron, Zinc, and Manganese to correct deficiencies.',
-    price: 800,
-    image: 'https://placehold.co/600x400.png',
-    dataAiHint: 'micronutrient fertilizer',
-    vendor: 'AgriGrow Inc.',
-    guidelineId: '1'
-  },
-  {
-    id: 'pest-1',
-    name: 'Neem Oil Insecticide',
-    description: 'Organic and effective against common pests like aphids and mites.',
-    price: 750,
-    image: 'https://placehold.co/600x400.png',
-    dataAiHint: 'neem oil bottle',
-    vendor: 'GreenEarth Organics',
-    guidelineId: '2'
-  },
-  {
-    id: 'seed-1',
-    name: 'Hybrid Maize Seeds',
-    description: 'High-yield hybrid maize seeds, resistant to common diseases.',
-    price: 550,
-    image: 'https://placehold.co/600x400.png',
-    dataAiHint: 'maize seeds',
-    vendor: 'Harvest Yield Ltd.',
-    guidelineId: '3'
-  },
-  {
-    id: 'pest-2',
-    name: 'Chlorpyrifos 20% EC',
-    description: 'Broad-spectrum insecticide for various crops.',
-    price: 1100,
-    image: 'https://placehold.co/600x400.png',
-    dataAiHint: 'pesticide bottle',
-    vendor: 'CropMax Solutions',
-    guidelineId: '5'
-  },
-  {
-    id: 'seed-2',
-    name: 'Hybrid Tomato Seeds',
-    description: 'Produces large, juicy tomatoes. High resistance to wilt and mosaic virus.',
-    price: 650,
-    image: 'https://placehold.co/600x400.png',
-    dataAiHint: 'tomato seeds packet',
-    vendor: 'Harvest Yield Ltd.',
-    guidelineId: '3'
-  },
-  {
-    id: 'pest-3',
-    name: 'Spinosad Insecticide',
-    description: 'Organic insecticide derived from fermentation, effective on caterpillars.',
-    price: 1800,
-    image: 'https://placehold.co/600x400.png',
-    dataAiHint: 'organic insecticide',
-    vendor: 'GreenEarth Organics',
-    guidelineId: '2'
+    guidelineId: '1',
+    category: 'Fertilizer',
   },
   {
     id: 'fert-7',
@@ -134,27 +80,8 @@ const initialFertilizers = [
     image: 'https://placehold.co/600x400.png',
     dataAiHint: 'calcium nitrate fertilizer',
     vendor: 'AgriGrow Inc.',
-    guidelineId: '1'
-  },
-  {
-    id: 'pest-4',
-    name: 'Mancozeb Fungicide',
-    description: 'A broad-spectrum fungicide for controlling various fungal diseases.',
-    price: 850,
-    image: 'https://placehold.co/600x400.png',
-    dataAiHint: 'fungicide powder',
-    vendor: 'CropMax Solutions',
-    guidelineId: '5'
-  },
-  {
-    id: 'seed-3',
-    name: 'Hybrid Chilli Seeds',
-    description: 'High-yield and spicy variety, suitable for various climates.',
-    price: 450,
-    image: 'https://placehold.co/600x400.png',
-    dataAiHint: 'chilli seeds packet',
-    vendor: 'SoilSavvy Co.',
-    guidelineId: '3'
+    guidelineId: '1',
+    category: 'Fertilizer',
   },
   {
     id: 'fert-8',
@@ -164,17 +91,133 @@ const initialFertilizers = [
     image: 'https://placehold.co/600x400.png',
     dataAiHint: 'magnesium sulphate',
     vendor: 'SoilSavvy Co.',
-    guidelineId: '1'
+    guidelineId: '1',
+    category: 'Fertilizer',
+  },
+  // Pesticides
+  {
+    id: 'pest-1',
+    name: 'Neem Oil Insecticide',
+    description: 'Organic and effective against common pests like aphids and mites.',
+    price: 750,
+    image: 'https://placehold.co/600x400.png',
+    dataAiHint: 'neem oil bottle',
+    vendor: 'GreenEarth Organics',
+    guidelineId: '2',
+    category: 'Pesticide',
+  },
+  {
+    id: 'pest-2',
+    name: 'Chlorpyrifos 20% EC',
+    description: 'Broad-spectrum insecticide for various crops.',
+    price: 1100,
+    image: 'https://placehold.co/600x400.png',
+    dataAiHint: 'pesticide bottle',
+    vendor: 'CropMax Solutions',
+    guidelineId: '5',
+    category: 'Pesticide',
+  },
+  {
+    id: 'pest-3',
+    name: 'Spinosad Insecticide',
+    description: 'Organic insecticide derived from fermentation, effective on caterpillars.',
+    price: 1800,
+    image: 'https://placehold.co/600x400.png',
+    dataAiHint: 'organic insecticide',
+    vendor: 'GreenEarth Organics',
+    guidelineId: '2',
+    category: 'Pesticide',
+  },
+  {
+    id: 'pest-4',
+    name: 'Mancozeb Fungicide',
+    description: 'A broad-spectrum fungicide for controlling various fungal diseases.',
+    price: 850,
+    image: 'https://placehold.co/600x400.png',
+    dataAiHint: 'fungicide powder',
+    vendor: 'CropMax Solutions',
+    guidelineId: '5',
+    category: 'Pesticide',
+  },
+  // Seeds (will not be displayed with this new structure for now)
+  {
+    id: 'seed-1',
+    name: 'Hybrid Maize Seeds',
+    description: 'High-yield hybrid maize seeds, resistant to common diseases.',
+    price: 550,
+    image: 'https://placehold.co/600x400.png',
+    dataAiHint: 'maize seeds',
+    vendor: 'Harvest Yield Ltd.',
+    guidelineId: '3',
+    category: 'Seed',
+  },
+  // Tools
+  {
+    id: 'tool-1',
+    name: 'Gardening Hand Trowel',
+    description: 'Durable and ergonomic hand trowel for planting and weeding.',
+    price: 450,
+    image: 'https://placehold.co/600x400.png',
+    dataAiHint: 'gardening trowel',
+    vendor: 'FarmEasy Tools',
+    guidelineId: '6', // Assuming a new guideline for tools
+    category: 'Tool',
+  },
+  {
+    id: 'tool-2',
+    name: 'Heavy Duty Garden Hoe',
+    description: 'For tilling soil and removing weeds with ease. Long wooden handle.',
+    price: 900,
+    image: 'https://placehold.co/600x400.png',
+    dataAiHint: 'garden hoe',
+    vendor: 'FarmEasy Tools',
+    guidelineId: '6',
+    category: 'Tool',
+  },
+  {
+    id: 'tool-3',
+    name: 'Manual Hand Sprayer',
+    description: '2-liter capacity sprayer for pesticides and fertilizers.',
+    price: 700,
+    image: 'https://placehold.co/600x400.png',
+    dataAiHint: 'garden sprayer',
+    vendor: 'CropMax Solutions',
+    guidelineId: '6',
+    category: 'Tool',
   }
 ];
 
-type Fertilizer = typeof initialFertilizers[0];
+type Product = typeof allProducts[0];
+type ProductCategory = 'Fertilizer' | 'Pesticide' | 'Tool';
 
-export function FertilizerOrderSystem() {
+interface ProductMarketplaceProps {
+    category: ProductCategory;
+}
+
+const categoryTitles = {
+    Fertilizer: {
+        title: 'Fertilizer Marketplace',
+        description: 'Browse our selection of high-quality fertilizers and place your order.'
+    },
+    Pesticide: {
+        title: 'Pesticide Marketplace',
+        description: 'Find effective solutions to protect your crops from pests and diseases.'
+    },
+    Tool: {
+        title: 'Farming Tools',
+        description: 'Get the right tools for the job. High-quality and durable equipment.'
+    }
+}
+
+
+export function ProductMarketplace({ category }: ProductMarketplaceProps) {
   const { addToCart, setOpen: setCartOpen } = useCart();
   const { language, translate, getUiText, isTranslating } = useLanguage();
-  const [fertilizers, setFertilizers] = useState<Fertilizer[]>(initialFertilizers);
-  const [selectedFertilizer, setSelectedFertilizer] = useState<Fertilizer | null>(null);
+  
+  const [initialProducts, setInitialProducts] = useState(() => allProducts.filter(p => p.category === category));
+  const [products, setProducts] = useState<Product[]>(initialProducts);
+
+  const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [guideline, setGuideline] = useState<Guideline | null>(null);
   const [isLoadingGuideline, setIsLoadingGuideline] = useState(false);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
@@ -182,14 +225,14 @@ export function FertilizerOrderSystem() {
 
   const currentUiText = getUiText();
   
-  const translateFertilizer = useCallback(async (f: Fertilizer): Promise<Fertilizer> => {
-      if (language === 'en' || !f) return { ...f };
+  const translateProduct = useCallback(async (p: Product): Promise<Product> => {
+      if (language === 'en' || !p) return { ...p };
       const [name, description, vendor] = await Promise.all([
-          translate(f.name, `fertilizer_name_${f.id}`),
-          translate(f.description, `fertilizer_desc_${f.id}`),
-          translate(f.vendor, `fertilizer_vendor_${f.id}`)
+          translate(p.name, `product_name_${p.id}`),
+          translate(p.description, `product_desc_${p.id}`),
+          translate(p.vendor, `product_vendor_${p.id}`)
       ]);
-      return { ...f, name, description, vendor };
+      return { ...p, name, description, vendor };
   }, [language, translate]);
 
   const translateGuideline = useCallback(async (g: Guideline | null): Promise<Guideline | null> => {
@@ -206,42 +249,38 @@ export function FertilizerOrderSystem() {
 
 
   useEffect(() => {
-    const translateAllFertilizers = async () => {
-      const translated = await Promise.all(initialFertilizers.map(translateFertilizer));
-      setFertilizers(translated);
+    const translateAllProducts = async () => {
+      const translated = await Promise.all(initialProducts.map(translateProduct));
+      setProducts(translated);
     };
 
     if (language !== 'en') {
-      translateAllFertilizers();
+      translateAllProducts();
     } else {
-      setFertilizers(initialFertilizers);
+      setProducts(initialProducts);
     }
-  }, [language, translateFertilizer]);
+  }, [language, translateProduct, initialProducts]);
 
-  const handleProductClick = async (clickedFertilizer: Fertilizer) => {
+  const handleProductClick = async (clickedProduct: Product) => {
     setIsDialogOpen(true);
     setIsLoadingGuideline(true);
     setGuideline(null);
-    setSelectedFertilizer(null);
+    setSelectedProduct(null);
 
     try {
-        const originalFertilizer = initialFertilizers.find(f => f.id === clickedFertilizer.id) ?? clickedFertilizer;
+        const originalProduct = allProducts.find(f => f.id === clickedProduct.id) ?? clickedProduct;
 
-        const translatedFertilizerForDialog = await translateFertilizer(originalFertilizer);
-        setSelectedFertilizer(translatedFertilizerForDialog);
+        const translatedProductForDialog = await translateProduct(originalProduct);
+        setSelectedProduct(translatedProductForDialog);
 
-        const response = await getUsageGuidelinesAction(originalFertilizer.guidelineId, 'id');
+        const response = await getUsageGuidelinesAction(originalProduct.guidelineId, 'id');
         if (response.success && response.data && response.data.length > 0) {
             const guidelineData = response.data[0];
             const translatedGuideline = await translateGuideline(guidelineData);
             setGuideline(translatedGuideline);
         } else {
             console.error("Could not fetch guidelines:", response.error);
-            toast({
-                variant: 'destructive',
-                title: "Error",
-                description: "Could not load guidelines for this product.",
-            });
+            setGuideline(null); // Explicitly set to null on failure
         }
     } catch (error) {
         console.error("Failed to fetch or translate guidelines:", error);
@@ -262,8 +301,8 @@ export function FertilizerOrderSystem() {
     }).format(amount)}`;
   }
   
-  const handleAddToCart = (product: Fertilizer) => {
-    const originalProduct = initialFertilizers.find(f => f.id === product.id) || product;
+  const handleAddToCart = (product: Product) => {
+    const originalProduct = allProducts.find(f => f.id === product.id) || product;
     addToCart({
       id: originalProduct.id,
       name: originalProduct.name,
@@ -283,39 +322,41 @@ export function FertilizerOrderSystem() {
     </ul>
   );
 
-  const showSkeletons = isTranslating && fertilizers.length > 0 && fertilizers[0].name === initialFertilizers[0].name;
+  const showSkeletons = isTranslating && products.length > 0 && products[0].name === initialProducts[0].name;
+  
+  const titles = categoryTitles[category];
 
   return (
     <>
     <div>
         <Card>
             <CardHeader>
-                <CardTitle>{currentUiText.marketplaceTitle}</CardTitle>
-                <CardDescription>{currentUiText.marketplaceDescription}</CardDescription>
+                <CardTitle>{titles.title}</CardTitle>
+                <CardDescription>{titles.description}</CardDescription>
             </CardHeader>
             <CardContent className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                 {showSkeletons ? (
-                    Array.from({length: 9}).map((_, i) => <Skeleton key={i} className="h-96 w-full" />)
+                    Array.from({length: 6}).map((_, i) => <Skeleton key={i} className="h-96 w-full" />)
                 ) : (
-                    fertilizers.map((fertilizer) => (
-                        <Card key={fertilizer.id} className="flex flex-col">
-                            <div className="cursor-pointer flex-grow" onClick={() => handleProductClick(fertilizer)}>
+                    products.map((product) => (
+                        <Card key={product.id} className="flex flex-col">
+                            <div className="cursor-pointer flex-grow" onClick={() => handleProductClick(product)}>
                               <CardHeader className="p-0">
                                   <div className="relative w-full h-48">
-                                      <Image src={fertilizer.image} alt={fertilizer.name} fill className="object-cover rounded-t-lg" data-ai-hint={fertilizer.dataAiHint} />
+                                      <Image src={product.image} alt={product.name} fill className="object-cover rounded-t-lg" data-ai-hint={product.dataAiHint} />
                                   </div>
                                   <div className="p-4">
-                                       <CardTitle className="text-lg">{fertilizer.name}</CardTitle>
-                                       <Badge variant="secondary">{currentUiText.vendor}: {fertilizer.vendor}</Badge>
+                                       <CardTitle className="text-lg">{product.name}</CardTitle>
+                                       <Badge variant="secondary">{currentUiText.vendor}: {product.vendor}</Badge>
                                   </div>
                               </CardHeader>
                               <CardContent className="flex-grow p-4 pt-0">
-                                  <p className="text-sm text-muted-foreground">{fertilizer.description}</p>
+                                  <p className="text-sm text-muted-foreground">{product.description}</p>
                               </CardContent>
                             </div>
                             <CardFooter className="p-4 pt-0 flex justify-between items-center mt-auto">
-                                <p className="text-xl font-bold text-primary">{formatCurrency(fertilizer.price)}</p>
-                                <Button onClick={() => handleAddToCart(fertilizer)}>
+                                <p className="text-xl font-bold text-primary">{formatCurrency(product.price)}</p>
+                                <Button onClick={() => handleAddToCart(product)}>
                                     <ShoppingCart className="mr-2 h-4 w-4"/>
                                     {currentUiText.addToCart}
                                 </Button>
@@ -331,10 +372,10 @@ export function FertilizerOrderSystem() {
     <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
         <DialogContent className="max-w-3xl">
              <DialogHeader>
-              {selectedFertilizer ? (
+              {selectedProduct ? (
                 <>
-                    <DialogTitle>{selectedFertilizer.name}</DialogTitle>
-                    <DialogDescription>{selectedFertilizer.description}</DialogDescription>
+                    <DialogTitle>{selectedProduct.name}</DialogTitle>
+                    <DialogDescription>{selectedProduct.description}</DialogDescription>
                 </>
               ) : (
                 <>
@@ -347,14 +388,14 @@ export function FertilizerOrderSystem() {
             </DialogHeader>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6 py-4">
                 <div className="relative w-full h-64 rounded-lg overflow-hidden bg-muted">
-                    {selectedFertilizer ? (
-                        <Image src={selectedFertilizer.image} alt={selectedFertilizer.name} fill className="object-cover" data-ai-hint={selectedFertilizer.dataAiHint} />
+                    {selectedProduct ? (
+                        <Image src={selectedProduct.image} alt={selectedProduct.name} fill className="object-cover" data-ai-hint={selectedProduct.dataAiHint} />
                     ) : (
                         <Skeleton className="h-full w-full" />
                     )}
                 </div>
                 <div className="space-y-4">
-                    {(isLoadingGuideline || !guideline) ? (
+                    {(isLoadingGuideline) ? (
                         <div className="space-y-4">
                             <h3 className="font-semibold text-lg mb-2"><Skeleton className="h-6 w-1/2" /></h3>
                             <div className="space-y-2">
@@ -368,7 +409,7 @@ export function FertilizerOrderSystem() {
                                 <Skeleton className="h-4 w-3/4" />
                             </div>
                         </div>
-                    ) : (
+                    ) : guideline ? (
                         <>
                             <div>
                                 <h3 className="font-semibold text-lg mb-2">{currentUiText.usageGuidelines}</h3>
@@ -383,6 +424,8 @@ export function FertilizerOrderSystem() {
                                 <p className="text-sm text-muted-foreground">{guideline.applicationRate}</p>
                             </div>
                         </>
+                    ) : (
+                        <div className="text-sm text-muted-foreground">No usage guidelines available for this product.</div>
                     )}
                 </div>
             </div>
@@ -391,3 +434,5 @@ export function FertilizerOrderSystem() {
     </>
   );
 }
+
+    

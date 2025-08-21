@@ -2,7 +2,7 @@
 export interface Guideline {
   id: string;
   productName: string;
-  category: 'Fertilizer' | 'Pesticide' | 'Seed';
+  category: 'Fertilizer' | 'Pesticide' | 'Seed' | 'Tool';
   guidelines: string[];
   safety: string[];
   applicationRate: string;
@@ -91,11 +91,27 @@ export const guidelinesData: Guideline[] = [
         'Toxic to fish and aquatic organisms; avoid contamination of water bodies.'
     ],
     applicationRate: '400-500 ml per acre.'
+  },
+  {
+    id: '6',
+    productName: 'Farming Tool',
+    category: 'Tool',
+    guidelines: [
+        'Inspect tool for damage before each use.',
+        'Clean tool after each use to prevent rust and spread of disease.',
+        'Store in a dry, secure location.'
+    ],
+    safety: [
+        'Wear appropriate personal protective equipment, such as gloves.',
+        'Keep sharp edges covered when not in use.',
+        'Keep out of reach of children.'
+    ],
+    applicationRate: 'N/A'
   }
 ];
 
 // Simulate an API call to fetch guidelines
-export const fetchGuidelines = async (query: string, filterType: 'All' | 'Fertilizer' | 'Pesticide' | 'Seed' | 'id'): Promise<Guideline[]> => {
+export const fetchGuidelines = async (query: string, filterType: 'All' | 'Fertilizer' | 'Pesticide' | 'Seed' | 'Tool' | 'id'): Promise<Guideline[]> => {
   // Simulate network delay
   await new Promise(resolve => setTimeout(resolve, 500));
 
