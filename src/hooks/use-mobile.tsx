@@ -10,11 +10,14 @@ export function useIsMobile() {
 
   React.useEffect(() => {
     const mql = window.matchMedia(`(max-width: ${MOBILE_BREAKPOINT - 1}px)`)
+    
+    // Set the initial value after the component has mounted
+    setIsMobile(mql.matches);
+
     const onChange = () => {
       setIsMobile(mql.matches)
     }
     
-    onChange(); // Set initial value
     mql.addEventListener("change", onChange)
 
     return () => mql.removeEventListener("change", onChange)
