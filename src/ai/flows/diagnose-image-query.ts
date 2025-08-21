@@ -21,7 +21,7 @@ const DiagnoseImageInputSchema = z.object({
 export type DiagnoseImageInput = z.infer<typeof DiagnoseImageInputSchema>;
 
 const DiagnoseImageOutputSchema = z.object({
-  disease: z.string().describe('The most likely disease identified from the image.'),
+  disease: z.string().describe('The most likely disease identified from the image, based on the PlantVillage dataset.'),
   symptoms: z.string().describe('A brief summary of the symptoms visible in the image.'),
   confidence: z.number().min(0).max(1).describe('The confidence level of the diagnosis, from 0 to 1.'),
 });
@@ -35,10 +35,10 @@ const prompt = ai.definePrompt({
   name: 'diagnoseImagePrompt',
   input: {schema: DiagnoseImageInputSchema},
   output: {schema: DiagnoseImageOutputSchema},
-  prompt: `You are an expert plant pathologist. Your knowledge is based on the PlantVillage dataset.
+  prompt: `You are an expert plant pathologist. Your knowledge is based on the PlantVillage dataset, which contains thousands of images of healthy and diseased crop plants.
 Analyze the provided image of a plant.
-1.  Identify the most likely disease affecting the plant.
-2.  Provide a brief summary of the symptoms you observe in the image.
+1.  Identify the most likely disease affecting the plant. Your answer should be one of the diseases from the PlantVillage dataset.
+2.  Provide a brief summary of the symptoms you observe in the image that lead you to this conclusion.
 3.  Provide a confidence score (between 0 and 1) for your diagnosis. A higher score means you are more certain.
 
 Photo: {{media url=photoDataUri}}`,
