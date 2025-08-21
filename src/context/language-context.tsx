@@ -1,7 +1,7 @@
 
 'use client';
 
-import React, { createContext, useContext, useState, useCallback, useRef, useEffect } from 'react';
+import { createContext, useContext, useState, useCallback, useRef, useEffect, type ReactNode } from 'react';
 import { translateTextAction } from '@/app/actions';
 import { useToast } from '@/hooks/use-toast';
 
@@ -38,7 +38,7 @@ const uiStrings = {
 };
 
 
-export function LanguageProvider({ children }: { children: React.ReactNode }) {
+export function LanguageProvider({ children }: { children: ReactNode }) {
     const [language, setLanguage] = useState<Language>('en');
     const [isTranslating, setIsTranslating] = useState(false);
     const translationCache = useRef<Record<string, string>>({});
