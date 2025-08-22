@@ -24,9 +24,6 @@ const nextConfig: NextConfig = {
       bodySizeLimit: '2mb',
       maxDuration: 300,
     },
-    allowedDevOrigins: [
-        'https://*.cloudworkstations.dev',
-    ]
   },
 };
 
