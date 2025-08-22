@@ -1,4 +1,4 @@
-      
+
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
@@ -381,7 +381,7 @@ export function ProductMarketplace({ category }: ProductMarketplaceProps) {
                 <>
                     <DialogTitle><Skeleton className="h-8 w-3/4" /></DialogTitle>
                     <DialogDescription>
-                        <div className="space-y-2 pt-1"><Skeleton className="h-4 w-full" /><Skeleton className="h-4 w-5/6" /></div>
+                        <span className="block space-y-2 pt-1"><Skeleton className="h-4 w-full" /><Skeleton className="h-4 w-5/6" /></span>
                     </DialogDescription>
                 </>
               )}
@@ -434,5 +434,7 @@ export function ProductMarketplace({ category }: ProductMarketplaceProps) {
     </>
   );
 }
+
+    
 
     
