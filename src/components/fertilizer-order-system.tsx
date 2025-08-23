@@ -22,7 +22,7 @@ const allProducts = [
     name: 'Nitrogen-Rich Urea',
     description: 'Promotes leafy growth, ideal for vegetables and lawns. 46-0-0 NPK ratio.',
     price: 270,
-    image: 'https://placehold.co/600x400.png',
+    image: 'https://www.google.com/imgres?q=nitrogen%20urea%20fertilizer&imgurl=http%3A%2F%2Fgogarden.co.in%2Fcdn%2Fshop%2Ffiles%2F71yg6hRnpTL._SL1200_fac2b8e7-208b-482d-9493-07d03daaff6f.jpg%3Fv%3D1741858085&imgrefurl=https%3A%2F%2Fgogarden.co.in%2Fproducts%2Furea-fertilizers-for-plants-46-nitrogen-fertilizer-soil-application-and-100-water-soluble-1&docid=TPPHLgu7Aw6CaM&tbnid=9JUaxVikKlOdpM&vet=12ahUKEwjdzIDu7Z2PAxVL6jgGHQDlI14QM3oECBkQAA..i&w=1200&h=1200&hcb=2&ved=2ahUKEwjdzIDu7Z2PAxVL6jgGHQDlI14QM3oECBkQAA',
     dataAiHint: 'fertilizer bag',
     vendor: 'CropMax Solutions',
     guidelineId: '1',
