@@ -24,6 +24,7 @@ const DiagnoseTextQueryOutputSchema = z.object({
   remedies: z.string().describe('Suggested remedies for the identified disease.'),
   prevention: z.string().describe('Preventative measures to avoid the disease.'),
   fertilizerRecommendation: z.string().describe('Recommended fertilizers.'),
+  pesticideRecommendation: z.string().describe('Recommended pesticides.'),
   vendorInfo: z.string().describe('Information on where to buy the fertilizer, including nearest vendor contact number if available.'),
 });
 export type DiagnoseTextQueryOutput = z.infer<typeof DiagnoseTextQueryOutputSchema>;
@@ -64,7 +65,8 @@ Provide the following:
 2.  **Remedies:** Suggested remedies for the identified disease.
 3.  **Prevention:** A list of preventative measures to avoid this disease in the future.
 4.  **Fertilizer Recommendation:** Specific fertilizers that can help, including application advice.
-5.  **Vendor Info:** Information on where to buy the recommended fertilizers. If possible, suggest a known vendor or type of store in the user's area and a fictional contact number for a local supplier.
+5.  **Pesticide Recommendation:** Specific pesticides that can help, including application advice.
+6.  **Vendor Info:** Information on where to buy the recommended products. If possible, suggest a known vendor or type of store in the user's area and a fictional contact number for a local supplier.
 `,
 });
 

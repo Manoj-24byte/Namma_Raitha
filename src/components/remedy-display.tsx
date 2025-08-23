@@ -2,7 +2,7 @@
 'use client';
 
 import { useState, useEffect, useMemo, useCallback } from 'react';
-import { Languages, Volume2, StopCircle, Loader2, ShieldCheck, TestTube2, ShoppingCart } from 'lucide-react';
+import { Languages, Volume2, StopCircle, Loader2, ShieldCheck, TestTube2, ShoppingCart, SprayCan } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
@@ -17,6 +17,7 @@ export interface RemedyDisplayProps {
   remedies: string;
   prevention: string;
   fertilizerRecommendation: string;
+  pesticideRecommendation: string;
   vendorInfo: string;
 }
 
@@ -39,14 +40,15 @@ export function RemedyDisplay(props: RemedyDisplayProps) {
     try {
       // Use a unique key based on the English disease name to ensure consistent caching
       const uniqueKey = content.diseaseName.replace(/\s+/g, '_');
-      const [diseaseName, remedies, prevention, fertilizerRecommendation, vendorInfo] = await Promise.all([
+      const [diseaseName, remedies, prevention, fertilizerRecommendation, pesticideRecommendation, vendorInfo] = await Promise.all([
         translate(content.diseaseName, `remedy_disease_${uniqueKey}`),
         translate(content.remedies, `remedy_remedies_${uniqueKey}`),
         translate(content.prevention, `remedy_prevention_${uniqueKey}`),
         translate(content.fertilizerRecommendation, `remedy_fertilizer_${uniqueKey}`),
+        translate(content.pesticideRecommendation, `remedy_pesticide_${uniqueKey}`),
         translate(content.vendorInfo, `remedy_vendor_${uniqueKey}`),
       ]);
-      setTranslatedContent({ ...content, diseaseName, remedies, prevention, fertilizerRecommendation, vendorInfo });
+      setTranslatedContent({ ...content, diseaseName, remedies, prevention, fertilizerRecommendation, pesticideRecommendation, vendorInfo });
     } catch (error) {
       console.error("Failed to translate remedy content", error);
       toast({
@@ -69,6 +71,7 @@ export function RemedyDisplay(props: RemedyDisplayProps) {
     Remedies: ${translatedContent.remedies}.
     Prevention: ${translatedContent.prevention}.
     Fertilizer Recommendation: ${translatedContent.fertilizerRecommendation}.
+    Pesticide Recommendation: ${translatedContent.pesticideRecommendation}.
     Vendor Information: ${translatedContent.vendorInfo}.
   `, [translatedContent]);
 
@@ -169,6 +172,18 @@ export function RemedyDisplay(props: RemedyDisplayProps) {
                 </AccordionTrigger>
                 <AccordionContent>
                     {renderContent(translatedContent.prevention)}
+                </AccordionContent>
+            </AccordionItem>
+
+            <AccordionItem value="pesticide">
+                <AccordionTrigger>
+                    <div className="flex items-center gap-2">
+                        <SprayCan className="h-5 w-5 text-red-500" />
+                        <h3 className="font-semibold text-lg">{currentUiText.pesticide}</h3>
+                    </div>
+                </AccordionTrigger>
+                <AccordionContent>
+                    {renderContent(translatedContent.pesticideRecommendation)}
                 </AccordionContent>
             </AccordionItem>
 

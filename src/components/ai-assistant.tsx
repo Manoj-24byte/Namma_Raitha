@@ -106,6 +106,7 @@ export function AIAssistant() {
           remedies: response.data.remedies,
           prevention: response.data.prevention,
           fertilizerRecommendation: response.data.fertilizerRecommendation,
+          pesticideRecommendation: response.data.pesticideRecommendation,
           vendorInfo: response.data.vendorInfo,
         });
       } else {
@@ -196,6 +197,7 @@ export function AIAssistant() {
           remedies: remedyResponse.data.remedies,
           prevention: remedyResponse.data.prevention,
           fertilizerRecommendation: remedyResponse.data.fertilizerRecommendation,
+          pesticideRecommendation: "Please consult with a local expert for specific pesticide recommendations.",
           vendorInfo: remedyResponse.data.vendorInfo,
         });
       } else {
