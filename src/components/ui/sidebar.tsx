@@ -265,15 +265,19 @@ const SidebarInset = React.forwardRef<
     React.useEffect(() => {
         setMounted(true);
     }, []);
-    
+
     const desktopClasses = state === 'expanded' ? "ml-[var(--sidebar-width)]" : "ml-0";
+
+    if (!mounted) {
+      return  <div ref={ref} className={cn("flex-1", className)} {...props} />;
+    }
 
     return (
         <div
             ref={ref}
             className={cn(
                 "flex-1 bg-background transition-all duration-300 ease-in-out",
-                (mounted && !isMobile) ? desktopClasses : "ml-0",
+                !isMobile ? desktopClasses : "ml-0",
                 className
             )}
             {...props}
