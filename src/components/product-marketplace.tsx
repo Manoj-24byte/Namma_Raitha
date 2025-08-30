@@ -373,18 +373,9 @@ export function ProductMarketplace({ category }: ProductMarketplaceProps) {
         <DialogContent className="max-w-3xl">
              <DialogHeader>
               {selectedProduct ? (
-                <>
                     <DialogTitle>{selectedProduct.name}</DialogTitle>
-                    <DialogDescription>{selectedProduct.description}</DialogDescription>
-                </>
               ) : (
-                <>
                     <DialogTitle><Skeleton className="h-8 w-3/4" /></DialogTitle>
-                    <div className="space-y-2 pt-1">
-                        <Skeleton className="h-4 w-full" />
-                        <Skeleton className="h-4 w-5/6" />
-                    </div>
-                </>
               )}
             </DialogHeader>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6 py-4">
@@ -396,6 +387,11 @@ export function ProductMarketplace({ category }: ProductMarketplaceProps) {
                     )}
                 </div>
                 <div className="space-y-4">
+                     {selectedProduct ? (
+                        <p className="text-sm text-muted-foreground">{selectedProduct.description}</p>
+                     ) : (
+                         <div className="space-y-2 pt-1"><Skeleton className="h-4 w-full" /><Skeleton className="h-4 w-5/6" /></div>
+                     )}
                     {(isLoadingGuideline) ? (
                         <div className="space-y-4">
                             <h3 className="font-semibold text-lg mb-2"><Skeleton className="h-6 w-1/2" /></h3>
@@ -435,7 +431,3 @@ export function ProductMarketplace({ category }: ProductMarketplaceProps) {
     </>
   );
 }
-
-    
-
-    
