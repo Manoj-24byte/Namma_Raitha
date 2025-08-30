@@ -8,6 +8,7 @@ import { getWeatherInfo, type GetWeatherInfoInput } from '@/ai/flows/get-weather
 import { diagnoseImage, type DiagnoseImageInput } from '@/ai/flows/diagnose-image-query';
 import { fetchGuidelines, type Guideline } from '@/lib/guidelines-db';
 import { translateTextBatch, type TranslateTextBatchInput } from '@/ai/flows/translate-text-batch';
+import { createContract, type Contract } from '@/lib/contracts-db';
 
 
 export async function getRemediesAction(input: GenerateRemediesInput) {
@@ -77,5 +78,15 @@ export async function getUsageGuidelinesAction(query: string, filterType: 'All' 
     } catch (error) {
         console.error('Error fetching guidelines:', error);
         return { success: false, error: 'Failed to fetch usage guidelines.' };
+    }
+}
+
+export async function createContractAction(contractData: Omit<Contract, 'id' | 'status'>): Promise<{ success: boolean, data?: Contract, error?: string }> {
+    try {
+        const result = await createContract(contractData);
+        return { success: true, data: result };
+    } catch (error) {
+        console.error('Error creating contract:', error);
+        return { success: false, error: 'Failed to create contract.' };
     }
 }
