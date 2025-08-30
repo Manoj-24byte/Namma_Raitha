@@ -17,6 +17,10 @@ type TranslationRequest = {
 export const uiText = {
     en: {
         appName: 'Namma Raitha',
+        fertilizersLink: 'Fertilizers',
+        pesticidesLink: 'Pesticides',
+        toolsLink: 'Tools',
+        contractsLink: 'Contracts',
         usageGuidelinesLink: 'Usage Guidelines',
         languageToggle: 'Switch to Kannada',
         openCart: 'Open Cart',
@@ -51,6 +55,10 @@ export const uiText = {
     },
     kn: {
         appName: 'ನಮ್ಮ ರೈತ',
+        fertilizersLink: 'ಗೊಬ್ಬರಗಳು',
+        pesticidesLink: 'ಕೀಟನಾಶಕಗಳು',
+        toolsLink: 'ಉಪಕರಣಗಳು',
+        contractsLink: 'ಒಪ್ಪಂದಗಳು',
         usageGuidelinesLink: 'ಬಳಕೆಯ ಮಾರ್ಗಸೂಚಿಗಳು',
         languageToggle: 'ಇಂಗ್ಲಿಷ್‌ಗೆ ಬದಲಿಸಿ',
         openCart: 'ಕಾರ್ಟ್ ತೆರೆಯಿರಿ',
