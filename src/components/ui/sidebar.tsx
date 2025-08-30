@@ -260,15 +260,14 @@ const SidebarInset = React.forwardRef<
   React.ComponentProps<"div">
 >(({ className, ...props }, ref) => {
     const { state, isMobile } = useSidebar();
-    
-    // On the server or initial client render, isMobile is null.
-    // Render a consistent base layout to prevent hydration errors.
-    if (isMobile === null) {
-        return <div ref={ref} className={cn("flex-1", className)} {...props} />;
-    }
+    const [mounted, setMounted] = React.useState(false);
 
-    // For mobile view, just render the simple div.
-    if (isMobile) {
+    React.useEffect(() => {
+        setMounted(true);
+    }, []);
+    
+    // For mobile view or on the server/initial client render, just render the simple div.
+    if (!mounted || isMobile) {
         return <div ref={ref} className={cn("flex-1", className)} {...props} />;
     }
   
@@ -278,8 +277,7 @@ const SidebarInset = React.forwardRef<
             ref={ref}
             className={cn(
                 "flex-1 bg-background transition-all duration-300 ease-in-out",
-                "ml-[var(--sidebar-width)]",
-                state === 'collapsed' && "ml-0",
+                state === 'expanded' ? "ml-[var(--sidebar-width)]" : "ml-0",
                 className
             )}
             {...props}
