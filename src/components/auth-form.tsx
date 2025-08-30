@@ -1,0 +1,181 @@
+
+'use client';
+
+import { useState } from 'react';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { z } from 'zod';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
+import { useLanguage } from '@/context/language-context';
+import { useToast } from '@/hooks/use-toast';
+import { Loader2 } from 'lucide-react';
+
+const farmerLoginSchema = z.object({
+  aadhaarNumber: z.string().length(12, "Aadhaar must be 12 digits"),
+});
+const companyLoginSchema = z.object({
+  email: z.string().email(),
+  password: z.string().min(1, "Password is required"),
+});
+
+const farmerRegisterSchema = z.object({
+    aadhaarNumber: z.string().length(12, "Aadhaar must be 12 digits"),
+    phoneNumber: z.string().min(10, "Phone number is required"),
+});
+const companyRegisterSchema = z.object({
+    companyName: z.string().min(1, "Company name is required"),
+    email: z.string().email(),
+    password: z.string().min(8, "Password must be at least 8 characters"),
+});
+
+type UserType = 'farmer' | 'company';
+
+export function AuthForm() {
+  const { getUiText } = useLanguage();
+  const { toast } = useToast();
+  const [userType, setUserType] = useState<UserType>('farmer');
+  const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
+  const [isOtpOpen, setIsOtpOpen] = useState(false);
+  const [isVerifying, setIsVerifying] = useState(false);
+  const [otp, setOtp] = useState('');
+
+  const currentUiText = getUiText();
+  const T = currentUiText.auth;
+  
+  const formSchema = userType === 'farmer' 
+    ? (authMode === 'login' ? farmerLoginSchema : farmerRegisterSchema) 
+    : (authMode === 'login' ? companyLoginSchema : companyRegisterSchema);
+    
+  const form = useForm({
+    resolver: zodResolver(formSchema),
+    defaultValues: {
+        aadhaarNumber: '',
+        phoneNumber: '',
+        companyName: '',
+        email: '',
+        password: '',
+    }
+  });
+
+  const handleAuthSubmit = (data: any) => {
+    console.log('Auth attempt:', { userType, authMode, data });
+    setIsOtpOpen(true);
+    toast({
+        title: T.otpSent,
+        description: T.otpSentDesc,
+    });
+  };
+
+  const handleOtpVerify = () => {
+    setIsVerifying(true);
+    setTimeout(() => {
+        setIsVerifying(false);
+        // Mock OTP check
+        if (otp === '123456') {
+            setIsOtpOpen(false);
+            setOtp('');
+            form.reset();
+            toast({
+                title: authMode === 'login' ? T.loginSuccess : T.regSuccess,
+                description: authMode === 'login' ? T.loginSuccessDesc : T.regSuccessDesc,
+            });
+        } else {
+            toast({
+                variant: 'destructive',
+                title: T.error,
+                description: T.invalidOtp,
+            });
+        }
+    }, 1000);
+  }
+
+  const renderFarmerForm = () => (
+    <>
+      {authMode === 'login' ? (
+         <FormField control={form.control} name="aadhaarNumber" render={({ field }) => (
+            <FormItem><FormLabel>{T.aadhaar}</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+        )} />
+      ) : (
+        <>
+            <FormField control={form.control} name="aadhaarNumber" render={({ field }) => (
+                <FormItem><FormLabel>{T.aadhaar}</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+            )} />
+            <FormField control={form.control} name="phoneNumber" render={({ field }) => (
+                <FormItem><FormLabel>{T.phone}</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+            )} />
+        </>
+      )}
+    </>
+  );
+
+  const renderCompanyForm = () => (
+    <>
+        {authMode === 'register' && (
+            <FormField control={form.control} name="companyName" render={({ field }) => (
+                <FormItem><FormLabel>{T.companyName}</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+            )} />
+        )}
+        <FormField control={form.control} name="email" render={({ field }) => (
+            <FormItem><FormLabel>{T.email}</FormLabel><FormControl><Input type="email" {...field} /></FormControl><FormMessage /></FormItem>
+        )} />
+        <FormField control={form.control} name="password" render={({ field }) => (
+            <FormItem><FormLabel>{T.password}</FormLabel><FormControl><Input type="password" {...field} /></FormControl><FormMessage /></FormItem>
+        )} />
+    </>
+  );
+
+  return (
+    <>
+    <Card>
+      <CardHeader>
+        <CardTitle>{authMode === 'login' ? T.loginTitle(T[userType]) : T.registerTitle(T[userType])}</CardTitle>
+        <CardDescription>
+            <Tabs value={userType} onValueChange={(val) => setUserType(val as UserType)} className="w-full">
+                <TabsList className="grid w-full grid-cols-2">
+                    <TabsTrigger value="farmer">{T.farmer}</TabsTrigger>
+                    <TabsTrigger value="company">{T.company}</TabsTrigger>
+                </TabsList>
+            </Tabs>
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        <Form {...form}>
+          <form onSubmit={form.handleSubmit(handleAuthSubmit)} className="space-y-4">
+            {userType === 'farmer' ? renderFarmerForm() : renderCompanyForm()}
+            
+            <Button type="submit" className="w-full" disabled={form.formState.isSubmitting}>
+              {authMode === 'login' ? T.login : T.register}
+            </Button>
+          </form>
+        </Form>
+        <Button variant="link" onClick={() => setAuthMode(authMode === 'login' ? 'register' : 'login')} className="w-full mt-4">
+          {authMode === 'login' ? `${T.register}...` : `${T.login}...`}
+        </Button>
+      </CardContent>
+    </Card>
+
+    <Dialog open={isOtpOpen} onOpenChange={setIsOtpOpen}>
+        <DialogContent>
+            <DialogHeader>
+                <DialogTitle>{T.otpTitle}</DialogTitle>
+                <DialogDescription>{T.otpDescription}</DialogDescription>
+            </DialogHeader>
+            <div className="space-y-4 py-4">
+                <Input placeholder={T.otpInput} value={otp} onChange={e => setOtp(e.target.value)} maxLength={6} />
+            </div>
+            <DialogFooter>
+                <Button onClick={handleOtpVerify} disabled={isVerifying}>
+                    {isVerifying && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                    {T.verify}
+                </Button>
+            </DialogFooter>
+        </DialogContent>
+    </Dialog>
+    </>
+  );
+}

@@ -18,7 +18,7 @@ export function Header() {
   return (
     <header className="py-4 px-4 md:px-8 border-b border-black/10 bg-background/80 backdrop-blur-sm sticky top-0 z-10">
       <div className="container mx-auto flex items-center justify-between gap-4">
-        <Link href="/" className="flex items-center gap-2">
+        <Link href="/market" className="flex items-center gap-2">
             <Leaf className="text-primary" size={28} />
             <h1 className="text-2xl font-bold font-headline text-primary tracking-tight">
             {currentUiText.appName}
@@ -26,7 +26,7 @@ export function Header() {
         </Link>
 
         <nav className="flex items-center gap-2">
-          <Link href="/" passHref>
+          <Link href="/market" passHref>
             <Button variant="outline">
               <Wheat className="mr-2 h-4 w-4" />
               {currentUiText.fertilizersLink}

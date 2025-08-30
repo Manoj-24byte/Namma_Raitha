@@ -1,14 +1,14 @@
 
-import { ProductMarketplace } from '@/components/product-marketplace';
+import { AuthForm } from '@/components/auth-form';
 
-export default function Home() {
+export default function LoginPage() {
   return (
-    <div className="flex flex-col flex-1">
-      <main className="flex-grow container mx-auto p-4 md:p-8">
-        <ProductMarketplace category="Fertilizer" />
+    <div className="flex flex-col flex-1 items-center justify-center p-4">
+      <main className="w-full max-w-md">
+        <AuthForm />
       </main>
-      <footer className="text-center p-4 text-sm text-muted-foreground">
-        Namma Raitha | Built with Next.js for modern farming.
+      <footer className="text-center p-4 text-sm text-muted-foreground mt-auto">
+        Namma Raitha | Secure Login
       </footer>
     </div>
   );
