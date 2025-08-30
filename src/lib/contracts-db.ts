@@ -27,10 +27,9 @@ export interface FarmerUpdate {
 export interface CompanyGuideline {
     id: string;
     contractId: string;
-    timestamp: string;
-    fertilizerInstructions: string;
-    pesticideInstructions: string;
+    guidelineTimestamp: string;
     message: string;
+    instructionType: 'Fertilizer Reminder' | 'Pest Control' | 'Harvest Notice' | 'General';
 }
 
 
@@ -97,10 +96,9 @@ export const mockCompanyGuidelines: CompanyGuideline[] = [
     {
         id: 'guide-1',
         contractId: 'contract-001',
-        timestamp: '2024-07-10T09:00:00Z',
-        fertilizerInstructions: 'Apply second dose of NPK fertilizer by July 20th.',
-        pesticideInstructions: 'Monitor for aphids. Use recommended pesticide if found.',
-        message: 'Weather forecast looks good for the next week.'
+        guidelineTimestamp: '2024-07-10T09:00:00Z',
+        instructionType: 'Fertilizer Reminder',
+        message: 'Apply second dose of NPK fertilizer by July 20th.'
     }
 ];
 
@@ -116,12 +114,12 @@ export const fetchContractsForUser = async (userId: string, userType: 'farmer' |
 
 export const fetchFarmerUpdates = async (contractId: string): Promise<FarmerUpdate[]> => {
     await new Promise(resolve => setTimeout(resolve, 500));
-    return mockFarmerUpdates.filter(u => u.contractId === contractId);
+    return mockFarmerUpdates.filter(u => u.contractId === contractId).sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
 };
 
 export const fetchCompanyGuidelines = async (contractId: string): Promise<CompanyGuideline[]> => {
     await new Promise(resolve => setTimeout(resolve, 500));
-    return mockCompanyGuidelines.filter(g => g.contractId === contractId);
+    return mockCompanyGuidelines.filter(g => g.contractId === contractId).sort((a, b) => new Date(b.guidelineTimestamp).getTime() - new Date(a.guidelineTimestamp).getTime());
 }
 
 export const addFarmerUpdate = async (update: Omit<FarmerUpdate, 'id' | 'timestamp'>): Promise<FarmerUpdate> => {
@@ -135,12 +133,12 @@ export const addFarmerUpdate = async (update: Omit<FarmerUpdate, 'id' | 'timesta
     return newUpdate;
 };
 
-export const addCompanyGuideline = async (guideline: Omit<CompanyGuideline, 'id' | 'timestamp'>): Promise<CompanyGuideline> => {
+export const addCompanyGuideline = async (guideline: Omit<CompanyGuideline, 'id' | 'guidelineTimestamp'>): Promise<CompanyGuideline> => {
     await new Promise(resolve => setTimeout(resolve, 500));
     const newGuideline: CompanyGuideline = {
         ...guideline,
         id: `guide-${Date.now()}`,
-        timestamp: new Date().toISOString(),
+        guidelineTimestamp: new Date().toISOString(),
     };
     mockCompanyGuidelines.push(newGuideline);
     return newGuideline;
