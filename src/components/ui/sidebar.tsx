@@ -261,10 +261,18 @@ const SidebarInset = React.forwardRef<
 >(({ className, ...props }, ref) => {
     const { state, isMobile } = useSidebar();
     
+    // On the server or initial client render, isMobile is null.
+    // Render a consistent base layout to prevent hydration errors.
+    if (isMobile === null) {
+        return <div ref={ref} className={cn("flex-1", className)} {...props} />;
+    }
+
+    // For mobile view, just render the simple div.
     if (isMobile) {
         return <div ref={ref} className={cn("flex-1", className)} {...props} />;
     }
   
+    // For desktop view, apply the dynamic classes.
     return (
         <div
             ref={ref}
