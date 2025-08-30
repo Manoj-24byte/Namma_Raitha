@@ -21,7 +21,7 @@ type SidebarContext = {
   setOpen: (open: boolean) => void
   openMobile: boolean
   setOpenMobile: (open: boolean) => void
-  isMobile: boolean
+  isMobile: boolean | null;
   toggleSidebar: () => void
 }
 
@@ -153,14 +153,9 @@ const Sidebar = React.forwardRef<
   React.ComponentProps<"div">
 >(({ className, children, ...props }, ref) => {
     const { isMobile, openMobile, setOpenMobile, state } = useSidebar();
-    const [isClient, setIsClient] = React.useState(false);
-
-    React.useEffect(() => {
-        setIsClient(true);
-    }, []);
-
-    if (!isClient) {
-        return null;
+    
+    if (isMobile === null) {
+      return null;
     }
 
     if (isMobile) {
@@ -265,13 +260,8 @@ const SidebarInset = React.forwardRef<
   React.ComponentProps<"div">
 >(({ className, ...props }, ref) => {
     const { state, isMobile } = useSidebar();
-    const [isClient, setIsClient] = React.useState(false);
-
-    React.useEffect(() => {
-        setIsClient(true);
-    }, []);
-
-    if (!isClient || isMobile) {
+    
+    if (isMobile) {
         return <div ref={ref} className={cn("flex-1", className)} {...props} />;
     }
   
