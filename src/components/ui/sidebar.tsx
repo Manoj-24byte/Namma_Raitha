@@ -266,18 +266,14 @@ const SidebarInset = React.forwardRef<
         setMounted(true);
     }, []);
     
-    // For mobile view or on the server/initial client render, just render the simple div.
-    if (!mounted || isMobile) {
-        return <div ref={ref} className={cn("flex-1", className)} {...props} />;
-    }
-  
-    // For desktop view, apply the dynamic classes.
+    const desktopClasses = state === 'expanded' ? "ml-[var(--sidebar-width)]" : "ml-0";
+
     return (
         <div
             ref={ref}
             className={cn(
                 "flex-1 bg-background transition-all duration-300 ease-in-out",
-                state === 'expanded' ? "ml-[var(--sidebar-width)]" : "ml-0",
+                (mounted && !isMobile) ? desktopClasses : "ml-0",
                 className
             )}
             {...props}
