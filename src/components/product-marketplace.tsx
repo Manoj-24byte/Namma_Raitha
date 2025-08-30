@@ -380,11 +380,9 @@ export function ProductMarketplace({ category }: ProductMarketplaceProps) {
               ) : (
                 <>
                     <DialogTitle><Skeleton className="h-8 w-3/4" /></DialogTitle>
-                    <div>
-                        <div className="space-y-2 pt-1">
-                            <Skeleton className="h-4 w-full" />
-                            <Skeleton className="h-4 w-5/6" />
-                        </div>
+                    <div className="space-y-2 pt-1">
+                        <Skeleton className="h-4 w-full" />
+                        <Skeleton className="h-4 w-5/6" />
                     </div>
                 </>
               )}
@@ -437,5 +435,7 @@ export function ProductMarketplace({ category }: ProductMarketplaceProps) {
     </>
   );
 }
+
+    
 
     
