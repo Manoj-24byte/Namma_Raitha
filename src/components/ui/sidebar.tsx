@@ -75,7 +75,7 @@ const SidebarProvider = React.forwardRef<
                  _setOpen(storedState);
             }
         }
-    }, [defaultOpen, openProp]);
+    }, [openProp]);
 
 
     const setOpen = React.useCallback(
@@ -169,40 +169,40 @@ const Sidebar = React.forwardRef<
 >(({ className, children, ...props }, ref) => {
     const { isMobile, openMobile, setOpenMobile, state } = useSidebar();
     
-    if (!isMobile) {
+    if (isMobile) {
         return (
-            <aside
-                ref={ref}
-                className={cn(
-                    "h-screen fixed top-0 left-0 z-20 flex flex-col border-r bg-card text-card-foreground transition-all duration-300 ease-in-out",
-                    state === 'expanded' ? "w-[var(--sidebar-width)]" : "w-0 p-0 border-0",
-                    className
-                )}
-                style={{'--sidebar-width': SIDEBAR_WIDTH} as React.CSSProperties}
-                {...props}
-            >
-                <div className={cn("h-full w-full transition-opacity duration-200", state === 'expanded' ? 'opacity-100' : 'opacity-0')}>
+            <Sheet open={openMobile} onOpenChange={setOpenMobile}>
+                <SheetContent
+                    side="left"
+                    className="w-[var(--sidebar-width-mobile)] p-0"
+                    style={{'--sidebar-width-mobile': SIDEBAR_WIDTH_MOBILE} as React.CSSProperties}
+                    showClose={false}
+                >
+                    <SheetHeader>
+                        <SheetTitle className="sr-only">AI Assistant</SheetTitle>
+                    </SheetHeader>
                     {children}
-                </div>
-            </aside>
-        );
+                </SheetContent>
+            </Sheet>
+        )
     }
     
     return (
-        <Sheet open={openMobile} onOpenChange={setOpenMobile}>
-            <SheetContent
-                side="left"
-                className="w-[var(--sidebar-width-mobile)] p-0"
-                style={{'--sidebar-width-mobile': SIDEBAR_WIDTH_MOBILE} as React.CSSProperties}
-                showClose={false}
-            >
-                <SheetHeader>
-                    <SheetTitle className="sr-only">AI Assistant</SheetTitle>
-                </SheetHeader>
+        <aside
+            ref={ref}
+            className={cn(
+                "h-screen fixed top-0 left-0 z-20 flex flex-col border-r bg-card text-card-foreground transition-all duration-300 ease-in-out",
+                state === 'expanded' ? "w-[var(--sidebar-width)]" : "w-0 p-0 border-0",
+                className
+            )}
+            style={{'--sidebar-width': SIDEBAR_WIDTH} as React.CSSProperties}
+            {...props}
+        >
+            <div className={cn("h-full w-full transition-opacity duration-200", state === 'expanded' ? 'opacity-100' : 'opacity-0')}>
                 {children}
-            </SheetContent>
-        </Sheet>
-    )
+            </div>
+        </aside>
+    );
 });
 Sidebar.displayName = "Sidebar";
 
@@ -271,6 +271,15 @@ const SidebarInset = React.forwardRef<
   React.ComponentProps<"div">
 >(({ className, ...props }, ref) => {
     const { state, isMobile } = useSidebar();
+    const [mounted, setMounted] = React.useState(false);
+
+    React.useEffect(() => {
+        setMounted(true);
+    }, []);
+
+    if (!mounted) {
+        return <div ref={ref} className={cn("flex-1", className)} {...props} />;
+    }
 
     if (isMobile) {
         return <div ref={ref} className={cn("flex-1", className)} {...props} />;
