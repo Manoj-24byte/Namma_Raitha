@@ -42,25 +42,6 @@ export function Header() {
         </Link>
 
         <nav className="flex items-center gap-2 flex-wrap">
-          <Link href="/marketplace" passHref>
-            <Button variant="ghost" className="hidden md:flex">
-              <Store className="mr-2 h-4 w-4" />
-              Marketplace
-            </Button>
-          </Link>
-          <Link href="/forum" passHref>
-            <Button variant="ghost" className="hidden md:flex">
-              <MessageSquareText className="mr-2 h-4 w-4" />
-              Forum
-            </Button>
-          </Link>
-          <Link href="/contracts" passHref>
-            <Button variant="ghost" className="hidden md:flex">
-              <FileText className="mr-2 h-4 w-4" />
-              {currentUiText.contractsLink}
-            </Button>
-          </Link>
-          
           <Button variant="outline" size="icon" onClick={toggleLanguage} disabled={isTranslating} title={currentUiText.languageToggle}>
               {isTranslating ? <Loader2 className="animate-spin" /> : <Languages />}
           </Button>
@@ -85,10 +66,23 @@ export function Header() {
             <DropdownMenuContent align="end">
               <DropdownMenuLabel>My Account</DropdownMenuLabel>
               <DropdownMenuSeparator />
+               <DropdownMenuItem onClick={() => router.push('/marketplace')}>
+                <Store className="mr-2 h-4 w-4" />
+                <span>Marketplace</span>
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => router.push('/forum')}>
+                <MessageSquareText className="mr-2 h-4 w-4" />
+                <span>Forum</span>
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => router.push('/contracts')}>
+                <FileText className="mr-2 h-4 w-4" />
+                <span>{currentUiText.contractsLink}</span>
+              </DropdownMenuItem>
               <DropdownMenuItem onClick={() => router.push('/guidelines')}>
                 <BookOpen className="mr-2 h-4 w-4" />
                 <span>Usage Guidelines</span>
               </DropdownMenuItem>
+               <DropdownMenuSeparator />
                <DropdownMenuItem onClick={handleLogout}>
                 <LogOut className="mr-2 h-4 w-4" />
                 <span>Log out</span>
