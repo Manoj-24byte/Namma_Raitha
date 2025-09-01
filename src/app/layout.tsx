@@ -45,8 +45,8 @@ export default function RootLayout({
               </CartSheet>
               <div className="fixed bottom-6 right-6 z-50">
                   <SidebarTrigger asChild>
-                      <Button variant="default" isIcon size="lg" className="rounded-full shadow-lg">
-                          <MessageSquare />
+                      <Button variant="default" size="icon" className="rounded-full shadow-lg h-14 w-14">
+                          <MessageSquare className="h-6 w-6" />
                       </Button>
                   </SidebarTrigger>
               </div>
