@@ -1,4 +1,5 @@
 
+
 export interface Contract {
   id: string;
   companyId: string;
@@ -32,9 +33,38 @@ export interface CompanyGuideline {
     instructionType: 'Fertilizer Reminder' | 'Pest Control' | 'Harvest Notice' | 'General';
 }
 
+export interface Company {
+    id: string;
+    name: string;
+    description: string;
+    logoUrl: string;
+}
+
 
 // Mock Data
-export const mockContracts: Contract[] = [
+export const mockCompanies: Company[] = [
+    {
+        id: 'company-a',
+        name: 'FreshProduce Inc.',
+        description: 'Specializing in fresh vegetables and fruits for urban markets. We prioritize quality and sustainable farming practices.',
+        logoUrl: 'https://picsum.photos/seed/logoA/200'
+    },
+    {
+        id: 'company-b',
+        name: 'AgriCorp',
+        description: 'A leading supplier of grains and staples. We work with large-scale farms to ensure food security.',
+        logoUrl: 'https://picsum.photos/seed/logoB/200'
+    },
+    {
+        id: 'company-c',
+        name: 'Organic Roots',
+        description: 'Dedicated to 100% organic farming. We partner with farmers who share our passion for natural agriculture.',
+        logoUrl: 'https://picsum.photos/seed/logoC/200'
+    }
+];
+
+
+export let mockContracts: Contract[] = [
   {
     id: 'contract-001',
     companyId: 'company-a',
@@ -53,8 +83,8 @@ export const mockContracts: Contract[] = [
     id: 'contract-002',
     companyId: 'company-b',
     companyName: 'AgriCorp',
-    farmerId: 'farmer-y',
-    farmerName: 'Sunita Devi',
+    farmerId: 'farmer-x',
+    farmerName: 'Raju Kumar',
     cropType: 'Maize',
     seedType: 'Golden Corn G-5',
     startDate: '2024-06-15',
@@ -104,6 +134,11 @@ export const mockCompanyGuidelines: CompanyGuideline[] = [
 
 
 // Mock API functions
+export const fetchCompanies = async (): Promise<Company[]> => {
+    await new Promise(resolve => setTimeout(resolve, 300));
+    return mockCompanies;
+}
+
 export const fetchContractsForUser = async (userId: string, userType: 'farmer' | 'company'): Promise<Contract[]> => {
   await new Promise(resolve => setTimeout(resolve, 500));
   if (userType === 'farmer') {

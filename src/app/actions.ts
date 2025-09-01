@@ -1,4 +1,5 @@
 
+
 'use server';
 
 import { generateRemedies, type GenerateRemediesInput } from '@/ai/flows/generate-remedies';
@@ -71,7 +72,7 @@ export async function diagnoseImageAction(input: DiagnoseImageInput) {
     }
 }
 
-export async function getUsageGuidelinesAction(query: string, filterType: 'All' | 'Fertilizer' | 'Pesticide' | 'Seed' | 'id'): Promise<{ success: boolean, data?: Guideline[], error?: string }> {
+export async function getUsageGuidelinesAction(query: string, filterType: 'All' | 'Fertilizer' | 'Pesticide' | 'Seed' | 'Tool' | 'id'): Promise<{ success: boolean, data?: Guideline[], error?: string }> {
     try {
         const result = await fetchGuidelines(query, filterType);
         return { success: true, data: result };

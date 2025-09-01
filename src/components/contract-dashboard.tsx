@@ -1,11 +1,13 @@
 
+
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
+import Image from 'next/image';
+import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Contract, fetchContractsForUser, createContract, FarmerUpdate, fetchFarmerUpdates, CompanyGuideline, fetchCompanyGuidelines, addFarmerUpdate, addCompanyGuideline } from '@/lib/contracts-db';
-import { Loader2, Plus, MessageSquare, Send, Upload } from 'lucide-react';
+import { Contract, fetchContractsForUser, Company, fetchCompanies, FarmerUpdate, fetchFarmerUpdates, CompanyGuideline, fetchCompanyGuidelines } from '@/lib/contracts-db';
+import { Loader2, MessageSquare, Send, Upload } from 'lucide-react';
 import { Badge } from './ui/badge';
 import { Separator } from './ui/separator';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogClose } from '@/components/ui/dialog';
@@ -20,11 +22,15 @@ import { Textarea } from './ui/textarea';
 
 const MOCK_USER = {
   id: 'farmer-x',
+  name: 'Raju Kumar',
   type: 'farmer' as 'farmer' | 'company'
 };
 
 const contractSchema = z.object({
-    farmerName: z.string().min(1, "Farmer name is required"),
+    companyId: z.string(),
+    companyName: z.string(),
+    farmerId: z.string(),
+    farmerName: z.string(),
     cropType: z.string().min(1, "Crop type is required"),
     seedType: z.string().min(1, "Seed type is required"),
     agreedRatePerKg: z.coerce.number().min(1, "Rate must be positive"),
@@ -38,8 +44,10 @@ type ContractFormData = z.infer<typeof contractSchema>;
 export function ContractDashboard() {
   const [user, setUser] = useState(MOCK_USER);
   const [contracts, setContracts] = useState<Contract[]>([]);
+  const [companies, setCompanies] = useState<Company[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [selectedCompany, setSelectedCompany] = useState<Company | null>(null);
   const [isDetailsOpen, setIsDetailsOpen] = useState(false);
   const [selectedContract, setSelectedContract] = useState<Contract | null>(null);
   const [farmerUpdates, setFarmerUpdates] = useState<FarmerUpdate[]>([]);
@@ -50,49 +58,60 @@ export function ContractDashboard() {
 
   const form = useForm<ContractFormData>({
     resolver: zodResolver(contractSchema),
-    defaultValues: {
-        farmerName: '',
+  });
+
+  const loadDashboardData = async () => {
+    setIsLoading(true);
+    const userContracts = await fetchContractsForUser(user.id, user.type);
+    setContracts(userContracts);
+    if (user.type === 'farmer') {
+        const availableCompanies = await fetchCompanies();
+        setCompanies(availableCompanies);
+    } else {
+        setCompanies([]); // Clear companies if user is a company
+    }
+    setIsLoading(false);
+  };
+  
+  useEffect(() => {
+    loadDashboardData();
+  }, [user]);
+
+  const toggleUserType = () => {
+    setUser(currentUser => {
+        const isFarmer = currentUser.type === 'farmer';
+        return {
+            type: isFarmer ? 'company' : 'farmer',
+            id: isFarmer ? 'company-a' : 'farmer-x',
+            name: isFarmer ? 'FreshProduce Inc.' : 'Raju Kumar'
+        }
+    });
+  }
+
+  const handleProposeContract = (company: Company) => {
+    setSelectedCompany(company);
+    form.reset({
+        companyId: company.id,
+        companyName: company.name,
+        farmerId: user.id,
+        farmerName: user.name,
         cropType: '',
         seedType: '',
         agreedRatePerKg: 0,
         expectedYieldKg: 0,
         startDate: '',
         endDate: '',
-    },
-  });
-
-  const loadContracts = async () => {
-    setIsLoading(true);
-    const userContracts = await fetchContractsForUser(user.id, user.type);
-    setContracts(userContracts);
-    setIsLoading(false);
-  };
-  
-  useEffect(() => {
-    loadContracts();
-  }, [user]);
-
-  const toggleUserType = () => {
-    setUser(currentUser => ({
-        ...currentUser,
-        type: currentUser.type === 'farmer' ? 'company' : 'farmer',
-        id: currentUser.type === 'farmer' ? 'company-a' : 'farmer-x'
-    }));
+    });
+    setIsDialogOpen(true);
   }
 
   const handleCreateContract = async (data: ContractFormData) => {
-    const newContractData = {
-        ...data,
-        companyId: 'company-a',
-        companyName: 'FreshProduce Inc.',
-        farmerId: 'farmer-z', // Mocking a new farmer for now
-    }
-    const result = await createContractAction(newContractData);
+    const result = await createContractAction(data);
     if (result.success) {
-        toast({ title: "Contract Created", description: `New contract for ${data.cropType} has been created.`});
+        toast({ title: "Contract Proposal Sent", description: `Your proposal to ${data.companyName} has been sent.`});
         setIsDialogOpen(false);
         form.reset();
-        await loadContracts(); // Refresh the list
+        await loadDashboardData(); // Refresh the list
     } else {
         toast({ variant: 'destructive', title: "Error", description: result.error });
     }
@@ -111,35 +130,76 @@ export function ContractDashboard() {
     setIsDetailsLoading(false);
   }
 
-  return (
-    <div className="space-y-6">
-        <Card>
-            <CardHeader>
-                <div className="flex flex-wrap justify-between items-center gap-4">
-                    <div>
-                        <CardTitle className="text-2xl font-headline">Contract Farming Dashboard</CardTitle>
-                        <CardDescription>
-                            Viewing as a <span className="font-semibold text-primary">{user.type}</span>. Manage your active and pending contracts.
-                        </CardDescription>
-                    </div>
-                     <div className="flex gap-2">
-                        {user.type === 'company' && (
-                            <Button onClick={() => setIsDialogOpen(true)}>Create New Contract</Button>
-                        )}
-                        <Button onClick={toggleUserType} variant="outline">
-                            Switch to {user.type === 'farmer' ? 'Company' : 'Farmer'} View
-                        </Button>
-                    </div>
-                </div>
-            </CardHeader>
-        </Card>
-      
-        <div className="space-y-4">
+  const renderFarmerView = () => (
+    <>
+      {/* Existing Contracts */}
+      <div className="space-y-4">
             <h2 className="text-xl font-semibold">Your Contracts</h2>
             {isLoading ? (
-                <div className="flex justify-center items-center p-8">
-                    <Loader2 className="h-8 w-8 animate-spin text-primary" />
+                <div className="flex justify-center items-center p-8"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>
+            ) : contracts.length > 0 ? (
+                <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+                    {contracts.map(contract => (
+                        <Card key={contract.id}>
+                            <CardHeader>
+                                <div className="flex justify-between items-start">
+                                    <div>
+                                        <CardTitle className="text-lg">{contract.cropType}</CardTitle>
+                                        <CardDescription>with {contract.companyName}</CardDescription>
+                                    </div>
+                                    <Badge variant={contract.status === 'Active' ? 'default' : 'secondary'}>{contract.status}</Badge>
+                                </div>
+                            </CardHeader>
+                            <CardContent className="space-y-2 text-sm pt-4">
+                               <p><strong>Seed:</strong> {contract.seedType}</p>
+                               <p><strong>Rate:</strong> Rs {contract.agreedRatePerKg}/kg</p>
+                               <Button className="w-full mt-4" onClick={() => handleViewDetails(contract)}>View Details</Button>
+                            </CardContent>
+                        </Card>
+                    ))}
                 </div>
+            ) : (
+                <p className="text-muted-foreground text-center py-4">You have no active contracts.</p>
+            )}
+        </div>
+      <Separator className="my-8" />
+      {/* Companies to Partner With */}
+      <div className="space-y-4">
+        <h2 className="text-xl font-semibold">Find a Partner</h2>
+        <p className="text-muted-foreground">Browse companies and propose a new farming contract.</p>
+        {isLoading ? (
+            <div className="flex justify-center items-center p-8"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>
+        ) : companies.length > 0 ? (
+            <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+                {companies.map(company => (
+                    <Card key={company.id} className="flex flex-col">
+                        <CardHeader className="flex-row items-center gap-4">
+                           <Image src={company.logoUrl} alt={company.name} width={64} height={64} className="rounded-lg border" />
+                           <div>
+                                <CardTitle>{company.name}</CardTitle>
+                           </div>
+                        </CardHeader>
+                        <CardContent className="flex-grow">
+                            <p className="text-muted-foreground text-sm">{company.description}</p>
+                        </CardContent>
+                        <CardFooter>
+                            <Button className="w-full" onClick={() => handleProposeContract(company)}>Propose Contract</Button>
+                        </CardFooter>
+                    </Card>
+                ))}
+            </div>
+        ) : (
+            <p className="text-muted-foreground text-center py-8">No companies found.</p>
+        )}
+      </div>
+    </>
+  );
+
+  const renderCompanyView = () => (
+    <div className="space-y-4">
+            <h2 className="text-xl font-semibold">Your Contracts</h2>
+            {isLoading ? (
+                <div className="flex justify-center items-center p-8"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>
             ) : contracts.length > 0 ? (
                 <div className="grid gap-4 md:grid-cols-2">
                 {contracts.map(contract => (
@@ -148,23 +208,16 @@ export function ContractDashboard() {
                             <div className="flex justify-between items-start">
                                 <div>
                                     <CardTitle className="text-lg">{contract.cropType}</CardTitle>
-                                    <CardDescription>
-                                        {user.type === 'farmer' ? `with ${contract.companyName}` : `with ${contract.farmerName}`}
-                                    </CardDescription>
+                                    <CardDescription>with {contract.farmerName}</CardDescription>
                                 </div>
-                                <Badge variant={contract.status === 'Active' ? 'default' : 'secondary'}>
-                                    {contract.status}
-                                </Badge>
+                                <Badge variant={contract.status === 'Active' ? 'default' : 'secondary'}>{contract.status}</Badge>
                             </div>
                         </CardHeader>
-                        <CardContent className="space-y-2 text-sm">
-                           <Separator />
-                           <div className="pt-2">
-                             <p><strong>Seed Type:</strong> {contract.seedType}</p>
-                             <p><strong>Rate:</strong> Rs {contract.agreedRatePerKg}/kg</p>
-                             <p><strong>Expected Yield:</strong> {contract.expectedYieldKg} kg</p>
-                             <p><strong>Period:</strong> {new Date(contract.startDate).toLocaleDateString()} - {new Date(contract.endDate).toLocaleDateString()}</p>
-                           </div>
+                        <CardContent className="space-y-2 text-sm pt-4">
+                           <p><strong>Seed Type:</strong> {contract.seedType}</p>
+                           <p><strong>Rate:</strong> Rs {contract.agreedRatePerKg}/kg</p>
+                           <p><strong>Expected Yield:</strong> {contract.expectedYieldKg} kg</p>
+                           <p><strong>Period:</strong> {new Date(contract.startDate).toLocaleDateString()} - {new Date(contract.endDate).toLocaleDateString()}</p>
                            <Button className="w-full mt-2" onClick={() => handleViewDetails(contract)}>View Details</Button>
                         </CardContent>
                     </Card>
@@ -174,28 +227,49 @@ export function ContractDashboard() {
                 <p className="text-muted-foreground text-center py-8">No contracts found.</p>
             )}
         </div>
+  )
 
-        {/* Create Contract Dialog */}
+  return (
+    <div className="space-y-6">
+        <Card>
+            <CardHeader>
+                <div className="flex flex-wrap justify-between items-center gap-4">
+                    <div>
+                        <CardTitle className="text-2xl font-headline">Contract Farming Dashboard</CardTitle>
+                        <CardDescription>
+                            Viewing as a <span className="font-semibold text-primary">{user.type}</span>. Manage your partnerships.
+                        </CardDescription>
+                    </div>
+                     <div className="flex gap-2">
+                        <Button onClick={toggleUserType} variant="outline">
+                            Switch to {user.type === 'farmer' ? 'Company' : 'Farmer'} View
+                        </Button>
+                    </div>
+                </div>
+            </CardHeader>
+        </Card>
+      
+        {user.type === 'farmer' ? renderFarmerView() : renderCompanyView()}
+
+
+        {/* Create/Propose Contract Dialog */}
         <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
             <DialogContent>
                 <DialogHeader>
-                    <DialogTitle>Create New Contract</DialogTitle>
-                    <DialogDescription>Fill in the details to create a new farming contract.</DialogDescription>
+                    <DialogTitle>Propose Contract to {selectedCompany?.name}</DialogTitle>
+                    <DialogDescription>Fill in the details for your proposed farming contract.</DialogDescription>
                 </DialogHeader>
                 <Form {...form}>
                     <form onSubmit={form.handleSubmit(handleCreateContract)} className="space-y-4">
-                        <FormField control={form.control} name="farmerName" render={({ field }) => (
-                            <FormItem><FormLabel>Farmer Name</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
-                        )} />
                         <FormField control={form.control} name="cropType" render={({ field }) => (
-                            <FormItem><FormLabel>Crop Type</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+                            <FormItem><FormLabel>Crop Type</FormLabel><FormControl><Input {...field} placeholder="e.g., Tomato" /></FormControl><FormMessage /></FormItem>
                         )} />
                          <FormField control={form.control} name="seedType" render={({ field }) => (
-                            <FormItem><FormLabel>Seed Type</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+                            <FormItem><FormLabel>Seed Type</FormLabel><FormControl><Input {...field} placeholder="e.g., Hybrid Heirloom H-24" /></FormControl><FormMessage /></FormItem>
                         )} />
                         <div className="grid grid-cols-2 gap-4">
                              <FormField control={form.control} name="agreedRatePerKg" render={({ field }) => (
-                                <FormItem><FormLabel>Rate (Rs/kg)</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>
+                                <FormItem><FormLabel>Proposed Rate (Rs/kg)</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>
                             )} />
                             <FormField control={form.control} name="expectedYieldKg" render={({ field }) => (
                                 <FormItem><FormLabel>Expected Yield (kg)</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>
@@ -213,7 +287,7 @@ export function ContractDashboard() {
                             <DialogClose asChild><Button type="button" variant="ghost">Cancel</Button></DialogClose>
                             <Button type="submit" disabled={form.formState.isSubmitting}>
                                 {form.formState.isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                                Create Contract
+                                Send Proposal
                             </Button>
                         </DialogFooter>
                     </form>
