@@ -267,7 +267,7 @@ export function AIAssistant() {
                  <Input
                     id="file-upload-chat"
                     type="file"
-                    ref={fileInput.current}
+                    ref={fileInputRef}
                     className="hidden"
                     onChange={handleFileChange}
                     accept="image/*"
