@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState } from 'react';
@@ -7,6 +8,7 @@ import { Button } from './ui/button';
 import { Send } from 'lucide-react';
 import { Card } from './ui/card';
 import { ScrollArea } from './ui/scroll-area';
+import { useLanguage } from '@/context/language-context';
 
 const mockChats = [
   {
@@ -53,6 +55,8 @@ export function ChatClient() {
   const [messages, setMessages] = useState<Message[]>(mockMessages[selectedChat.channelId]);
   const [newMessage, setNewMessage] = useState('');
   const currentUserId = 'user-2';
+  const { getUiText } = useLanguage();
+  const T = getUiText();
 
   const handleSelectChat = (chat) => {
     setSelectedChat(chat);
@@ -80,7 +84,7 @@ export function ChatClient() {
       {/* Chat List */}
       <div className="col-span-1 border-r flex flex-col">
         <div className="p-4 border-b">
-          <h2 className="text-xl font-bold">My Chats</h2>
+          <h2 className="text-xl font-bold">{T.chat.myChats}</h2>
         </div>
         <ScrollArea className="flex-1">
           {mockChats.map((chat) => (
@@ -136,7 +140,7 @@ export function ChatClient() {
             <div className="p-4 border-t mt-auto bg-background">
               <form onSubmit={handleSendMessage} className="flex items-center gap-2">
                 <Input
-                  placeholder="Type a message..."
+                  placeholder={T.chat.placeholder}
                   value={newMessage}
                   onChange={(e) => setNewMessage(e.target.value)}
                 />
@@ -148,7 +152,7 @@ export function ChatClient() {
           </>
         ) : (
           <div className="flex-1 flex items-center justify-center text-muted-foreground">
-            <p>Select a chat to start messaging.</p>
+            <p>{T.chat.select}</p>
           </div>
         )}
       </div>

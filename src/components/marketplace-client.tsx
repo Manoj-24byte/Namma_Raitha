@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState } from 'react';
@@ -7,6 +8,7 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Input } from './ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
 import { Badge } from './ui/badge';
+import { useLanguage } from '@/context/language-context';
 
 // Mock data for marketplace listings
 const mockListings = [
@@ -60,6 +62,8 @@ export function MarketplaceClient() {
   const [listings, setListings] = useState(mockListings);
   const [searchQuery, setSearchQuery] = useState('');
   const [productType, setProductType] = useState('All');
+  const { getUiText } = useLanguage();
+  const T = getUiText().marketplace;
 
   const filteredListings = listings
     .filter(listing => productType === 'All' || listing.productType === productType)
@@ -73,27 +77,27 @@ export function MarketplaceClient() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-3xl font-bold">Agricultural Marketplace</h1>
-        <p className="text-muted-foreground">Buy and sell products directly with other farmers.</p>
+        <h1 className="text-3xl font-bold">{T.title}</h1>
+        <p className="text-muted-foreground">{T.description}</p>
       </div>
 
       <div className="flex flex-col sm:flex-row gap-4">
         <Input
-          placeholder="Search for products..."
+          placeholder={T.searchPlaceholder}
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
           className="flex-grow"
         />
         <Select value={productType} onValueChange={setProductType}>
           <SelectTrigger className="w-full sm:w-[180px]">
-            <SelectValue placeholder="Filter by type" />
+            <SelectValue placeholder={T.filterPlaceholder} />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="All">All Types</SelectItem>
-            <SelectItem value="Crops">Crops</SelectItem>
-            <SelectItem value="Seeds">Seeds</SelectItem>
-            <SelectItem value="Fertilizers">Fertilizers</SelectItem>
-            <SelectItem value="Equipment">Equipment</SelectItem>
+            <SelectItem value="All">{T.types.all}</SelectItem>
+            <SelectItem value="Crops">{T.types.crops}</SelectItem>
+            <SelectItem value="Seeds">{T.types.seeds}</SelectItem>
+            <SelectItem value="Fertilizers">{T.types.fertilizers}</SelectItem>
+            <SelectItem value="Equipment">{T.types.equipment}</SelectItem>
           </SelectContent>
         </Select>
       </div>
@@ -119,12 +123,12 @@ export function MarketplaceClient() {
             <CardContent className="flex-grow p-4 pt-0">
               <p className="text-sm text-muted-foreground">{listing.description}</p>
               <div className="mt-2 text-sm">
-                <strong>Available:</strong> {listing.quantityAvailable}
+                <strong>{T.available}:</strong> {listing.quantityAvailable}
               </div>
             </CardContent>
             <CardFooter className="p-4 pt-0 flex justify-between items-center mt-auto">
               <p className="text-xl font-bold text-primary">{listing.unitPrice}</p>
-              <Button onClick={() => handleContactSeller(listing.sellerId)}>Contact Seller</Button>
+              <Button onClick={() => handleContactSeller(listing.sellerId)}>{T.contactSeller}</Button>
             </CardFooter>
           </Card>
         ))}

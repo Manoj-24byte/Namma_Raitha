@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState } from 'react';
@@ -46,7 +47,7 @@ export function ForumClient() {
   const [posts, setPosts] = useState(mockPosts);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const { getUiText } = useLanguage();
-  const T = getUiText();
+  const T = getUiText().forum;
 
   const form = useForm<z.infer<typeof postSchema>>({
     resolver: zodResolver(postSchema),
@@ -77,20 +78,20 @@ export function ForumClient() {
     <div className="space-y-6">
       <div className="flex justify-between items-center">
         <div>
-          <h1 className="text-3xl font-bold">Community Forum</h1>
-          <p className="text-muted-foreground">Ask questions and share your knowledge with fellow farmers.</p>
+          <h1 className="text-3xl font-bold">{T.title}</h1>
+          <p className="text-muted-foreground">{T.description}</p>
         </div>
         <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
           <DialogTrigger asChild>
             <Button>
               <PlusCircle className="mr-2 h-4 w-4" />
-              Create Post
+              {T.createPost}
             </Button>
           </DialogTrigger>
           <DialogContent>
             <DialogHeader>
-              <DialogTitle>Create a New Forum Post</DialogTitle>
-              <DialogDescription>Share your thoughts with the community.</DialogDescription>
+              <DialogTitle>{T.newPostTitle}</DialogTitle>
+              <DialogDescription>{T.newPostDesc}</DialogDescription>
             </DialogHeader>
             <Form {...form}>
               <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
@@ -99,17 +100,17 @@ export function ForumClient() {
                   name="topic"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Topic</FormLabel>
+                      <FormLabel>{T.topic}</FormLabel>
                       <Select onValueChange={field.onChange} defaultValue={field.value}>
                         <FormControl>
                           <SelectTrigger>
-                            <SelectValue placeholder="Select a topic" />
+                            <SelectValue placeholder={T.selectTopic} />
                           </SelectTrigger>
                         </FormControl>
                         <SelectContent>
-                          <SelectItem value="Pest Control">Pest Control</SelectItem>
-                          <SelectItem value="Fertilizer Advice">Fertilizer Advice</SelectItem>
-                          <SelectItem value="General Discussion">General Discussion</SelectItem>
+                          <SelectItem value="Pest Control">{T.topics.pestControl}</SelectItem>
+                          <SelectItem value="Fertilizer Advice">{T.topics.fertilizerAdvice}</SelectItem>
+                          <SelectItem value="General Discussion">{T.topics.generalDiscussion}</SelectItem>
                         </SelectContent>
                       </Select>
                       <FormMessage />
@@ -121,9 +122,9 @@ export function ForumClient() {
                   name="title"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Title</FormLabel>
+                      <FormLabel>{T.postTitle}</FormLabel>
                       <FormControl>
-                        <Input placeholder="Enter a descriptive title" {...field} />
+                        <Input placeholder={T.titlePlaceholder} {...field} />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -134,15 +135,15 @@ export function ForumClient() {
                   name="content"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Content</FormLabel>
+                      <FormLabel>{T.content}</FormLabel>
                       <FormControl>
-                        <Textarea placeholder="Describe your question or share your experience in detail." {...field} />
+                        <Textarea placeholder={T.contentPlaceholder} {...field} />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
                   )}
                 />
-                <Button type="submit">Submit Post</Button>
+                <Button type="submit">{T.submitPost}</Button>
               </form>
             </Form>
           </DialogContent>
@@ -155,15 +156,15 @@ export function ForumClient() {
             <CardHeader>
               <CardTitle>{post.title}</CardTitle>
               <CardDescription>
-                Posted by {post.authorName} in <span className="text-primary">{post.topic}</span> - {post.timestamp.toLocaleDateString()}
+                {T.postedBy(post.authorName, post.topic)} - {post.timestamp.toLocaleDateString()}
               </CardDescription>
             </CardHeader>
             <CardContent>
               <p className="line-clamp-3">{post.content}</p>
             </CardContent>
             <CardFooter className="flex justify-between">
-              <Button variant="ghost">{post.likes.length} Likes</Button>
-              <Button>View Post & Comments</Button>
+              <Button variant="ghost">{post.likes.length} {T.likes}</Button>
+              <Button>{T.viewPost}</Button>
             </CardFooter>
           </Card>
         ))}

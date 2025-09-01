@@ -9,6 +9,7 @@ import { useToast } from '@/hooks/use-toast';
 import { Separator } from './ui/separator';
 import { ScrollArea } from './ui/scroll-area';
 import { Loader2, Plus, Minus, Trash2 } from 'lucide-react';
+import { useLanguage } from '@/context/language-context';
 
 
 export type CartItem = {
@@ -50,6 +51,8 @@ export function CartSheet({ children }: { children: React.ReactNode }) {
     const [open, setOpen] = useState(false);
     const [isProcessingPayment, setIsProcessingPayment] = useState(false);
     const { toast } = useToast();
+    const { getUiText } = useLanguage();
+    const T = getUiText();
 
     const addToCart = (newItem: CartItem) => {
         setCart(prevCart => {
@@ -90,8 +93,8 @@ export function CartSheet({ children }: { children: React.ReactNode }) {
             setIsProcessingPayment(false);
             setOpen(false);
             toast({
-                title: "Order Placed!",
-                description: `Your order for ${itemCount} item(s) has been successfully placed. Total: ${formatCurrency(total)}`,
+                title: T.cart.orderPlaced,
+                description: T.cart.orderPlacedDesc(itemCount, formatCurrency(total)),
             });
             clearCart();
         }, 2000);
@@ -113,7 +116,7 @@ export function CartSheet({ children }: { children: React.ReactNode }) {
                 {children}
                 <SheetContent className="flex flex-col">
                     <SheetHeader>
-                        <SheetTitle>Your Cart ({itemCount})</SheetTitle>
+                        <SheetTitle>{T.cart.title} ({itemCount})</SheetTitle>
                     </SheetHeader>
                     {cart.length > 0 ? (
                         <>
@@ -139,19 +142,19 @@ export function CartSheet({ children }: { children: React.ReactNode }) {
                         <SheetFooter className="mt-auto border-t pt-6">
                             <div className="w-full space-y-4">
                                 <div className="flex justify-between font-bold text-lg">
-                                    <span>Total</span>
+                                    <span>{T.cart.total}</span>
                                     <span>{formatCurrency(total)}</span>
                                 </div>
                                 <Button className="w-full" size="lg" style={{backgroundColor: 'var(--accent)', color: 'var(--accent-foreground)'}} onClick={handleConfirmPayment} disabled={isProcessingPayment}>
-                                    {isProcessingPayment ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : "Checkout"}
+                                    {isProcessingPayment ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : T.cart.checkout}
                                 </Button>
                             </div>
                         </SheetFooter>
                         </>
                     ) : (
                         <div className="flex-1 flex flex-col items-center justify-center text-center">
-                            <p className="text-lg font-semibold">Your cart is empty</p>
-                            <p className="text-muted-foreground">Add some products to get started.</p>
+                            <p className="text-lg font-semibold">{T.cart.emptyTitle}</p>
+                            <p className="text-muted-foreground">{T.cart.emptyDesc}</p>
                         </div>
                     )}
                 </SheetContent>
