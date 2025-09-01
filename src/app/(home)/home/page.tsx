@@ -1,15 +1,19 @@
 
 'use client';
 
+import { useState } from "react";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { useRouter } from "next/navigation";
-import { BookOpen, FileText, MessageSquareText, Store, Wheat, SprayCan, Wrench } from "lucide-react";
+import { BookOpen, FileText, MessageSquareText, Store, Wheat, SprayCan, Wrench, UserSwitch } from "lucide-react";
+
+type UserType = 'farmer' | 'company';
 
 export default function HomePage() {
   const router = useRouter();
+  const [userType, setUserType] = useState<UserType>('farmer');
 
-  const features = [
+  const allFeatures = [
     {
       title: "Marketplace",
       description: "Buy and sell agricultural products directly.",
@@ -54,12 +58,28 @@ export default function HomePage() {
     },
   ];
 
+  const features = userType === 'farmer' 
+    ? allFeatures 
+    : allFeatures.filter(feature => feature.title === 'Contract Farming');
+
+  const toggleUserType = () => {
+    setUserType(current => current === 'farmer' ? 'company' : 'farmer');
+  };
+
   return (
     <div className="flex flex-col flex-1">
       <main className="flex-grow container mx-auto p-4 md:p-8">
-        <div className="space-y-4 mb-8">
-            <h1 className="text-3xl font-bold tracking-tight">Welcome to the Dashboard</h1>
-            <p className="text-muted-foreground">Select a feature below to get started.</p>
+        <div className="flex flex-wrap justify-between items-start gap-4 mb-8">
+            <div className="space-y-2">
+                <h1 className="text-3xl font-bold tracking-tight">Welcome to the Dashboard</h1>
+                <p className="text-muted-foreground">
+                  You are logged in as a <span className="font-bold text-primary">{userType}</span>. Select a feature to get started.
+                </p>
+            </div>
+            <Button onClick={toggleUserType} variant="outline">
+              <UserSwitch className="mr-2 h-4 w-4" />
+              Switch to {userType === 'farmer' ? 'Company' : 'Farmer'} View
+            </Button>
         </div>
         <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
             {features.map((feature) => (
@@ -80,6 +100,11 @@ export default function HomePage() {
                     </CardContent>
                 </Card>
             ))}
+             {features.length === 0 && (
+                <div className="md:col-span-2 lg:col-span-3 text-center text-muted-foreground py-10">
+                    <p>No features are available for this user type.</p>
+                </div>
+            )}
         </div>
       </main>
       <footer className="text-center p-4 text-sm text-muted-foreground">
