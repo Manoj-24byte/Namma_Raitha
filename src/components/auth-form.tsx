@@ -24,8 +24,14 @@ const companyLoginSchema = z.object({
 });
 
 const farmerRegisterSchema = z.object({
+    name: z.string().min(1, "Name is required"),
     aadhaarNumber: z.string().length(12, "Aadhaar must be 12 digits"),
     phoneNumber: z.string().min(10, "Phone number is required"),
+    address: z.string().min(1, "Address is required"),
+    city: z.string().min(1, "City is required"),
+    state: z.string().min(1, "State is required"),
+    pincode: z.string().length(6, "Pincode must be 6 digits"),
+    landSizeAcres: z.coerce.number().min(0, "Land size must be a positive number"),
 });
 const companyRegisterSchema = z.object({
     companyName: z.string().min(1, "Company name is required"),
@@ -54,8 +60,16 @@ export function AuthForm() {
   const form = useForm({
     resolver: zodResolver(formSchema),
     defaultValues: {
+        // Farmer fields
+        name: '',
         aadhaarNumber: '',
         phoneNumber: '',
+        address: '',
+        city: '',
+        state: '',
+        pincode: '',
+        landSizeAcres: 0,
+        // Company fields
         companyName: '',
         email: '',
         password: '',
@@ -101,14 +115,36 @@ export function AuthForm() {
             <FormItem><FormLabel>{T.aadhaar}</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
         )} />
       ) : (
-        <>
-            <FormField control={form.control} name="aadhaarNumber" render={({ field }) => (
-                <FormItem><FormLabel>{T.aadhaar}</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+        <div className="space-y-4">
+            <FormField control={form.control} name="name" render={({ field }) => (
+                <FormItem><FormLabel>{T.fullName}</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
             )} />
-            <FormField control={form.control} name="phoneNumber" render={({ field }) => (
-                <FormItem><FormLabel>{T.phone}</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+            <div className="grid grid-cols-2 gap-4">
+                <FormField control={form.control} name="aadhaarNumber" render={({ field }) => (
+                    <FormItem><FormLabel>{T.aadhaar}</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+                )} />
+                <FormField control={form.control} name="phoneNumber" render={({ field }) => (
+                    <FormItem><FormLabel>{T.phone}</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+                )} />
+            </div>
+             <FormField control={form.control} name="address" render={({ field }) => (
+                <FormItem><FormLabel>{T.address}</FormLabel><FormControl><Input {...field} placeholder={T.addressPlaceholder} /></FormControl><FormMessage /></FormItem>
             )} />
-        </>
+             <div className="grid grid-cols-3 gap-4">
+                 <FormField control={form.control} name="city" render={({ field }) => (
+                    <FormItem><FormLabel>{T.city}</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+                )} />
+                 <FormField control={form.control} name="state" render={({ field }) => (
+                    <FormItem><FormLabel>{T.state}</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+                )} />
+                 <FormField control={form.control} name="pincode" render={({ field }) => (
+                    <FormItem><FormLabel>{T.pincode}</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+                )} />
+            </div>
+            <FormField control={form.control} name="landSizeAcres" render={({ field }) => (
+                <FormItem><FormLabel>{T.landSize}</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>
+            )} />
+        </div>
       )}
     </>
   );
