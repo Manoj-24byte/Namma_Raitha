@@ -17,7 +17,7 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { Avatar, AvatarFallback, AvatarImage } from './ui/avatar';
 import { useRouter } from 'next/navigation';
-import { useSidebar } from './ui/sidebar';
+import { useSidebar, SidebarTrigger } from './ui/sidebar';
 
 export function Header() {
   const { cart, setOpen } = useCart();
