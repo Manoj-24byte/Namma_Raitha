@@ -122,33 +122,33 @@ export function AIAssistant() {
   }, [addMessage, currentUiText]);
 
   useEffect(() => {
-    // Moved SpeechRecognition initialization into useEffect to prevent SSR issues.
     if (typeof window !== 'undefined' && ('SpeechRecognition' in window || 'webkitSpeechRecognition' in window)) {
       const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-      const recognition = new SpeechRecognition();
-      recognition.continuous = false;
-      recognition.lang = language === 'kn' ? 'kn-IN' : 'en-US';
+      if (!recognitionRef.current) {
+        const recognition = new SpeechRecognition();
+        recognition.continuous = false;
+        recognition.lang = language === 'kn' ? 'kn-IN' : 'en-US';
 
-      recognition.onresult = (event: any) => {
-        const transcript = event.results[0][0].transcript;
-        // Wrapping in a timeout to allow state to update before submitting
-        setTimeout(() => handleTextQuerySubmit(transcript), 0);
-      };
+        recognition.onresult = (event: any) => {
+          const transcript = event.results[0][0].transcript;
+          setTextQuery(transcript);
+          setTimeout(() => handleTextQuerySubmit(transcript), 0);
+        };
 
-      recognition.onerror = (event: any) => {
-        console.error('Speech recognition error', event.error);
-        toast({ variant: "destructive", title: currentUiText.voiceError, description: currentUiText.voiceErrorDesc(event.error) });
-        setIsListening(false);
-      };
+        recognition.onerror = (event: any) => {
+          console.error('Speech recognition error', event.error);
+          toast({ variant: "destructive", title: currentUiText.voiceError, description: currentUiText.voiceErrorDesc(event.error) });
+          setIsListening(false);
+        };
 
-      recognition.onend = () => {
-        setIsListening(false);
-      };
-      
-      recognitionRef.current = recognition;
+        recognition.onend = () => {
+          setIsListening(false);
+        };
+        
+        recognitionRef.current = recognition;
+      }
     }
   }, [language, currentUiText.voiceError, currentUiText.voiceErrorDesc, handleTextQuerySubmit, toast]);
-
   
   const handleVoiceQuery = useCallback(() => {
     if (recognitionRef.current) {

@@ -191,7 +191,7 @@ const Sidebar = React.forwardRef<
       <aside
           ref={ref}
           className={cn(
-              "h-screen fixed top-0 left-0 z-20 flex flex-col border-r bg-card text-card-foreground transition-all duration-300 ease-in-out",
+              "h-screen fixed top-0 right-0 z-20 flex flex-col border-l bg-card text-card-foreground transition-all duration-300 ease-in-out",
               state === 'expanded' ? "w-[var(--sidebar-width)]" : "w-0 p-0 border-0",
               className
           )}
@@ -285,7 +285,7 @@ const SidebarInset = React.forwardRef<
         return <div ref={ref} className={cn("flex-1", className)} {...props} />;
     }
 
-    const desktopClasses = state === 'expanded' ? "ml-[var(--sidebar-width)]" : "ml-0";
+    const desktopClasses = state === 'expanded' ? "mr-[var(--sidebar-width)]" : "mr-0";
     
     return (
         <div
