@@ -4,7 +4,7 @@ import { useState, useEffect } from "react";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { useRouter } from "next/navigation";
-import { BookOpen, FileText, MessageSquareText, Store, Wheat, SprayCan, Wrench, UserSwitch } from "lucide-react";
+import { BookOpen, FileText, MessageSquareText, Store, Wheat, SprayCan, Wrench, UserCog } from "lucide-react";
 
 type UserType = 'farmer' | 'company';
 
@@ -94,7 +94,7 @@ export default function HomePage() {
                 </p>
             </div>
             <Button onClick={toggleUserType} variant="outline">
-              <UserSwitch className="mr-2 h-4 w-4" />
+              <UserCog className="mr-2 h-4 w-4" />
               Switch to {userType === 'farmer' ? 'Company' : 'Farmer'} View
             </Button>
         </div>
