@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, type ChangeEvent, type FormEvent, useEffect, useRef, useCallback } from 'react';
@@ -121,7 +122,8 @@ export function AIAssistant() {
   }, [addMessage, currentUiText]);
 
   useEffect(() => {
-    if ('SpeechRecognition' in window || 'webkitSpeechRecognition' in window) {
+    // Moved SpeechRecognition initialization into useEffect to prevent SSR issues.
+    if (typeof window !== 'undefined' && ('SpeechRecognition' in window || 'webkitSpeechRecognition' in window)) {
       const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
       const recognition = new SpeechRecognition();
       recognition.continuous = false;
@@ -129,7 +131,8 @@ export function AIAssistant() {
 
       recognition.onresult = (event: any) => {
         const transcript = event.results[0][0].transcript;
-        handleTextQuerySubmit(transcript);
+        // Wrapping in a timeout to allow state to update before submitting
+        setTimeout(() => handleTextQuerySubmit(transcript), 0);
       };
 
       recognition.onerror = (event: any) => {
@@ -141,9 +144,10 @@ export function AIAssistant() {
       recognition.onend = () => {
         setIsListening(false);
       };
+      
       recognitionRef.current = recognition;
     }
-  }, [toast, handleTextQuerySubmit, language, currentUiText]);
+  }, [language, currentUiText.voiceError, currentUiText.voiceErrorDesc, handleTextQuerySubmit, toast]);
 
   
   const handleVoiceQuery = useCallback(() => {
@@ -300,3 +304,5 @@ export function AIAssistant() {
     </div>
   );
 }
+
+    
