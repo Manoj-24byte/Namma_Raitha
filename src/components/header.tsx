@@ -1,23 +1,40 @@
+
 'use client';
 
-import { Leaf, BookOpen, ShoppingCart, Languages, Loader2, Store, FileText, MessageSquareText } from 'lucide-react';
+import { Leaf, BookOpen, ShoppingCart, Languages, Loader2, Store, FileText, MessageSquareText, LogOut } from 'lucide-react';
 import Link from 'next/link';
 import { Button } from './ui/button';
 import { useCart } from './cart-sheet';
 import { Badge } from './ui/badge';
 import { useLanguage } from '@/context/language-context';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
+import { Avatar, AvatarFallback, AvatarImage } from './ui/avatar';
+import { useRouter } from 'next/navigation';
 
 export function Header() {
   const { cart, setOpen } = useCart();
   const { toggleLanguage, isTranslating, getUiText } = useLanguage();
   const itemCount = cart.reduce((total, item) => total + item.quantity, 0);
+  const router = useRouter();
 
   const currentUiText = getUiText();
+  
+  const handleLogout = () => {
+    // In a real app, you'd clear session/token here
+    router.push('/');
+  };
 
   return (
-    <header className="py-4 px-4 md:px-8 border-b border-black/10 bg-background/80 backdrop-blur-sm sticky top-0 z-10">
+    <header className="py-4 px-4 md:px-8 border-b border-black/10 bg-background/80 backdrop-blur-sm sticky top-0 z-40">
       <div className="container mx-auto flex items-center justify-between gap-4">
-        <Link href="/market" className="flex items-center gap-2">
+        <Link href="/home" className="flex items-center gap-2">
             <Leaf className="text-primary" size={28} />
             <h1 className="text-2xl font-bold font-headline text-primary tracking-tight">
             {currentUiText.appName}
@@ -26,29 +43,24 @@ export function Header() {
 
         <nav className="flex items-center gap-2 flex-wrap">
           <Link href="/marketplace" passHref>
-            <Button variant="outline">
+            <Button variant="ghost" className="hidden md:flex">
               <Store className="mr-2 h-4 w-4" />
               Marketplace
             </Button>
           </Link>
           <Link href="/forum" passHref>
-            <Button variant="outline">
+            <Button variant="ghost" className="hidden md:flex">
               <MessageSquareText className="mr-2 h-4 w-4" />
               Forum
             </Button>
           </Link>
           <Link href="/contracts" passHref>
-            <Button variant="outline">
+            <Button variant="ghost" className="hidden md:flex">
               <FileText className="mr-2 h-4 w-4" />
               {currentUiText.contractsLink}
             </Button>
           </Link>
-          <Link href="/guidelines" passHref>
-            <Button variant="outline">
-              <BookOpen className="mr-2 h-4 w-4" />
-              {currentUiText.usageGuidelinesLink}
-            </Button>
-          </Link>
+          
           <Button variant="outline" size="icon" onClick={toggleLanguage} disabled={isTranslating} title={currentUiText.languageToggle}>
               {isTranslating ? <Loader2 className="animate-spin" /> : <Languages />}
           </Button>
@@ -61,6 +73,28 @@ export function Header() {
             )}
             <span className="sr-only">{currentUiText.openCart}</span>
           </Button>
+           <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="outline" size="icon" className="rounded-full">
+                <Avatar>
+                  <AvatarImage src="https://github.com/shadcn.png" alt="User avatar" />
+                  <AvatarFallback>U</AvatarFallback>
+                </Avatar>
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuLabel>My Account</DropdownMenuLabel>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onClick={() => router.push('/guidelines')}>
+                <BookOpen className="mr-2 h-4 w-4" />
+                <span>Usage Guidelines</span>
+              </DropdownMenuItem>
+               <DropdownMenuItem onClick={handleLogout}>
+                <LogOut className="mr-2 h-4 w-4" />
+                <span>Log out</span>
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </nav>
       </div>
     </header>

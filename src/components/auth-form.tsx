@@ -98,6 +98,8 @@ export function AuthForm() {
                 title: authMode === 'login' ? T.loginSuccess : T.regSuccess,
                 description: authMode === 'login' ? T.loginSuccessDesc : T.regSuccessDesc,
             });
+            // Redirect on successful login/registration
+            window.location.href = '/home';
         } else {
             toast({
                 variant: 'destructive',
@@ -167,11 +169,11 @@ export function AuthForm() {
 
   return (
     <>
-    <Card>
-      <CardHeader>
-        <CardTitle>{authMode === 'login' ? T.loginTitle(T[userType]) : T.registerTitle(T[userType])}</CardTitle>
-        <CardDescription>
-            <Tabs value={userType} onValueChange={(val) => setUserType(val as UserType)} className="w-full">
+    <Card className="bg-transparent border-0 shadow-none">
+      <CardHeader className="text-center p-0 mb-4">
+        <CardTitle className="text-3xl font-bold text-card-foreground">{authMode === 'login' ? T.loginTitle(T[userType]) : T.registerTitle(T[userType])}</CardTitle>
+        <CardDescription className="text-card-foreground/80">
+            <Tabs value={userType} onValueChange={(val) => setUserType(val as UserType)} className="w-full pt-4">
                 <TabsList className="grid w-full grid-cols-2">
                     <TabsTrigger value="farmer">{T.farmer}</TabsTrigger>
                     <TabsTrigger value="company">{T.company}</TabsTrigger>
@@ -179,7 +181,7 @@ export function AuthForm() {
             </Tabs>
         </CardDescription>
       </CardHeader>
-      <CardContent>
+      <CardContent className="p-0">
         <Form {...form}>
           <form onSubmit={form.handleSubmit(handleAuthSubmit)} className="space-y-4">
             {userType === 'farmer' ? renderFarmerForm() : renderCompanyForm()}
@@ -189,7 +191,7 @@ export function AuthForm() {
             </Button>
           </form>
         </Form>
-        <Button variant="link" onClick={() => setAuthMode(authMode === 'login' ? 'register' : 'login')} className="w-full mt-4">
+        <Button variant="link" onClick={() => setAuthMode(authMode === 'login' ? 'register' : 'login')} className="w-full mt-4 text-card-foreground/80">
           {authMode === 'login' ? `${T.register}...` : `${T.login}...`}
         </Button>
       </CardContent>

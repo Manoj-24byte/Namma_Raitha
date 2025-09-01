@@ -1,3 +1,4 @@
+
 import { ChatClient } from "@/components/chat-client";
 
 export default function ChatsPage() {
