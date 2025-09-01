@@ -66,11 +66,11 @@ const SidebarProvider = React.forwardRef<
 
     // Safely read cookie only on the client
     React.useEffect(() => {
-        if (typeof document !== 'undefined') {
+        if (typeof document !== 'undefined' && openProp === undefined) {
             const cookieValue = document.cookie.split('; ').find(row => row.startsWith(`${SIDEBAR_COOKIE_NAME}=`));
-            const storedState = cookieValue ? cookieValue.split('=')[1] === 'true' : defaultOpen;
-            if (openProp === undefined) { // only apply if not controlled from outside
-                _setOpen(storedState);
+            if (cookieValue) {
+                const storedState = cookieValue.split('=')[1] === 'true';
+                 _setOpen(storedState);
             }
         }
     }, [defaultOpen, openProp]);
