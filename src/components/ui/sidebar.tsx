@@ -173,8 +173,29 @@ const Sidebar = React.forwardRef<
     React.useEffect(() => {
         setIsMounted(true);
     }, []);
+
+    const content = (
+      <aside
+          ref={ref}
+          className={cn(
+              "h-screen fixed top-0 left-0 z-20 flex flex-col border-r bg-card text-card-foreground transition-all duration-300 ease-in-out",
+              state === 'expanded' ? "w-[var(--sidebar-width)]" : "w-0 p-0 border-0",
+              className
+          )}
+          style={{'--sidebar-width': SIDEBAR_WIDTH} as React.CSSProperties}
+          {...props}
+      >
+          <div className={cn("h-full w-full transition-opacity duration-200", state === 'expanded' ? 'opacity-100' : 'opacity-0')}>
+              {children}
+          </div>
+      </aside>
+    );
     
-    if (isMounted && isMobile) {
+    if (!isMounted) {
+      return null;
+    }
+
+    if (isMobile) {
         return (
             <Sheet open={openMobile} onOpenChange={setOpenMobile}>
                 <SheetContent
@@ -192,22 +213,7 @@ const Sidebar = React.forwardRef<
         )
     }
     
-    return (
-        <aside
-            ref={ref}
-            className={cn(
-                "h-screen fixed top-0 left-0 z-20 flex flex-col border-r bg-card text-card-foreground transition-all duration-300 ease-in-out",
-                state === 'expanded' ? "w-[var(--sidebar-width)]" : "w-0 p-0 border-0",
-                className
-            )}
-            style={{'--sidebar-width': SIDEBAR_WIDTH} as React.CSSProperties}
-            {...props}
-        >
-            <div className={cn("h-full w-full transition-opacity duration-200", state === 'expanded' ? 'opacity-100' : 'opacity-0')}>
-                {children}
-            </div>
-        </aside>
-    );
+    return content;
 });
 Sidebar.displayName = "Sidebar";
 
