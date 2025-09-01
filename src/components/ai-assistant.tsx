@@ -265,8 +265,8 @@ export function AIAssistant() {
             </div>
         </ScrollArea>
         
-        <div className="p-2 border-t mt-auto sticky bottom-0 bg-card">
-            <form onSubmit={handleTextFormSubmit} className="flex items-center gap-2">
+        <div className="p-4 border-t bg-card">
+            <form onSubmit={handleTextFormSubmit} className="flex items-center gap-2 bg-muted/50 rounded-full p-1">
                  <Input
                     id="file-upload-chat"
                     type="file"
@@ -276,16 +276,15 @@ export function AIAssistant() {
                     accept="image/*"
                     disabled={isLoading || isListening}
                  />
-                <Button type="button" variant="ghost" size="icon" onClick={() => fileInputRef.current?.click()} disabled={isLoading || isListening} title={currentUiText.uploadTitle}>
+                <Button type="button" variant="ghost" size="icon" className="rounded-full" onClick={() => fileInputRef.current?.click()} disabled={isLoading || isListening} title={currentUiText.uploadTitle}>
                     <UploadCloud />
                 </Button>
-                <Textarea
+                <Input
                     placeholder={currentUiText.textareaPlaceholder}
                     value={textQuery}
                     onChange={(e) => setTextQuery(e.target.value)}
                     disabled={isLoading || isListening}
-                    rows={1}
-                    className="flex-1 resize-none max-h-24"
+                    className="flex-1 bg-transparent border-none focus-visible:ring-0 focus-visible:ring-offset-0"
                     onKeyDown={(e) => {
                         if (e.key === 'Enter' && !e.shiftKey) {
                             e.preventDefault();
@@ -293,10 +292,10 @@ export function AIAssistant() {
                         }
                     }}
                 />
-                <Button type="button" variant="ghost" size="icon" onClick={handleVoiceQuery} disabled={isLoading} title={currentUiText.voiceTitle}>
+                <Button type="button" variant="ghost" size="icon" className="rounded-full" onClick={handleVoiceQuery} disabled={isLoading} title={currentUiText.voiceTitle}>
                    {isListening ? <Waves className="text-red-500 animate-pulse" /> : <Mic />}
                 </Button>
-                <Button type="submit" size="icon" disabled={isLoading || isListening || !textQuery.trim()} title={currentUiText.sendTitle}>
+                <Button type="submit" size="icon" className="rounded-full" disabled={isLoading || isListening || !textQuery.trim()} title={currentUiText.sendTitle}>
                     <Send />
                 </Button>
             </form>

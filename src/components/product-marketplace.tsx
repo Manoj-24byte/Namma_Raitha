@@ -22,7 +22,7 @@ const allProducts = [
     name: 'Nitrogen-Rich Urea',
     description: 'Promotes leafy growth, ideal for vegetables and lawns. 46-0-0 NPK ratio.',
     price: 270,
-    image: 'https://placehold.co/600x400.png',
+    image: 'https://picsum.photos/seed/urea/600/400',
     dataAiHint: 'fertilizer bag',
     vendor: 'CropMax Solutions',
     guidelineId: '1',
@@ -33,7 +33,7 @@ const allProducts = [
     name: 'Phosphorus Boost (DAP)',
     description: 'Essential for root development and flowering. Diammonium Phosphate.',
     price: 1350,
-    image: 'https://placehold.co/600x400.png',
+    image: 'https://picsum.photos/seed/dap/600/400',
     dataAiHint: 'phosphate fertilizer',
     vendor: 'AgriGrow Inc.',
     guidelineId: '4',
@@ -44,7 +44,7 @@ const allProducts = [
     name: 'Potassium Sulphate (SOP)',
     description: 'Improves overall plant health, fruit quality, and stress resistance.',
     price: 2500,
-    image: 'https://placehold.co/600x400.png',
+    image: 'https://picsum.photos/seed/potassium/600/400',
     dataAiHint: 'potassium fertilizer',
     vendor: 'Harvest Yield Ltd.',
     guidelineId: '1',
@@ -55,7 +55,7 @@ const allProducts = [
     name: 'Balanced All-Purpose 10-10-10',
     description: 'A versatile fertilizer for gardens, flowers, and trees.',
     price: 1200,
-    image: 'https://placehold.co/600x400.png',
+    image: 'https://picsum.photos/seed/balanced/600/400',
     dataAiHint: 'fertilizer granules',
     vendor: 'SoilSavvy Co.',
     guidelineId: '1',
@@ -66,7 +66,7 @@ const allProducts = [
     name: 'Organic Compost Blend',
     description: 'Enriches soil with essential organic matter and micronutrients.',
     price: 950,
-    image: 'https://placehold.co/600x400.png',
+    image: 'https://picsum.photos/seed/compost/600/400',
     dataAiHint: 'organic compost',
     vendor: 'GreenEarth Organics',
     guidelineId: '1',
@@ -77,7 +77,7 @@ const allProducts = [
     name: 'Calcium Nitrate Fertilizer',
     description: 'Provides soluble calcium and nitrogen. Prevents blossom end rot.',
     price: 900,
-    image: 'https://placehold.co/600x400.png',
+    image: 'https://picsum.photos/seed/calcium/600/400',
     dataAiHint: 'calcium nitrate fertilizer',
     vendor: 'AgriGrow Inc.',
     guidelineId: '1',
@@ -88,7 +88,7 @@ const allProducts = [
     name: 'Magnesium Sulphate',
     description: 'Corrects magnesium deficiency, improves photosynthesis.',
     price: 600,
-    image: 'https://placehold.co/600x400.png',
+    image: 'https://picsum.photos/seed/magnesium/600/400',
     dataAiHint: 'magnesium sulphate',
     vendor: 'SoilSavvy Co.',
     guidelineId: '1',
@@ -100,7 +100,7 @@ const allProducts = [
     name: 'Neem Oil Insecticide',
     description: 'Organic and effective against common pests like aphids and mites.',
     price: 750,
-    image: 'https://placehold.co/600x400.png',
+    image: 'https://picsum.photos/seed/neem/600/400',
     dataAiHint: 'neem oil bottle',
     vendor: 'GreenEarth Organics',
     guidelineId: '2',
@@ -111,7 +111,7 @@ const allProducts = [
     name: 'Chlorpyrifos 20% EC',
     description: 'Broad-spectrum insecticide for various crops.',
     price: 1100,
-    image: 'https://placehold.co/600x400.png',
+    image: 'https://picsum.photos/seed/pesticide/600/400',
     dataAiHint: 'pesticide bottle',
     vendor: 'CropMax Solutions',
     guidelineId: '5',
@@ -122,7 +122,7 @@ const allProducts = [
     name: 'Spinosad Insecticide',
     description: 'Organic insecticide derived from fermentation, effective on caterpillars.',
     price: 1800,
-    image: 'https://placehold.co/600x400.png',
+    image: 'https://picsum.photos/seed/spinosad/600/400',
     dataAiHint: 'organic insecticide',
     vendor: 'GreenEarth Organics',
     guidelineId: '2',
@@ -133,7 +133,7 @@ const allProducts = [
     name: 'Mancozeb Fungicide',
     description: 'A broad-spectrum fungicide for controlling various fungal diseases.',
     price: 850,
-    image: 'https://placehold.co/600x400.png',
+    image: 'https://picsum.photos/seed/fungicide/600/400',
     dataAiHint: 'fungicide powder',
     vendor: 'CropMax Solutions',
     guidelineId: '5',
@@ -145,7 +145,7 @@ const allProducts = [
     name: 'Hybrid Maize Seeds',
     description: 'High-yield hybrid maize seeds, resistant to common diseases.',
     price: 550,
-    image: 'https://placehold.co/600x400.png',
+    image: 'https://picsum.photos/seed/maize/600/400',
     dataAiHint: 'maize seeds',
     vendor: 'Harvest Yield Ltd.',
     guidelineId: '3',
@@ -157,7 +157,7 @@ const allProducts = [
     name: 'Gardening Hand Trowel',
     description: 'Durable and ergonomic hand trowel for planting and weeding.',
     price: 450,
-    image: 'https://placehold.co/600x400.png',
+    image: 'https://picsum.photos/seed/trowel/600/400',
     dataAiHint: 'gardening trowel',
     vendor: 'FarmEasy Tools',
     guidelineId: '6', // Assuming a new guideline for tools
@@ -168,7 +168,7 @@ const allProducts = [
     name: 'Heavy Duty Garden Hoe',
     description: 'For tilling soil and removing weeds with ease. Long wooden handle.',
     price: 900,
-    image: 'https://placehold.co/600x400.png',
+    image: 'https://picsum.photos/seed/hoe/600/400',
     dataAiHint: 'garden hoe',
     vendor: 'FarmEasy Tools',
     guidelineId: '6',
@@ -179,7 +179,7 @@ const allProducts = [
     name: 'Manual Hand Sprayer',
     description: '2-liter capacity sprayer for pesticides and fertilizers.',
     price: 700,
-    image: 'https://placehold.co/600x400.png',
+    image: 'https://picsum.photos/seed/sprayer/600/400',
     dataAiHint: 'garden sprayer',
     vendor: 'CropMax Solutions',
     guidelineId: '6',
@@ -373,9 +373,17 @@ export function ProductMarketplace({ category }: ProductMarketplaceProps) {
         <DialogContent className="max-w-3xl">
              <DialogHeader>
               {selectedProduct ? (
+                <>
                     <DialogTitle>{selectedProduct.name}</DialogTitle>
+                    <DialogDescription>{selectedProduct.description}</DialogDescription>
+                </>
               ) : (
+                <>
                     <DialogTitle><Skeleton className="h-8 w-3/4" /></DialogTitle>
+                    <DialogDescription>
+                        <div className="space-y-2 pt-1"><Skeleton className="h-4 w-full" /><Skeleton className="h-4 w-5/6" /></div>
+                    </DialogDescription>
+                </>
               )}
             </DialogHeader>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6 py-4">
@@ -387,11 +395,6 @@ export function ProductMarketplace({ category }: ProductMarketplaceProps) {
                     )}
                 </div>
                 <div className="space-y-4">
-                     {selectedProduct ? (
-                        <p className="text-sm text-muted-foreground">{selectedProduct.description}</p>
-                     ) : (
-                         <div className="space-y-2 pt-1"><Skeleton className="h-4 w-full" /><Skeleton className="h-4 w-5/6" /></div>
-                     )}
                     {(isLoadingGuideline) ? (
                         <div className="space-y-4">
                             <h3 className="font-semibold text-lg mb-2"><Skeleton className="h-6 w-1/2" /></h3>
@@ -431,5 +434,3 @@ export function ProductMarketplace({ category }: ProductMarketplaceProps) {
     </>
   );
 }
-
-    
