@@ -3,21 +3,18 @@
 
 import * as React from "react"
 import { Slot } from "@radix-ui/react-slot"
-import { useIsMobile } from "@/hooks/use-mobile"
 import { cn } from "@/lib/utils"
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet"
 import { TooltipProvider } from "@/components/ui/tooltip"
 
 const SIDEBAR_COOKIE_NAME = "sidebar_state"
 const SIDEBAR_COOKIE_MAX_AGE = 60 * 60 * 24 * 7
-const SIDEBAR_WIDTH = "24rem" // Increased width for chat
-const SIDEBAR_WIDTH_MOBILE = "22rem" // Increased width for chat
+const SIDEBAR_WIDTH = "18rem";
 const SIDEBAR_KEYBOARD_SHORTCUT = "b"
 
 type SidebarContext = {
   open: boolean
   setOpen: (open: boolean) => void
-  isMobile: boolean;
   toggleSidebar: () => void
 }
 
@@ -52,8 +49,6 @@ const SidebarProvider = React.forwardRef<
     },
     ref
   ) => {
-    const isMobile = useIsMobile()
-
     const [_open, _setOpen] = React.useState(defaultOpen)
     const open = openProp ?? _open
 
@@ -108,10 +103,9 @@ const SidebarProvider = React.forwardRef<
       () => ({
         open,
         setOpen,
-        isMobile,
         toggleSidebar,
       }),
-      [open, setOpen, isMobile, toggleSidebar]
+      [open, setOpen, toggleSidebar]
     )
 
     return (
@@ -158,14 +152,15 @@ const Sidebar = React.forwardRef<
     return (
         <Sheet open={open} onOpenChange={setOpen}>
             <SheetContent
-                side="right"
+                side="left"
+                showClose={false}
                 className="w-[var(--sidebar-width)] p-0"
                 style={{
                     '--sidebar-width': SIDEBAR_WIDTH,
                 } as React.CSSProperties}
             >
                 <SheetHeader>
-                    <SheetTitle className="sr-only">AI Assistant</SheetTitle>
+                    <SheetTitle className="sr-only">Sidebar</SheetTitle>
                 </SheetHeader>
                 {children}
             </SheetContent>
@@ -238,18 +233,18 @@ const SidebarInset = React.forwardRef<
   HTMLDivElement,
   React.ComponentProps<"div">
 >(({ className, ...props }, ref) => {
-    const { open, isMobile } = useSidebar();
+    const { open } = useSidebar();
     const [isMounted, setIsMounted] = React.useState(false);
 
     React.useEffect(() => {
         setIsMounted(true);
     }, []);
 
-    if (!isMounted || isMobile) {
+    if (!isMounted) {
         return <div ref={ref} className={cn("flex-1", className)} {...props} />;
     }
     
-    const desktopClasses = open ? "mr-[var(--sidebar-width)]" : "mr-0";
+    const desktopClasses = open ? "ml-[var(--sidebar-width)]" : "ml-0";
     
     return (
         <div
