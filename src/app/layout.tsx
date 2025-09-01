@@ -30,26 +30,26 @@ export default function RootLayout({
       <body className="font-body antialiased">
         <LanguageProvider>
           <SidebarProvider>
-             <CartSheet>
-              <Sidebar>
-                  <SidebarContent className="p-0">
-                      <AIAssistant />
-                  </SidebarContent>
-              </Sidebar>
+            <CartSheet>
               <div className="flex flex-col min-h-screen">
-                  <Header />
-                  <SidebarInset>
-                    {children}
-                  </SidebarInset>
-              </div>
-              <div className="fixed bottom-6 right-6 z-50">
+                <Header />
+                <Sidebar>
+                  <SidebarContent className="p-0">
+                    <AIAssistant />
+                  </SidebarContent>
+                </Sidebar>
+                <SidebarInset>
+                  {children}
+                </SidebarInset>
+                <div className="fixed bottom-6 right-6 z-50">
                   <SidebarTrigger asChild>
-                      <Button variant="default" size="icon" className="rounded-full shadow-lg h-14 w-14">
-                          <MessageSquare className="h-6 w-6" />
-                      </Button>
+                    <Button variant="default" size="icon" className="rounded-full shadow-lg h-14 w-14">
+                      <MessageSquare className="h-6 w-6" />
+                    </Button>
                   </SidebarTrigger>
+                </div>
               </div>
-              </CartSheet>
+            </CartSheet>
           </SidebarProvider>
         </LanguageProvider>
         <Toaster />
