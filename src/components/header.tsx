@@ -1,7 +1,6 @@
-
 'use client';
 
-import { Leaf, BookOpen, ShoppingCart, Languages, Loader2, SprayCan, Wrench, FileText, Wheat } from 'lucide-react';
+import { Leaf, BookOpen, ShoppingCart, Languages, Loader2, SprayCan, Wrench, FileText, Wheat, MessageSquareText, Store } from 'lucide-react';
 import Link from 'next/link';
 import { Button } from './ui/button';
 import { useCart } from './cart-sheet';
@@ -25,23 +24,17 @@ export function Header() {
             </h1>
         </Link>
 
-        <nav className="flex items-center gap-2">
-          <Link href="/market" passHref>
+        <nav className="flex items-center gap-2 flex-wrap">
+          <Link href="/marketplace" passHref>
             <Button variant="outline">
-              <Wheat className="mr-2 h-4 w-4" />
-              {currentUiText.fertilizersLink}
+              <Store className="mr-2 h-4 w-4" />
+              Marketplace
             </Button>
           </Link>
-           <Link href="/pesticides" passHref>
+          <Link href="/forum" passHref>
             <Button variant="outline">
-              <SprayCan className="mr-2 h-4 w-4" />
-              {currentUiText.pesticidesLink}
-            </Button>
-          </Link>
-           <Link href="/tools" passHref>
-            <Button variant="outline">
-              <Wrench className="mr-2 h-4 w-4" />
-              {currentUiText.toolsLink}
+              <MessageSquareText className="mr-2 h-4 w-4" />
+              Forum
             </Button>
           </Link>
           <Link href="/contracts" passHref>
