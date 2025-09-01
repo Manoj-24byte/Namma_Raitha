@@ -277,14 +277,10 @@ const SidebarInset = React.forwardRef<
         setIsMounted(true);
     }, []);
 
-    if (!isMounted) {
+    if (!isMounted || isMobile) {
         return <div ref={ref} className={cn("flex-1", className)} {...props} />;
     }
-
-    if (isMobile) {
-        return <div ref={ref} className={cn("flex-1", className)} {...props} />;
-    }
-
+    
     const desktopClasses = state === 'expanded' ? "mr-[var(--sidebar-width)]" : "mr-0";
     
     return (
