@@ -36,12 +36,12 @@ export default function RootLayout({
                   </SidebarContent>
               </Sidebar>
               <CartSheet>
-                <SidebarInset>
-                    <div className="flex flex-col min-h-screen">
-                        <Header />
-                        {children}
-                    </div>
-                </SidebarInset>
+                <div className="flex flex-col min-h-screen">
+                    <Header />
+                    <SidebarInset>
+                      {children}
+                    </SidebarInset>
+                </div>
               </CartSheet>
               <div className="fixed bottom-6 right-6 z-50">
                   <SidebarTrigger asChild>

@@ -168,8 +168,13 @@ const Sidebar = React.forwardRef<
   React.ComponentProps<"div">
 >(({ className, children, ...props }, ref) => {
     const { isMobile, openMobile, setOpenMobile, state } = useSidebar();
+    const [isMounted, setIsMounted] = React.useState(false);
+
+    React.useEffect(() => {
+        setIsMounted(true);
+    }, []);
     
-    if (isMobile) {
+    if (isMounted && isMobile) {
         return (
             <Sheet open={openMobile} onOpenChange={setOpenMobile}>
                 <SheetContent
@@ -277,11 +282,7 @@ const SidebarInset = React.forwardRef<
         setMounted(true);
     }, []);
 
-    if (!mounted) {
-        return <div ref={ref} className={cn("flex-1", className)} {...props} />;
-    }
-
-    if (isMobile) {
+    if (!mounted || isMobile) {
         return <div ref={ref} className={cn("flex-1", className)} {...props} />;
     }
 
