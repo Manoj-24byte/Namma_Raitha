@@ -30,7 +30,7 @@ export default function RootLayout({
       <body className="font-body antialiased">
         <LanguageProvider>
           <SidebarProvider>
-            <CartSheet>
+             <CartSheet>
               <Sidebar>
                   <SidebarContent className="p-0">
                       <AIAssistant />
@@ -49,7 +49,7 @@ export default function RootLayout({
                       </Button>
                   </SidebarTrigger>
               </div>
-            </CartSheet>
+              </CartSheet>
           </SidebarProvider>
         </LanguageProvider>
         <Toaster />

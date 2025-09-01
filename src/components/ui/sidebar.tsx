@@ -58,7 +58,6 @@ const SidebarProvider = React.forwardRef<
   ) => {
     const isMobile = useIsMobile()
     const [openMobile, setOpenMobile] = React.useState(false)
-    const [isMounted, setIsMounted] = React.useState(false);
 
     // This is the internal state of the sidebar.
     // We use openProp and setOpenProp for control from outside the component.
@@ -67,7 +66,6 @@ const SidebarProvider = React.forwardRef<
 
     // Safely read cookie only on the client
     React.useEffect(() => {
-        setIsMounted(true);
         if (typeof document !== 'undefined' && openProp === undefined) {
             const cookieValue = document.cookie.split('; ').find(row => row.startsWith(`${SIDEBAR_COOKIE_NAME}=`));
             if (cookieValue) {
@@ -127,12 +125,12 @@ const SidebarProvider = React.forwardRef<
         state,
         open,
         setOpen,
-        isMobile: isMobile && isMounted,
+        isMobile,
         openMobile,
         setOpenMobile,
         toggleSidebar,
       }),
-      [state, open, setOpen, isMobile, openMobile, setOpenMobile, toggleSidebar, isMounted]
+      [state, open, setOpen, isMobile, openMobile, setOpenMobile, toggleSidebar]
     )
 
     return (
@@ -174,25 +172,8 @@ const Sidebar = React.forwardRef<
         setIsMounted(true);
     }, []);
 
-    const content = (
-      <aside
-          ref={ref}
-          className={cn(
-              "h-screen fixed top-0 left-0 z-20 flex flex-col border-r bg-card text-card-foreground transition-all duration-300 ease-in-out",
-              state === 'expanded' ? "w-[var(--sidebar-width)]" : "w-0 p-0 border-0",
-              className
-          )}
-          style={{'--sidebar-width': SIDEBAR_WIDTH} as React.CSSProperties}
-          {...props}
-      >
-          <div className={cn("h-full w-full transition-opacity duration-200", state === 'expanded' ? 'opacity-100' : 'opacity-0')}>
-              {children}
-          </div>
-      </aside>
-    );
-    
     if (!isMounted) {
-      return null;
+        return null; // Render nothing on the server
     }
 
     if (isMobile) {
@@ -213,7 +194,22 @@ const Sidebar = React.forwardRef<
         )
     }
     
-    return content;
+    return (
+      <aside
+          ref={ref}
+          className={cn(
+              "h-screen fixed top-0 left-0 z-20 flex flex-col border-r bg-card text-card-foreground transition-all duration-300 ease-in-out",
+              state === 'expanded' ? "w-[var(--sidebar-width)]" : "w-0 p-0 border-0",
+              className
+          )}
+          style={{'--sidebar-width': SIDEBAR_WIDTH} as React.CSSProperties}
+          {...props}
+      >
+          <div className={cn("h-full w-full transition-opacity duration-200", state === 'expanded' ? 'opacity-100' : 'opacity-0')}>
+              {children}
+          </div>
+      </aside>
+    );
 });
 Sidebar.displayName = "Sidebar";
 
@@ -282,13 +278,8 @@ const SidebarInset = React.forwardRef<
   React.ComponentProps<"div">
 >(({ className, ...props }, ref) => {
     const { state, isMobile } = useSidebar();
-    const [mounted, setMounted] = React.useState(false);
 
-    React.useEffect(() => {
-        setMounted(true);
-    }, []);
-
-    if (!mounted || isMobile) {
+    if (isMobile) {
         return <div ref={ref} className={cn("flex-1", className)} {...props} />;
     }
 

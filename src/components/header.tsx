@@ -1,6 +1,6 @@
 'use client';
 
-import { Leaf, BookOpen, ShoppingCart, Languages, Loader2, SprayCan, Wrench, FileText, Wheat, MessageSquareText, Store } from 'lucide-react';
+import { Leaf, BookOpen, ShoppingCart, Languages, Loader2, Store, FileText, MessageSquareText } from 'lucide-react';
 import Link from 'next/link';
 import { Button } from './ui/button';
 import { useCart } from './cart-sheet';
@@ -9,7 +9,7 @@ import { useLanguage } from '@/context/language-context';
 
 export function Header() {
   const { cart, setOpen } = useCart();
-  const { language, toggleLanguage, isTranslating, getUiText } = useLanguage();
+  const { toggleLanguage, isTranslating, getUiText } = useLanguage();
   const itemCount = cart.reduce((total, item) => total + item.quantity, 0);
 
   const currentUiText = getUiText();
