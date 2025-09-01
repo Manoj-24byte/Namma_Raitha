@@ -63,6 +63,19 @@ const SidebarProvider = React.forwardRef<
     // We use openProp and setOpenProp for control from outside the component.
     const [_open, _setOpen] = React.useState(defaultOpen)
     const open = openProp ?? _open
+
+    // Safely read cookie only on the client
+    React.useEffect(() => {
+        if (typeof document !== 'undefined') {
+            const cookieValue = document.cookie.split('; ').find(row => row.startsWith(`${SIDEBAR_COOKIE_NAME}=`));
+            const storedState = cookieValue ? cookieValue.split('=')[1] === 'true' : defaultOpen;
+            if (openProp === undefined) { // only apply if not controlled from outside
+                _setOpen(storedState);
+            }
+        }
+    }, [defaultOpen, openProp]);
+
+
     const setOpen = React.useCallback(
       (value: boolean | ((value: boolean) => boolean)) => {
         const openState = typeof value === "function" ? value(open) : value
@@ -266,18 +279,18 @@ const SidebarInset = React.forwardRef<
         setMounted(true);
     }, []);
 
-    const desktopClasses = state === 'expanded' ? "ml-[var(--sidebar-width)]" : "ml-0";
-
-    if (!mounted) {
-      return  <div ref={ref} className={cn("flex-1", className)} {...props} />;
+    if (!mounted || isMobile) {
+        return <div ref={ref} className={cn("flex-1", className)} {...props} />;
     }
 
+    const desktopClasses = state === 'expanded' ? "ml-[var(--sidebar-width)]" : "ml-0";
+    
     return (
         <div
             ref={ref}
             className={cn(
                 "flex-1 bg-background transition-all duration-300 ease-in-out",
-                !isMobile ? desktopClasses : "ml-0",
+                desktopClasses,
                 className
             )}
             {...props}
