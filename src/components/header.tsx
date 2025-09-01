@@ -66,21 +66,29 @@ export function Header() {
             <DropdownMenuContent align="end">
               <DropdownMenuLabel>My Account</DropdownMenuLabel>
               <DropdownMenuSeparator />
-               <DropdownMenuItem onClick={() => router.push('/marketplace')}>
-                <Store className="mr-2 h-4 w-4" />
-                <span>Marketplace</span>
+               <DropdownMenuItem asChild>
+                <Link href="/marketplace">
+                  <Store className="mr-2 h-4 w-4" />
+                  <span>Marketplace</span>
+                </Link>
               </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => router.push('/forum')}>
-                <MessageSquareText className="mr-2 h-4 w-4" />
-                <span>Forum</span>
+              <DropdownMenuItem asChild>
+                <Link href="/forum">
+                  <MessageSquareText className="mr-2 h-4 w-4" />
+                  <span>Forum</span>
+                </Link>
               </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => router.push('/contracts')}>
-                <FileText className="mr-2 h-4 w-4" />
-                <span>{currentUiText.contractsLink}</span>
+              <DropdownMenuItem asChild>
+                <Link href="/contracts">
+                  <FileText className="mr-2 h-4 w-4" />
+                  <span>{currentUiText.contractsLink}</span>
+                </Link>
               </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => router.push('/guidelines')}>
-                <BookOpen className="mr-2 h-4 w-4" />
-                <span>Usage Guidelines</span>
+              <DropdownMenuItem asChild>
+                <Link href="/guidelines">
+                  <BookOpen className="mr-2 h-4 w-4" />
+                  <span>Usage Guidelines</span>
+                </Link>
               </DropdownMenuItem>
                <DropdownMenuSeparator />
                <DropdownMenuItem onClick={handleLogout}>
