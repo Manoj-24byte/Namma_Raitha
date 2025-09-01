@@ -6,7 +6,7 @@ import { CartSheet } from '@/components/cart-sheet';
 import { Button } from '@/components/ui/button';
 import { Bot } from 'lucide-react';
 import { NavigationMenu } from '@/components/navigation-menu';
-import { Dialog, DialogContent, DialogTrigger } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogTrigger, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 
 export default function HomeLayout({
   children,
@@ -24,6 +24,9 @@ export default function HomeLayout({
                 </div>
             </DialogTrigger>
             <DialogContent className="w-[90vw] max-w-[48rem] h-[80vh] p-0">
+                <DialogHeader className="sr-only">
+                  <DialogTitle>AI Assistant</DialogTitle>
+                </DialogHeader>
                 <AIAssistant />
             </DialogContent>
         </Dialog>
