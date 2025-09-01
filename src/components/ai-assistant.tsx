@@ -67,7 +67,7 @@ export function AIAssistant() {
   
   const recognitionRef = useRef<any>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const scrollAreaRef = useRef<HTMLDivElement>(null);
+  const viewportRef = useRef<HTMLDivElement>(null);
 
   const currentUiText = uiText[language];
 
@@ -79,11 +79,8 @@ export function AIAssistant() {
   }, [currentUiText.welcome]);
 
   useEffect(() => {
-    if (scrollAreaRef.current) {
-        const scrollable = scrollAreaRef.current.querySelector('div[data-radix-scroll-area-viewport]');
-        if (scrollable) {
-            scrollable.scrollTop = scrollable.scrollHeight;
-        }
+    if (viewportRef.current) {
+        viewportRef.current.scrollTop = viewportRef.current.scrollHeight;
     }
   }, [messages]);
 
@@ -239,7 +236,7 @@ export function AIAssistant() {
             </h2>
         </header>
 
-        <ScrollArea className="flex-1" ref={scrollAreaRef}>
+        <ScrollArea className="flex-1" viewportRef={viewportRef}>
              <div className="space-y-4 p-4">
                 {messages.map((msg, index) => (
                     <div key={index} className={`flex ${msg.type === 'user' ? 'justify-end' : 'justify-start'}`}>
@@ -270,7 +267,7 @@ export function AIAssistant() {
                  <Input
                     id="file-upload-chat"
                     type="file"
-                    ref={fileInputRef}
+                    ref={fileInput.current}
                     className="hidden"
                     onChange={handleFileChange}
                     accept="image/*"
