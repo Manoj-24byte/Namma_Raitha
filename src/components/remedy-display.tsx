@@ -10,6 +10,7 @@ import { Separator } from './ui/separator';
 import { useToast } from '@/hooks/use-toast';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from './ui/accordion';
 import { useLanguage } from '@/context/language-context';
+import { ScrollArea } from './ui/scroll-area';
 
 export interface RemedyDisplayProps {
   diseaseName: string;
@@ -109,7 +110,11 @@ export function RemedyDisplay(props: RemedyDisplayProps) {
   const confidencePercentage = Math.round(translatedContent.confidence * 100);
 
   const renderContent = (content: string) => {
-    return <div className="prose prose-sm max-w-none text-foreground whitespace-pre-wrap">{content}</div>;
+    return (
+        <ScrollArea className="max-h-32 w-full pr-4">
+            <div className="prose prose-sm max-w-none text-foreground whitespace-pre-wrap">{content}</div>
+        </ScrollArea>
+    );
   };
 
   if (isContentTranslating) {
