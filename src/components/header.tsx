@@ -1,7 +1,7 @@
 
 'use client';
 
-import { Leaf, BookOpen, ShoppingCart, Languages, Loader2, Store, FileText, MessageSquareText, LogOut } from 'lucide-react';
+import { Leaf, BookOpen, ShoppingCart, Languages, Loader2, Store, FileText, MessageSquareText, LogOut, Bot } from 'lucide-react';
 import Link from 'next/link';
 import { Button } from './ui/button';
 import { useCart } from './cart-sheet';
@@ -17,10 +17,12 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { Avatar, AvatarFallback, AvatarImage } from './ui/avatar';
 import { useRouter } from 'next/navigation';
+import { useSidebar } from './ui/sidebar';
 
 export function Header() {
   const { cart, setOpen } = useCart();
   const { toggleLanguage, isTranslating, getUiText } = useLanguage();
+  const { isMobile, toggleSidebar } = useSidebar();
   const itemCount = cart.reduce((total, item) => total + item.quantity, 0);
   const router = useRouter();
 
@@ -97,6 +99,12 @@ export function Header() {
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
+          {isMobile && (
+             <Button variant="outline" size="icon" onClick={toggleSidebar}>
+                <Bot className="h-5 w-5"/>
+                <span className="sr-only">Toggle AI Assistant</span>
+              </Button>
+          )}
         </nav>
       </div>
     </header>

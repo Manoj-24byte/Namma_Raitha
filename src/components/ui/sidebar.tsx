@@ -5,7 +5,7 @@ import * as React from "react"
 import { Slot } from "@radix-ui/react-slot"
 import { useIsMobile } from "@/hooks/use-mobile"
 import { cn } from "@/lib/utils"
-import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet"
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet"
 import { TooltipProvider } from "@/components/ui/tooltip"
 
 const SIDEBAR_COOKIE_NAME = "sidebar_state"
@@ -46,7 +46,7 @@ const SidebarProvider = React.forwardRef<
 >(
   (
     {
-      defaultOpen = false,
+      defaultOpen = true, // Default to open on desktop
       open: openProp,
       onOpenChange: setOpenProp,
       className,
@@ -158,7 +158,7 @@ const Sidebar = React.forwardRef<
   HTMLDivElement,
   React.ComponentProps<"div">
 >(({ className, children, ...props }, ref) => {
-    const { isMobile, openMobile, setOpenMobile, state } = useSidebar();
+    const { isMobile, openMobile, setOpenMobile } = useSidebar();
     const [isMounted, setIsMounted] = React.useState(false);
 
     React.useEffect(() => {
@@ -173,10 +173,9 @@ const Sidebar = React.forwardRef<
         return (
             <Sheet open={openMobile} onOpenChange={setOpenMobile}>
                 <SheetContent
-                    side="left"
+                    side="right"
                     className="w-[var(--sidebar-width-mobile)] p-0"
                     style={{'--sidebar-width-mobile': SIDEBAR_WIDTH_MOBILE} as React.CSSProperties}
-                    showClose={false}
                 >
                     <SheetHeader>
                         <SheetTitle className="sr-only">AI Assistant</SheetTitle>
@@ -191,16 +190,14 @@ const Sidebar = React.forwardRef<
       <aside
           ref={ref}
           className={cn(
-              "h-screen fixed top-0 right-0 z-20 flex flex-col border-l bg-card text-card-foreground transition-all duration-300 ease-in-out",
-              state === 'expanded' ? "w-[var(--sidebar-width)]" : "w-0 p-0 border-0",
+              "relative h-screen flex-shrink-0 flex-col border-l bg-card text-card-foreground transition-all duration-300 ease-in-out",
+              "w-[var(--sidebar-width)] flex",
               className
           )}
           style={{'--sidebar-width': SIDEBAR_WIDTH} as React.CSSProperties}
           {...props}
       >
-          <div className={cn("h-full w-full transition-opacity duration-200", state === 'expanded' ? 'opacity-100' : 'opacity-0')}>
-              {children}
-          </div>
+        {children}
       </aside>
     );
 });
