@@ -1,7 +1,7 @@
 
 'use client';
 
-import { Leaf, BookOpen, ShoppingCart, Languages, Loader2, Store, FileText, MessageSquareText, LogOut, Bot } from 'lucide-react';
+import { Leaf, BookOpen, ShoppingCart, Languages, Loader2, Store, FileText, MessageSquareText, LogOut, Menu } from 'lucide-react';
 import Link from 'next/link';
 import { Button } from './ui/button';
 import { useCart } from './cart-sheet';
@@ -99,12 +99,12 @@ export function Header() {
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
-          {isMobile && (
-             <Button variant="outline" size="icon" onClick={toggleSidebar}>
-                <Bot className="h-5 w-5"/>
+          <SidebarTrigger asChild>
+             <Button variant="outline" size="icon">
+                <Menu className="h-5 w-5"/>
                 <span className="sr-only">Toggle AI Assistant</span>
               </Button>
-          )}
+          </SidebarTrigger>
         </nav>
       </div>
     </header>

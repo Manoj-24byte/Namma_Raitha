@@ -12,15 +12,11 @@ const SIDEBAR_COOKIE_NAME = "sidebar_state"
 const SIDEBAR_COOKIE_MAX_AGE = 60 * 60 * 24 * 7
 const SIDEBAR_WIDTH = "24rem" // Increased width for chat
 const SIDEBAR_WIDTH_MOBILE = "22rem" // Increased width for chat
-const SIDEBAR_WIDTH_ICON = "3.5rem"
 const SIDEBAR_KEYBOARD_SHORTCUT = "b"
 
 type SidebarContext = {
-  state: "expanded" | "collapsed"
   open: boolean
   setOpen: (open: boolean) => void
-  openMobile: boolean
-  setOpenMobile: (open: boolean) => void
   isMobile: boolean;
   toggleSidebar: () => void
 }
@@ -46,7 +42,7 @@ const SidebarProvider = React.forwardRef<
 >(
   (
     {
-      defaultOpen = true, // Default to open on desktop
+      defaultOpen = false,
       open: openProp,
       onOpenChange: setOpenProp,
       className,
@@ -57,7 +53,6 @@ const SidebarProvider = React.forwardRef<
     ref
   ) => {
     const isMobile = useIsMobile()
-    const [openMobile, setOpenMobile] = React.useState(false)
 
     const [_open, _setOpen] = React.useState(defaultOpen)
     const open = openProp ?? _open
@@ -91,10 +86,8 @@ const SidebarProvider = React.forwardRef<
     )
 
     const toggleSidebar = React.useCallback(() => {
-      return isMobile
-        ? setOpenMobile((open) => !open)
-        : setOpen((open) => !open)
-    }, [isMobile, setOpen, setOpenMobile])
+        setOpen((open) => !open)
+    }, [setOpen])
 
     React.useEffect(() => {
       const handleKeyDown = (event: KeyboardEvent) => {
@@ -111,19 +104,14 @@ const SidebarProvider = React.forwardRef<
       return () => window.removeEventListener("keydown", handleKeyDown)
     }, [toggleSidebar])
 
-    const state = open ? "expanded" : "collapsed"
-
     const contextValue = React.useMemo<SidebarContext>(
       () => ({
-        state,
         open,
         setOpen,
         isMobile,
-        openMobile,
-        setOpenMobile,
         toggleSidebar,
       }),
-      [state, open, setOpen, isMobile, openMobile, setOpenMobile, toggleSidebar]
+      [open, setOpen, isMobile, toggleSidebar]
     )
 
     return (
@@ -132,8 +120,6 @@ const SidebarProvider = React.forwardRef<
           <div
             style={
               {
-                "--sidebar-width": SIDEBAR_WIDTH,
-                "--sidebar-width-icon": SIDEBAR_WIDTH_ICON,
                 ...style,
               } as React.CSSProperties
             }
@@ -158,7 +144,7 @@ const Sidebar = React.forwardRef<
   HTMLDivElement,
   React.ComponentProps<"div">
 >(({ className, children, ...props }, ref) => {
-    const { isMobile, openMobile, setOpenMobile } = useSidebar();
+    const { open, setOpen } = useSidebar();
     const [isMounted, setIsMounted] = React.useState(false);
 
     React.useEffect(() => {
@@ -168,37 +154,22 @@ const Sidebar = React.forwardRef<
     if (!isMounted) {
         return null; 
     }
-
-    if (isMobile) {
-        return (
-            <Sheet open={openMobile} onOpenChange={setOpenMobile}>
-                <SheetContent
-                    side="right"
-                    className="w-[var(--sidebar-width-mobile)] p-0"
-                    style={{'--sidebar-width-mobile': SIDEBAR_WIDTH_MOBILE} as React.CSSProperties}
-                >
-                    <SheetHeader>
-                        <SheetTitle className="sr-only">AI Assistant</SheetTitle>
-                    </SheetHeader>
-                    {children}
-                </SheetContent>
-            </Sheet>
-        )
-    }
     
     return (
-      <aside
-          ref={ref}
-          className={cn(
-              "relative h-screen flex-shrink-0 flex-col border-l bg-card text-card-foreground transition-all duration-300 ease-in-out",
-              "w-[var(--sidebar-width)] flex",
-              className
-          )}
-          style={{'--sidebar-width': SIDEBAR_WIDTH} as React.CSSProperties}
-          {...props}
-      >
-        {children}
-      </aside>
+        <Sheet open={open} onOpenChange={setOpen}>
+            <SheetContent
+                side="right"
+                className="w-[var(--sidebar-width)] p-0"
+                style={{
+                    '--sidebar-width': SIDEBAR_WIDTH,
+                } as React.CSSProperties}
+            >
+                <SheetHeader>
+                    <SheetTitle className="sr-only">AI Assistant</SheetTitle>
+                </SheetHeader>
+                {children}
+            </SheetContent>
+        </Sheet>
     );
 });
 Sidebar.displayName = "Sidebar";
@@ -267,7 +238,7 @@ const SidebarInset = React.forwardRef<
   HTMLDivElement,
   React.ComponentProps<"div">
 >(({ className, ...props }, ref) => {
-    const { state, isMobile } = useSidebar();
+    const { open, isMobile } = useSidebar();
     const [isMounted, setIsMounted] = React.useState(false);
 
     React.useEffect(() => {
@@ -278,7 +249,7 @@ const SidebarInset = React.forwardRef<
         return <div ref={ref} className={cn("flex-1", className)} {...props} />;
     }
     
-    const desktopClasses = state === 'expanded' ? "mr-[var(--sidebar-width)]" : "mr-0";
+    const desktopClasses = open ? "mr-[var(--sidebar-width)]" : "mr-0";
     
     return (
         <div
@@ -288,6 +259,11 @@ const SidebarInset = React.forwardRef<
                 desktopClasses,
                 className
             )}
+            style={
+              {
+                "--sidebar-width": SIDEBAR_WIDTH,
+              } as React.CSSProperties
+            }
             {...props}
         />
     )
