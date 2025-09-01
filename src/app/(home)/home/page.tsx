@@ -13,6 +13,7 @@ export default function HomePage() {
   const [userType, setUserType] = useState<UserType>('farmer');
 
   useEffect(() => {
+    // If the user is a company, redirect them to the contracts page.
     if (userType === 'company') {
       router.push('/contracts');
     }
@@ -63,14 +64,17 @@ export default function HomePage() {
     },
   ];
 
+  // Only farmers will see the feature list on this page.
+  // Company users are redirected.
   const features = userType === 'farmer' 
     ? allFeatures 
-    : []; // Company users will be redirected, so no features are shown.
+    : [];
 
   const toggleUserType = () => {
     setUserType(current => current === 'farmer' ? 'company' : 'farmer');
   };
   
+  // Display a loading/redirecting message for company users.
   if (userType === 'company') {
     return (
         <div className="flex flex-col flex-1 items-center justify-center">
