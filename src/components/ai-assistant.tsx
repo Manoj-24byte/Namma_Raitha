@@ -24,7 +24,7 @@ const uiText = {
     uploadTitle: "Upload Image",
     voiceTitle: "Use Voice",
     sendTitle: "Send Message",
-    textareaPlaceholder: "Describe symptoms...",
+    textareaPlaceholder: "Describe symptoms or upload an image...",
     thinking: "Thinking...",
     voiceError: "Voice Error",
     voiceErrorDesc: (error: string) => `An error occurred: ${error}`,
@@ -42,7 +42,7 @@ const uiText = {
     uploadTitle: "ಚಿತ್ರವನ್ನು ಅಪ್‌ಲೋಡ್ ಮಾಡಿ",
     voiceTitle: "ಧ್ವನಿ ಬಳಸಿ",
     sendTitle: "ಸಂದೇಶ ಕಳುಹಿಸಿ",
-    textareaPlaceholder: "ರೋಗಲಕ್ಷಣಗಳನ್ನು ವಿವರಿಸಿ...",
+    textareaPlaceholder: "ರೋಗಲಕ್ಷಣಗಳನ್ನು ವಿವರಿಸಿ ಅಥವಾ ಚಿತ್ರವನ್ನು ಅಪ್‌ಲೋಡ್ ಮಾಡಿ...",
     thinking: "ಆಲೋಚಿಸುತ್ತಿದೆ...",
     voiceError: "ಧ್ವನಿ ದೋಷ",
     voiceErrorDesc: (error: string) => `ದೋಷವೊಂದು ಸಂಭವಿಸಿದೆ: ${error}`,
@@ -263,25 +263,13 @@ export function AIAssistant() {
         </ScrollArea>
         
         <div className="p-4 border-t bg-card">
-            <form onSubmit={handleTextFormSubmit} className="flex items-center gap-2 bg-muted/50 rounded-full p-1">
-                 <Input
-                    id="file-upload-chat"
-                    type="file"
-                    ref={fileInputRef}
-                    className="hidden"
-                    onChange={handleFileChange}
-                    accept="image/*"
-                    disabled={isLoading || isListening}
-                 />
-                <Button type="button" variant="ghost" size="icon" className="rounded-full" onClick={() => fileInputRef.current?.click()} disabled={isLoading || isListening} title={currentUiText.uploadTitle}>
-                    <UploadCloud />
-                </Button>
-                <Input
+            <form onSubmit={handleTextFormSubmit} className="relative">
+                <Textarea
                     placeholder={currentUiText.textareaPlaceholder}
                     value={textQuery}
                     onChange={(e) => setTextQuery(e.target.value)}
                     disabled={isLoading || isListening}
-                    className="flex-1 bg-transparent border-none focus-visible:ring-0 focus-visible:ring-offset-0"
+                    className="pr-24"
                     onKeyDown={(e) => {
                         if (e.key === 'Enter' && !e.shiftKey) {
                             e.preventDefault();
@@ -289,12 +277,26 @@ export function AIAssistant() {
                         }
                     }}
                 />
-                <Button type="button" variant="ghost" size="icon" className="rounded-full" onClick={handleVoiceQuery} disabled={isLoading} title={currentUiText.voiceTitle}>
-                   {isListening ? <Waves className="text-red-500 animate-pulse" /> : <Mic />}
-                </Button>
-                <Button type="submit" size="icon" className="rounded-full" disabled={isLoading || isListening || !textQuery.trim()} title={currentUiText.sendTitle}>
-                    <Send />
-                </Button>
+                <div className="absolute top-1/2 -translate-y-1/2 right-2 flex items-center gap-1">
+                    <Input
+                        id="file-upload-chat"
+                        type="file"
+                        ref={fileInputRef}
+                        className="hidden"
+                        onChange={handleFileChange}
+                        accept="image/*"
+                        disabled={isLoading || isListening}
+                    />
+                    <Button type="button" variant="ghost" size="icon" onClick={() => fileInputRef.current?.click()} disabled={isLoading || isListening} title={currentUiText.uploadTitle}>
+                        <UploadCloud />
+                    </Button>
+                    <Button type="button" variant="ghost" size="icon" onClick={handleVoiceQuery} disabled={isLoading} title={currentUiText.voiceTitle}>
+                       {isListening ? <Waves className="text-red-500 animate-pulse" /> : <Mic />}
+                    </Button>
+                    <Button type="submit" size="icon" disabled={isLoading || isListening || !textQuery.trim()} title={currentUiText.sendTitle}>
+                        <Send />
+                    </Button>
+                </div>
             </form>
         </div>
     </div>
