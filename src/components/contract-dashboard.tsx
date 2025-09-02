@@ -6,8 +6,8 @@ import { useState, useEffect } from 'react';
 import Image from 'next/image';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Contract, fetchContractsForUser, Company, fetchCompanies, FarmerUpdate, fetchFarmerUpdates, CompanyGuideline, fetchCompanyGuidelines } from '@/lib/contracts-db';
-import { Loader2, MessageSquare, Send, Upload } from 'lucide-react';
+import { Contract, fetchContractsForUser, Company, fetchCompanies, Farmer, fetchFarmers, FarmerUpdate, fetchFarmerUpdates, CompanyGuideline, fetchCompanyGuidelines } from '@/lib/contracts-db';
+import { Loader2, Send, Upload, Check, XIcon, PlusCircle } from 'lucide-react';
 import { Badge } from './ui/badge';
 import { Separator } from './ui/separator';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogClose } from '@/components/ui/dialog';
@@ -17,9 +17,10 @@ import { z } from 'zod';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
-import { createContractAction } from '@/app/actions';
+import { createContractAction, updateContractStatusAction } from '@/app/actions';
 import { Textarea } from './ui/textarea';
 import { useLanguage } from '@/context/language-context';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
 
 const MOCK_USER = {
   id: 'farmer-x',
@@ -30,7 +31,7 @@ const MOCK_USER = {
 const contractSchema = z.object({
     companyId: z.string(),
     companyName: z.string(),
-    farmerId: z.string(),
+    farmerId: z.string().min(1, "Please select a farmer"),
     farmerName: z.string(),
     cropType: z.string().min(1, "Crop type is required"),
     seedType: z.string().min(1, "Seed type is required"),
@@ -46,9 +47,9 @@ export function ContractDashboard() {
   const [user, setUser] = useState(MOCK_USER);
   const [contracts, setContracts] = useState<Contract[]>([]);
   const [companies, setCompanies] = useState<Company[]>([]);
+  const [farmers, setFarmers] = useState<Farmer[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
-  const [selectedCompany, setSelectedCompany] = useState<Company | null>(null);
   const [isDetailsOpen, setIsDetailsOpen] = useState(false);
   const [selectedContract, setSelectedContract] = useState<Contract | null>(null);
   const [farmerUpdates, setFarmerUpdates] = useState<FarmerUpdate[]>([]);
@@ -70,34 +71,39 @@ export function ContractDashboard() {
     if (user.type === 'farmer') {
         const availableCompanies = await fetchCompanies();
         setCompanies(availableCompanies);
-    } else {
-        setCompanies([]); // Clear companies if user is a company
+    }
+    if (user.type === 'company') {
+        const availableFarmers = await fetchFarmers();
+        setFarmers(availableFarmers);
     }
     setIsLoading(false);
   };
   
   useEffect(() => {
+    // This effect simulates login. In a real app, you'd get this from an auth context.
+    const userTypeFromSomewhere = 'farmer'; // or 'company'
+    const loggedInUser = userTypeFromSomewhere === 'farmer' ? {
+        id: 'farmer-x',
+        name: 'Raju Kumar',
+        type: 'farmer' as const
+    } : {
+        id: 'company-a',
+        name: 'FreshProduce Inc.',
+        type: 'company' as const
+    };
+    setUser(loggedInUser);
+  }, []);
+
+  useEffect(() => {
     loadDashboardData();
   }, [user]);
 
-  const toggleUserType = () => {
-    setUser(currentUser => {
-        const isFarmer = currentUser.type === 'farmer';
-        return {
-            type: isFarmer ? 'company' : 'farmer',
-            id: isFarmer ? 'company-a' : 'farmer-x',
-            name: isFarmer ? 'FreshProduce Inc.' : 'Raju Kumar'
-        }
-    });
-  }
-
-  const handleProposeContract = (company: Company) => {
-    setSelectedCompany(company);
+  const handleProposeContract = () => {
     form.reset({
-        companyId: company.id,
-        companyName: company.name,
-        farmerId: user.id,
-        farmerName: user.name,
+        companyId: user.id,
+        companyName: user.name,
+        farmerId: '',
+        farmerName: '',
         cropType: '',
         seedType: '',
         agreedRatePerKg: 0,
@@ -107,14 +113,27 @@ export function ContractDashboard() {
     });
     setIsDialogOpen(true);
   }
-
+  
   const handleCreateContract = async (data: ContractFormData) => {
-    const result = await createContractAction(data);
+    const selectedFarmer = farmers.find(f => f.id === data.farmerId);
+    if (!selectedFarmer) return;
+
+    const result = await createContractAction({...data, farmerName: selectedFarmer.name});
     if (result.success) {
-        toast({ title: T.proposalSent, description: T.proposalSentDesc(data.companyName)});
+        toast({ title: T.proposalSent, description: T.proposalSentDesc(data.farmerName)});
         setIsDialogOpen(false);
         form.reset();
-        await loadDashboardData(); // Refresh the list
+        await loadDashboardData();
+    } else {
+        toast({ variant: 'destructive', title: T.error, description: result.error });
+    }
+  }
+
+  const handleUpdateStatus = async (contractId: string, status: Contract['status']) => {
+    const result = await updateContractStatusAction(contractId, status);
+     if (result.success) {
+        toast({ title: "Contract Updated", description: `Contract has been ${status}.`});
+        await loadDashboardData();
     } else {
         toast({ variant: 'destructive', title: T.error, description: result.error });
     }
@@ -135,7 +154,6 @@ export function ContractDashboard() {
 
   const renderFarmerView = () => (
     <>
-      {/* Existing Contracts */}
       <div className="space-y-4">
             <h2 className="text-xl font-semibold">{T.yourContracts}</h2>
             {isLoading ? (
@@ -158,6 +176,16 @@ export function ContractDashboard() {
                                <p><strong>{T.rate}:</strong> Rs {contract.agreedRatePerKg}/kg</p>
                                <Button className="w-full mt-4" onClick={() => handleViewDetails(contract)}>{T.viewDetails}</Button>
                             </CardContent>
+                             {contract.status === 'Pending' && (
+                                <CardFooter className="flex gap-2">
+                                    <Button className="w-full" variant="destructive" onClick={() => handleUpdateStatus(contract.id, 'Rejected')}>
+                                        <XIcon className="mr-2 h-4 w-4" /> Reject
+                                    </Button>
+                                    <Button className="w-full" onClick={() => handleUpdateStatus(contract.id, 'Active')}>
+                                        <Check className="mr-2 h-4 w-4" /> Accept
+                                    </Button>
+                                </CardFooter>
+                            )}
                         </Card>
                     ))}
                 </div>
@@ -165,42 +193,18 @@ export function ContractDashboard() {
                 <p className="text-muted-foreground text-center py-4">{T.noContracts}</p>
             )}
         </div>
-      <Separator className="my-8" />
-      {/* Companies to Partner With */}
-      <div className="space-y-4">
-        <h2 className="text-xl font-semibold">{T.findPartner}</h2>
-        <p className="text-muted-foreground">{T.findPartnerDesc}</p>
-        {isLoading ? (
-            <div className="flex justify-center items-center p-8"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>
-        ) : companies.length > 0 ? (
-            <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-                {companies.map(company => (
-                    <Card key={company.id} className="flex flex-col">
-                        <CardHeader className="flex-row items-center gap-4">
-                           <Image src={company.logoUrl} alt={company.name} width={64} height={64} className="rounded-lg border" />
-                           <div>
-                                <CardTitle>{company.name}</CardTitle>
-                           </div>
-                        </CardHeader>
-                        <CardContent className="flex-grow">
-                            <p className="text-muted-foreground text-sm">{company.description}</p>
-                        </CardContent>
-                        <CardFooter>
-                            <Button className="w-full" onClick={() => handleProposeContract(company)}>{T.proposeContract}</Button>
-                        </CardFooter>
-                    </Card>
-                ))}
-            </div>
-        ) : (
-            <p className="text-muted-foreground text-center py-8">{T.noCompanies}</p>
-        )}
-      </div>
     </>
   );
 
   const renderCompanyView = () => (
     <div className="space-y-4">
-            <h2 className="text-xl font-semibold">{T.yourContracts}</h2>
+            <div className="flex justify-between items-center">
+                <h2 className="text-xl font-semibold">{T.yourContracts}</h2>
+                <Button onClick={handleProposeContract}>
+                    <PlusCircle className="mr-2 h-4 w-4"/>
+                    Propose New Contract
+                </Button>
+            </div>
             {isLoading ? (
                 <div className="flex justify-center items-center p-8"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>
             ) : contracts.length > 0 ? (
@@ -213,7 +217,7 @@ export function ContractDashboard() {
                                     <CardTitle className="text-lg">{contract.cropType}</CardTitle>
                                     <CardDescription>{T.with} {contract.farmerName}</CardDescription>
                                 </div>
-                                <Badge variant={contract.status === 'Active' ? 'default' : 'secondary'}>{contract.status}</Badge>
+                                <Badge variant={contract.status === 'Active' ? 'default' : (contract.status === 'Rejected' ? 'destructive' : 'secondary')}>{contract.status}</Badge>
                             </div>
                         </CardHeader>
                         <CardContent className="space-y-2 text-sm pt-4">
@@ -243,11 +247,6 @@ export function ContractDashboard() {
                            {T.viewingAs(user.type)} {T.manageDesc}
                         </CardDescription>
                     </div>
-                     <div className="flex gap-2">
-                        <Button onClick={toggleUserType} variant="outline">
-                            {T.switchView(user.type === 'farmer' ? 'Company' : 'Farmer')}
-                        </Button>
-                    </div>
                 </div>
             </CardHeader>
         </Card>
@@ -259,11 +258,31 @@ export function ContractDashboard() {
         <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
             <DialogContent>
                 <DialogHeader>
-                    <DialogTitle>{T.proposeTo(selectedCompany?.name ?? '')}</DialogTitle>
+                    <DialogTitle>{T.proposeNewContract}</DialogTitle>
                     <DialogDescription>{T.proposeDesc}</DialogDescription>
                 </DialogHeader>
                 <Form {...form}>
                     <form onSubmit={form.handleSubmit(handleCreateContract)} className="space-y-4">
+                        
+                        <FormField control={form.control} name="farmerId" render={({ field }) => (
+                            <FormItem>
+                                <FormLabel>Farmer</FormLabel>
+                                <Select onValueChange={field.onChange} defaultValue={field.value}>
+                                    <FormControl>
+                                        <SelectTrigger>
+                                            <SelectValue placeholder="Select a farmer" />
+                                        </SelectTrigger>
+                                    </FormControl>
+                                    <SelectContent>
+                                        {farmers.map(farmer => (
+                                            <SelectItem key={farmer.id} value={farmer.id}>{farmer.name} ({farmer.location})</SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                </Select>
+                                <FormMessage />
+                            </FormItem>
+                        )} />
+
                         <FormField control={form.control} name="cropType" render={({ field }) => (
                             <FormItem><FormLabel>{T.cropType}</FormLabel><FormControl><Input {...field} placeholder="e.g., Tomato" /></FormControl><FormMessage /></FormItem>
                         )} />
@@ -318,7 +337,10 @@ export function ContractDashboard() {
                            <div>
                                 <h4 className="font-semibold mb-2">{T.contractTerms}</h4>
                                 <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm p-3 rounded-md bg-muted/50">
-                                    <div><span className="font-semibold">{T.status}:</span> <Badge variant={selectedContract.status === 'Active' ? 'default' : 'secondary'}>{selectedContract.status}</Badge></div>
+                                    <div>
+                                        <span className="font-semibold">{T.status}:</span> 
+                                        <Badge variant={selectedContract.status === 'Active' ? 'default' : (selectedContract.status === 'Rejected' ? 'destructive' : 'secondary')}>{selectedContract.status}</Badge>
+                                    </div>
                                     <div><span className="font-semibold">{T.seedType}:</span> {selectedContract.seedType}</div>
                                     <div><span className="font-semibold">{T.rate}:</span> Rs {selectedContract.agreedRatePerKg}/kg</div>
                                     <div><span className="font-semibold">{T.expectedYield}:</span> {selectedContract.expectedYieldKg} kg</div>
@@ -397,3 +419,4 @@ export function ContractDashboard() {
     </div>
   );
 }
+

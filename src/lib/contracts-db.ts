@@ -12,7 +12,13 @@ export interface Contract {
   endDate: string;
   agreedRatePerKg: number;
   expectedYieldKg: number;
-  status: 'Pending' | 'Active' | 'Completed';
+  status: 'Pending' | 'Active' | 'Completed' | 'Rejected';
+}
+
+export interface Farmer {
+    id: string;
+    name: string;
+    location: string;
 }
 
 export interface FarmerUpdate {
@@ -63,6 +69,12 @@ export const mockCompanies: Company[] = [
     }
 ];
 
+export const mockFarmers: Farmer[] = [
+    { id: 'farmer-x', name: 'Raju Kumar', location: 'Mysuru'},
+    { id: 'farmer-y', name: 'Sunita Devi', location: 'Mandya'},
+    { id: 'farmer-z', name: 'Amit Singh', location: 'Hassan'},
+];
+
 
 export let mockContracts: Contract[] = [
   {
@@ -91,7 +103,7 @@ export let mockContracts: Contract[] = [
     endDate: '2024-11-15',
     agreedRatePerKg: 8,
     expectedYieldKg: 10000,
-    status: 'Active',
+    status: 'Pending',
   },
   {
     id: 'contract-003',
@@ -105,7 +117,7 @@ export let mockContracts: Contract[] = [
     endDate: '2024-12-31',
     agreedRatePerKg: 12,
     expectedYieldKg: 8000,
-    status: 'Pending',
+    status: 'Active',
   },
 ];
 
@@ -137,6 +149,11 @@ export const mockCompanyGuidelines: CompanyGuideline[] = [
 export const fetchCompanies = async (): Promise<Company[]> => {
     await new Promise(resolve => setTimeout(resolve, 300));
     return mockCompanies;
+}
+
+export const fetchFarmers = async (): Promise<Farmer[]> => {
+    await new Promise(resolve => setTimeout(resolve, 300));
+    return mockFarmers;
 }
 
 export const fetchContractsForUser = async (userId: string, userType: 'farmer' | 'company'): Promise<Contract[]> => {
@@ -188,4 +205,14 @@ export const createContract = async (contract: Omit<Contract, 'id' | 'status'>):
     };
     mockContracts.push(newContract);
     return newContract;
+}
+
+export const updateContractStatus = async (contractId: string, status: Contract['status']): Promise<Contract> => {
+    await new Promise(resolve => setTimeout(resolve, 300));
+    const contractIndex = mockContracts.findIndex(c => c.id === contractId);
+    if (contractIndex === -1) {
+        throw new Error("Contract not found");
+    }
+    mockContracts[contractIndex].status = status;
+    return mockContracts[contractIndex];
 }

@@ -9,7 +9,7 @@ import { getWeatherInfo, type GetWeatherInfoInput } from '@/ai/flows/get-weather
 import { diagnoseImage, type DiagnoseImageInput } from '@/ai/flows/diagnose-image-query';
 import { fetchGuidelines, type Guideline } from '@/lib/guidelines-db';
 import { translateTextBatch, type TranslateTextBatchInput } from '@/ai/flows/translate-text-batch';
-import { createContract, type Contract } from '@/lib/contracts-db';
+import { createContract, type Contract, updateContractStatus } from '@/lib/contracts-db';
 
 
 export async function getRemediesAction(input: GenerateRemediesInput) {
@@ -91,3 +91,14 @@ export async function createContractAction(contractData: Omit<Contract, 'id' | '
         return { success: false, error: 'Failed to create contract.' };
     }
 }
+
+export async function updateContractStatusAction(contractId: string, status: Contract['status']): Promise<{ success: boolean; data?: Contract; error?: string; }> {
+    try {
+        const result = await updateContractStatus(contractId, status);
+        return { success: true, data: result };
+    } catch (error) {
+        console.error('Error updating contract status:', error);
+        return { success: false, error: 'Failed to update contract status.' };
+    }
+}
+

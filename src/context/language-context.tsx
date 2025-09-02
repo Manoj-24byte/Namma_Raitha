@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import { createContext, useContext, useState, useCallback, useRef, type ReactNode, useEffect } from 'react';
@@ -111,6 +112,7 @@ export const uiText = {
             findPartner: 'Find a Partner',
             findPartnerDesc: 'Browse companies and propose a new farming contract.',
             proposeContract: 'Propose Contract',
+            proposeNewContract: 'Propose New Contract',
             noCompanies: 'No companies found.',
             seedType: 'Seed Type',
             expectedYield: 'Expected Yield',
@@ -282,6 +284,7 @@ export const uiText = {
             findPartner: 'ಪಾಲುದಾರರನ್ನು ಹುಡುಕಿ',
             findPartnerDesc: 'ಕಂಪನಿಗಳನ್ನು ಬ್ರೌಸ್ ಮಾಡಿ ಮತ್ತು ಹೊಸ ಕೃಷಿ ಒಪ್ಪಂದವನ್ನು ಪ್ರಸ್ತಾಪಿಸಿ.',
             proposeContract: 'ಒಪ್ಪಂದವನ್ನು ಪ್ರಸ್ತಾಪಿಸಿ',
+            proposeNewContract: 'ಹೊಸ ಒಪ್ಪಂದವನ್ನು ಪ್ರಸ್ತಾಪಿಸಿ',
             noCompanies: 'ಯಾವುದೇ ಕಂಪನಿಗಳು ಕಂಡುಬಂದಿಲ್ಲ.',
             seedType: 'ಬೀಜದ ಪ್ರಕಾರ',
             expectedYield: 'ನಿರೀಕ್ಷಿತ ಇಳುವರಿ',
