@@ -1,7 +1,7 @@
 
 'use client';
 
-import { Leaf, ShoppingCart, Languages, Loader2, Menu, LogOut } from 'lucide-react';
+import { Leaf, ShoppingCart, Languages, Loader2, Menu, LogOut, User } from 'lucide-react';
 import Link from 'next/link';
 import { Button } from './ui/button';
 import { useCart } from './cart-sheet';
@@ -17,7 +17,7 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { Avatar, AvatarFallback, AvatarImage } from './ui/avatar';
 import { useRouter } from 'next/navigation';
-import { useSidebar, SidebarTrigger } from './ui/sidebar';
+import { SidebarTrigger } from './ui/sidebar';
 
 export function Header() {
   const { cart, setOpen } = useCart();
@@ -75,6 +75,10 @@ export function Header() {
             <DropdownMenuContent align="end">
               <DropdownMenuLabel>My Account</DropdownMenuLabel>
               <DropdownMenuSeparator />
+               <DropdownMenuItem onClick={() => router.push('/profile')}>
+                <User className="mr-2 h-4 w-4" />
+                <span>My Profile</span>
+              </DropdownMenuItem>
                <DropdownMenuItem onClick={handleLogout}>
                 <LogOut className="mr-2 h-4 w-4" />
                 <span>Log out</span>
