@@ -68,7 +68,7 @@ export function AuthForm() {
         city: '',
         state: '',
         pincode: '',
-        landSizeAcres: '' as any, // Fix: Use empty string to prevent hydration mismatch
+        landSizeAcres: 0,
         // Company fields
         companyName: '',
         email: '',
