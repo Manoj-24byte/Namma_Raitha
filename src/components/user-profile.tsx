@@ -158,7 +158,7 @@ export function UserProfile() {
         </div>
          <FormField control={form.control} name="pincode" render={({ field }) => (
             <FormItem><FormLabel>Pincode</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
-        )} />
+         )} />
     </div>
   );
 

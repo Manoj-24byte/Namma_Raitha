@@ -18,12 +18,25 @@ import {
 import { Avatar, AvatarFallback, AvatarImage } from './ui/avatar';
 import { useRouter } from 'next/navigation';
 import { SidebarTrigger } from './ui/sidebar';
+import { useEffect, useState } from 'react';
+
+type UserRole = 'farmer' | 'company';
 
 export function Header() {
   const { cart, setOpen } = useCart();
   const { toggleLanguage, isTranslating, getUiText } = useLanguage();
   const itemCount = cart.reduce((total, item) => total + item.quantity, 0);
   const router = useRouter();
+  const [userRole, setUserRole] = useState<UserRole>('farmer');
+
+  useEffect(() => {
+    // Safely access localStorage only on the client side
+    const storedUser = localStorage.getItem('loggedInUser');
+    if (storedUser) {
+      const user = JSON.parse(storedUser);
+      setUserRole(user.role || 'farmer');
+    }
+  }, []);
 
   const currentUiText = getUiText();
   
@@ -44,7 +57,7 @@ export function Header() {
                 <span className="sr-only">Toggle Sidebar</span>
               </Button>
           </SidebarTrigger>
-          <Link href="/home" className="flex items-center gap-2">
+          <Link href={`/home?userType=${userRole}`} className="flex items-center gap-2">
               <Leaf className="text-primary" size={28} />
               <h1 className="text-2xl font-bold font-headline text-primary tracking-tight">
               {currentUiText.appName}
@@ -78,7 +91,7 @@ export function Header() {
             <DropdownMenuContent align="end">
               <DropdownMenuLabel>My Account</DropdownMenuLabel>
               <DropdownMenuSeparator />
-               <DropdownMenuItem onClick={() => router.push('/profile')}>
+               <DropdownMenuItem onClick={() => router.push(`/profile?userType=${userRole}`)}>
                 <User className="mr-2 h-4 w-4" />
                 <span>My Profile</span>
               </DropdownMenuItem>
@@ -93,5 +106,3 @@ export function Header() {
     </header>
   );
 }
-
-    
