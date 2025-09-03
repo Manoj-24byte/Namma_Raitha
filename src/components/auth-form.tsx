@@ -166,7 +166,7 @@ export function AuthForm() {
   );
 
   const renderCompanyForm = () => (
-    <>
+    <div className="space-y-4">
         {authMode === 'register' && (
             <FormField control={form.control} name="companyName" render={({ field }) => (
                 <FormItem><FormLabel>{T.companyName}</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
@@ -178,7 +178,7 @@ export function AuthForm() {
         <FormField control={form.control} name="password" render={({ field }) => (
             <FormItem><FormLabel>{T.password}</FormLabel><FormControl><Input type="password" {...field} /></FormControl><FormMessage /></FormItem>
         )} />
-    </>
+    </div>
   );
 
   return (
