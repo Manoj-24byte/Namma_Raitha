@@ -21,9 +21,9 @@ export default function HomePage() {
       setUserType(user.role || 'farmer');
     } else {
         // Fallback or redirect if no user is found
-        setUserType('farmer');
+        router.push('/');
     }
-  }, []);
+  }, [router]);
 
 
   const farmerFeatures = [
@@ -98,12 +98,7 @@ export default function HomePage() {
     : companyFeatures;
 
   const handleNavigate = (path: string) => {
-    // Ensure userType is persisted in navigation to other pages if needed
-    const url = new URL(path, window.location.origin);
-    if (userType && !url.searchParams.has('userType')) {
-      url.searchParams.set('userType', userType);
-    }
-    router.push(url.pathname + url.search);
+    router.push(path);
   }
 
   if (!userType) {
@@ -161,3 +156,4 @@ export default function HomePage() {
     </div>
   );
 }
+

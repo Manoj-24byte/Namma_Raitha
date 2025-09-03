@@ -10,7 +10,6 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 import { useLanguage } from '@/context/language-context';
 import { useToast } from '@/hooks/use-toast';
 import { Loader2 } from 'lucide-react';
@@ -46,9 +45,7 @@ export function AuthForm() {
   const { toast } = useToast();
   const [userType, setUserType] = useState<UserType>('farmer');
   const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
-  const [isOtpOpen, setIsOtpOpen] = useState(false);
-  const [isVerifying, setIsVerifying] = useState(false);
-  const [otp, setOtp] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const currentUiText = getUiText();
   const T = currentUiText.auth;
@@ -77,50 +74,34 @@ export function AuthForm() {
   });
 
   const handleAuthSubmit = (data: any) => {
+    setIsSubmitting(true);
     console.log('Auth attempt:', { userType, authMode, data });
-    setIsOtpOpen(true);
-    toast({
-        title: T.otpSent,
-        description: T.otpSentDesc,
-    });
-  };
 
-  const handleOtpVerify = () => {
-    setIsVerifying(true);
+    // Simulate network delay
     setTimeout(() => {
-        setIsVerifying(false);
-        // Mock OTP check
-        if (otp === '123456') {
-            setIsOtpOpen(false);
-            setOtp('');
+        setIsSubmitting(false);
 
-            // Store user data in localStorage to simulate session
-            const userData = {
-                ...form.getValues(),
-                role: userType,
-                name: userType === 'farmer' ? form.getValues().name : form.getValues().companyName
-            };
-            if (typeof window !== 'undefined') {
-                localStorage.setItem('loggedInUser', JSON.stringify(userData));
-            }
-            
-            form.reset();
-            toast({
-                title: authMode === 'login' ? T.loginSuccess : T.regSuccess,
-                description: authMode === 'login' ? T.loginSuccessDesc : T.regSuccessDesc,
-            });
-
-            // Redirect on successful login/registration with userType
-            window.location.href = `/home?userType=${userType}`;
-        } else {
-            toast({
-                variant: 'destructive',
-                title: T.error,
-                description: T.invalidOtp,
-            });
+        // Store user data in localStorage to simulate session
+        const userData = {
+            ...form.getValues(),
+            role: userType,
+            name: userType === 'farmer' ? form.getValues().name : form.getValues().companyName
+        };
+        if (typeof window !== 'undefined') {
+            localStorage.setItem('loggedInUser', JSON.stringify(userData));
         }
+        
+        form.reset();
+        toast({
+            title: authMode === 'login' ? T.loginSuccess : T.regSuccess,
+            description: authMode === 'login' ? T.loginSuccessDesc : T.regSuccessDesc,
+        });
+
+        // Redirect on successful login/registration
+        window.location.href = `/home`;
+
     }, 1000);
-  }
+  };
 
   const renderFarmerForm = () => (
     <>
@@ -198,7 +179,8 @@ export function AuthForm() {
           <form onSubmit={form.handleSubmit(handleAuthSubmit)} className="space-y-4">
             {userType === 'farmer' ? renderFarmerForm() : renderCompanyForm()}
             
-            <Button type="submit" className="w-full" disabled={form.formState.isSubmitting}>
+            <Button type="submit" className="w-full" disabled={isSubmitting}>
+              {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
               {authMode === 'login' ? T.login : T.register}
             </Button>
           </form>
@@ -208,24 +190,7 @@ export function AuthForm() {
         </Button>
       </CardContent>
     </Card>
-
-    <Dialog open={isOtpOpen} onOpenChange={setIsOtpOpen}>
-        <DialogContent>
-            <DialogHeader>
-                <DialogTitle>{T.otpTitle}</DialogTitle>
-                <DialogDescription>{T.otpDescription}</DialogDescription>
-            </DialogHeader>
-            <div className="space-y-4 py-4">
-                <Input placeholder={T.otpInput} value={otp} onChange={e => setOtp(e.target.value)} maxLength={6} />
-            </div>
-            <DialogFooter>
-                <Button onClick={handleOtpVerify} disabled={isVerifying}>
-                    {isVerifying && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                    {T.verify}
-                </Button>
-            </DialogFooter>
-        </DialogContent>
-    </Dialog>
     </>
   );
 }
+

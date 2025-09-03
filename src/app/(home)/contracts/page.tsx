@@ -2,10 +2,11 @@
 'use client';
 
 import { ContractDashboard } from '@/components/contract-dashboard';
-import { useSearchParams } from 'next/navigation';
+import { useRouter } from 'next/navigation';
 import { useState, useEffect } from 'react';
 
 export default function ContractsPage() {
+    const router = useRouter();
     const [userType, setUserType] = useState<'farmer' | 'company' | null>(null);
 
     useEffect(() => {
@@ -14,12 +15,9 @@ export default function ContractsPage() {
             const user = JSON.parse(storedUser);
             setUserType(user.role || 'farmer');
         } else {
-            // Fallback for direct navigation if no user in local storage
-            const searchParams = new URLSearchParams(window.location.search);
-            const userTypeFromUrl = searchParams.get('userType') as 'farmer' | 'company' | null;
-            setUserType(userTypeFromUrl || 'farmer');
+            router.push('/');
         }
-    }, []);
+    }, [router]);
 
     if (!userType) {
         return <div>Loading...</div>; // Or a skeleton loader
@@ -36,3 +34,4 @@ export default function ContractsPage() {
     </div>
   );
 }
+

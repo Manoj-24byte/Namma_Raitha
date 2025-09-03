@@ -61,9 +61,7 @@ export function NavigationMenu() {
 
   const handleLinkClick = (e: React.MouseEvent<HTMLAnchorElement>, href: string) => {
     e.preventDefault();
-    const url = new URL(href, window.location.origin);
-    url.searchParams.set('userType', userRole);
-    router.push(url.toString());
+    router.push(href);
     setOpen(false);
   };
   
@@ -85,7 +83,7 @@ export function NavigationMenu() {
         {navigationItems.map(({ href, label, icon }) => (
           <Link
             key={label}
-            href={`${href}?userType=${userRole}`}
+            href={href}
             onClick={(e) => handleLinkClick(e, href)}
             className="flex items-center gap-3 rounded-lg px-3 py-2 text-muted-foreground transition-all hover:text-primary hover:bg-muted"
           >
@@ -115,3 +113,4 @@ export function NavigationMenu() {
     </div>
   );
 }
+
