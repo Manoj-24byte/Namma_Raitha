@@ -2,7 +2,6 @@
 'use client';
 
 import Link from 'next/link';
-import { useSearchParams } from 'next/navigation';
 import {
   BookOpen,
   FileText,
@@ -15,6 +14,7 @@ import {
   Briefcase,
   User,
   LogOut,
+  MessageCircle,
 } from 'lucide-react';
 import { useSidebar } from './ui/sidebar';
 import { useState, useEffect } from 'react';
@@ -33,14 +33,14 @@ const navItems: Record<UserRole, { href: string; label: string; icon: React.Reac
     { href: '/pesticides', label: 'Pesticides', icon: <SprayCan className="h-5 w-5" /> },
     { href: '/tools', label: 'Farming Tools', icon: <Wrench className="h-5 w-5" /> },
     { href: '/guidelines', label: 'Usage Guidelines', icon: <BookOpen className="h-5 w-5" /> },
-    { href: '/chats', label: 'Chats', icon: <MessageSquareText className="h-5 w-5" /> },
+    { href: '/chats', label: 'Chats', icon: <MessageCircle className="h-5 w-5" /> },
   ],
   company: [
     { href: '/home', label: 'Home', icon: <Home className="h-5 w-5" /> },
     { href: '/marketplace', label: 'Marketplace', icon: <Store className="h-5 w-5" /> },
     { href: '/contracts', label: 'Contract Dashboard', icon: <Briefcase className="h-5 w-5" /> },
     { href: '/guidelines', label: 'Usage Guidelines', icon: <BookOpen className="h-5 w-5" /> },
-    { href: '/chats', label: 'Chats', icon: <MessageSquareText className="h-5 w-5" /> },
+    { href: '/chats', label: 'Chats', icon: <MessageCircle className="h-5 w-5" /> },
   ],
 };
 
@@ -76,7 +76,7 @@ export function NavigationMenu() {
   };
 
 
-  const navigationItems = navItems[userRole];
+  const navigationItems = navItems[userRole] || navItems.farmer;
 
   return (
     <div className="flex flex-col h-full">
