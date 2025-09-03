@@ -1,18 +1,19 @@
 
 'use client';
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { useRouter } from "next/navigation";
-import { BookOpen, FileText, MessageSquareText, Store, Wheat, SprayCan, Wrench, UserCog, Briefcase } from "lucide-react";
+import { BookOpen, FileText, MessageSquareText, Store, Wheat, SprayCan, Wrench, Briefcase } from "lucide-react";
 
 type UserType = 'farmer' | 'company';
 
 export default function HomePage() {
   const router = useRouter();
-  // Simulate user type. In a real app, this would come from an auth context.
-  const [userType, setUserType] = useState<UserType>('farmer');
+  // For this view, we assume the user is a farmer.
+  // The company view for contracts is accessed via its own flow.
+  const userType: UserType = 'farmer';
 
   const farmerFeatures = [
     {
@@ -59,6 +60,7 @@ export default function HomePage() {
     },
   ];
 
+  // Company features are implicitly handled by direct navigation or a different dashboard.
   const companyFeatures = [
     {
       title: "Contract Dashboard",
@@ -85,9 +87,6 @@ export default function HomePage() {
     ? farmerFeatures 
     : companyFeatures;
 
-  const toggleUserType = () => {
-    setUserType(current => current === 'farmer' ? 'company' : 'farmer');
-  };
 
   return (
     <div className="flex flex-col flex-1">
@@ -96,14 +95,9 @@ export default function HomePage() {
             <div className="space-y-2">
                 <h1 className="text-3xl font-bold tracking-tight">Welcome to Namma Raitha</h1>
                 <p className="text-muted-foreground">
-                  You are logged in as a <span className="font-bold text-primary">{userType}</span>. Select a feature to get started.
+                  You are logged in as a <span className="font-bold text-primary">farmer</span>. Select a feature to get started.
                 </p>
             </div>
-            {/* This toggle is for demo purposes to simulate switching between user types */}
-            <Button onClick={toggleUserType} variant="outline" title="This is for demo purposes">
-              <UserCog className="mr-2 h-4 w-4" />
-              Switch to {userType === 'farmer' ? 'Company' : 'Farmer'} View
-            </Button>
         </div>
         <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
             {features.map((feature) => (
