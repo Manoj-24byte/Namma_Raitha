@@ -17,6 +17,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Input } from './ui/input';
 import { useToast } from '@/hooks/use-toast';
+import { useTheme } from 'next-themes';
+import { useLanguage } from '@/context/language-context';
 
 
 interface UserData {
@@ -53,6 +55,9 @@ export function UserProfile() {
     const [user, setUser] = useState<UserData | null>(null);
     const [isDialogOpen, setIsDialogOpen] = useState(false);
     const { toast } = useToast();
+    const { theme, setTheme } = useTheme();
+    const { language, toggleLanguage, getUiText } = useLanguage();
+    const T = getUiText();
 
     const formSchema = user?.role === 'farmer' ? farmerEditSchema : companyEditSchema;
 
@@ -152,7 +157,7 @@ export function UserProfile() {
             )} />
         </div>
          <FormField control={form.control} name="pincode" render={({ field }) => (
-            <FormItem><FormLabel>Pincode</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+            <FormItem><FormLabel>Pincode</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormMessage>
         )} />
     </div>
   );
@@ -163,7 +168,7 @@ export function UserProfile() {
             <FormItem><FormLabel>Company Name</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
         )} />
         <FormField control={form.control} name="email" render={({ field }) => (
-            <FormItem><FormLabel>Email</FormLabel><FormControl><Input type="email" {...field} /></FormControl><FormMessage /></FormItem>
+            <FormItem><FormLabel>Email</FormLabel><FormControl><Input type="email" {...field} /></FormControl><FormMessage /></FormMessage>
         )} />
     </div>
   );
@@ -266,7 +271,11 @@ export function UserProfile() {
                 </Label>
                 <div className='flex items-center gap-2'>
                     <Sun className="h-5 w-5" />
-                    <Switch id="theme-switch" />
+                    <Switch
+                        id="theme-switch"
+                        checked={theme === 'dark'}
+                        onCheckedChange={(checked) => setTheme(checked ? 'dark' : 'light')}
+                    />
                     <Moon className="h-5 w-5" />
                 </div>
               </div>
@@ -275,7 +284,15 @@ export function UserProfile() {
                   <Languages className="h-5 w-5 text-muted-foreground" />
                   <span>Language</span>
                 </Label>
-                <p className="text-sm text-muted-foreground">English</p>
+                 <div className='flex items-center gap-2'>
+                    <span className="text-sm text-muted-foreground">EN</span>
+                     <Switch
+                        id="language-switch"
+                        checked={language === 'kn'}
+                        onCheckedChange={toggleLanguage}
+                    />
+                    <span className="text-sm text-muted-foreground">KN</span>
+                </div>
               </div>
             </CardContent>
           </Card>
@@ -312,5 +329,3 @@ export function UserProfile() {
     </div>
   );
 }
-
-    
