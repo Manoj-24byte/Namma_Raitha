@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -71,9 +71,24 @@ export function AuthForm() {
         email: '',
         password: '',
     },
-    // Reset form values when schema changes
-    key: `${userType}-${authMode}`,
   });
+
+  useEffect(() => {
+    form.reset({
+        name: '',
+        aadhaarNumber: '',
+        phoneNumber: '',
+        address: '',
+        city: '',
+        state: '',
+        pincode: '',
+        landSizeAcres: 0,
+        companyName: '',
+        email: '',
+        password: '',
+    });
+  }, [userType, authMode, form]);
+
 
   const handleAuthSubmit = (data: any) => {
     setIsSubmitting(true);
@@ -107,7 +122,6 @@ export function AuthForm() {
   
   const handleTabChange = (value: string) => {
     setUserType(value as UserType);
-    form.reset(); // Reset form on tab change
   }
 
   const renderFarmerForm = () => (
@@ -201,5 +215,3 @@ export function AuthForm() {
     </Card>
   );
 }
-
-    
