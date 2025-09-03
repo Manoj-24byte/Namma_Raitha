@@ -11,10 +11,12 @@ import { RemedyDisplay, type RemedyDisplayProps } from '@/components/remedy-disp
 import { Textarea } from './ui/textarea';
 import { ScrollArea } from './ui/scroll-area';
 import { useLanguage } from '@/context/language-context';
+import Image from 'next/image';
 
 interface Message {
     type: 'user' | 'bot' | 'remedy';
     content: string | RemedyDisplayProps;
+    imageUrl?: string;
 }
 
 const uiText = {
@@ -84,8 +86,8 @@ export function AIAssistant() {
     }
   }, [messages]);
 
-  const addMessage = useCallback((type: Message['type'], content: Message['content']) => {
-    setMessages(prev => [...prev, { type, content }]);
+  const addMessage = useCallback((type: Message['type'], content: Message['content'], imageUrl?: string) => {
+    setMessages(prev => [...prev, { type, content, imageUrl }]);
   }, []);
 
   const handleTextQuerySubmit = useCallback(async (query: string) => {
@@ -172,7 +174,7 @@ export function AIAssistant() {
 
   const handleDiagnose = useCallback(async (photoDataUri: string) => {
     setIsLoading(true);
-    addMessage('user', currentUiText.userImageUpload);
+    addMessage('user', currentUiText.userImageUpload, photoDataUri);
 
     try {
       const imageDiagnosisResponse = await diagnoseImageAction({ photoDataUri });
@@ -247,6 +249,11 @@ export function AIAssistant() {
                                 </div>
                             ) : (
                                 <div className={`rounded-lg px-4 py-2 max-w-[90%] break-words ${msg.type === 'user' ? 'bg-primary text-primary-foreground' : 'bg-muted'}`}>
+                                    {msg.imageUrl && (
+                                        <div className="mb-2">
+                                            <Image src={msg.imageUrl} alt="User upload" width={200} height={200} className="rounded-md" />
+                                        </div>
+                                    )}
                                     {typeof msg.content === 'string' && msg.content}
                                 </div>
                             )}
