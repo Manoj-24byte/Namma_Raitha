@@ -236,8 +236,8 @@ export function AIAssistant() {
             </h2>
         </header>
 
-        <ScrollArea className="flex-1" viewportRef={viewportRef}>
-             <div className="space-y-4 p-4">
+        <ScrollArea className="flex-1 p-4" viewportRef={viewportRef}>
+             <div className="space-y-4">
                 {messages.map((msg, index) => (
                     <div key={index} className={`flex ${msg.type === 'user' ? 'justify-end' : 'justify-start'}`}>
                         {msg.type === 'remedy' ? (
