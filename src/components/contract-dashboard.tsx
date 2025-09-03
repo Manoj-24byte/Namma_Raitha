@@ -327,9 +327,9 @@ export function ContractDashboard({ userType }: ContractDashboardProps) {
                     {isDetailsLoading ? (
                         <div className="flex-1 flex items-center justify-center"><Loader2 className="h-8 w-8 animate-spin" /></div>
                     ) : (
-                    <div className="grid md:grid-cols-2 gap-6 flex-1 overflow-hidden">
+                    <div className="grid md:grid-cols-2 gap-6 flex-1 overflow-y-auto pr-2">
                         {/* Left Pane */}
-                        <div className="flex flex-col space-y-4 overflow-y-auto pr-2">
+                        <div className="flex flex-col space-y-4">
                            <div>
                                 <h4 className="font-semibold mb-2">{T.contractTerms}</h4>
                                 <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm p-3 rounded-md bg-muted/50">
@@ -361,7 +361,6 @@ export function ContractDashboard({ userType }: ContractDashboardProps) {
                                 <Card>
                                     <CardContent className="p-4">
                                          <h4 className="font-semibold mb-2 text-base">{T.sendGuideline}</h4>
-                                        {/* Company Guideline Form */}
                                         <div className="flex gap-2">
                                             <Input placeholder={T.guidelinePlaceholder} />
                                             <Button><Send className="h-4 w-4" /></Button>
@@ -372,7 +371,7 @@ export function ContractDashboard({ userType }: ContractDashboardProps) {
                         </div>
 
                         {/* Right Pane */}
-                        <div className="flex flex-col space-y-4 overflow-y-auto pr-2">
+                        <div className="flex flex-col space-y-4">
                             <div>
                                 <h4 className="font-semibold mb-2">{T.farmerUpdates}</h4>
                                 <div className="space-y-3">
@@ -392,7 +391,6 @@ export function ContractDashboard({ userType }: ContractDashboardProps) {
                                 <Card>
                                      <CardContent className="p-4">
                                         <h4 className="font-semibold mb-2 text-base">{T.logUpdate}</h4>
-                                        {/* Farmer Update Form */}
                                          <div className="space-y-2">
                                              <Input placeholder={T.fertilizerPlaceholder} />
                                              <Input placeholder={T.pesticidePlaceholder} />
@@ -415,3 +413,5 @@ export function ContractDashboard({ userType }: ContractDashboardProps) {
     </div>
   );
 }
+
+    
