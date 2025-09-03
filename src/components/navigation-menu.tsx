@@ -2,6 +2,7 @@
 'use client';
 
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import {
   BookOpen,
   FileText,
@@ -11,11 +12,11 @@ import {
   SprayCan,
   Wrench,
   Home,
-  Bot
+  Briefcase
 } from 'lucide-react';
 import { useSidebar } from './ui/sidebar';
 
-const navigationItems = [
+const farmerNavItems = [
   { href: '/home', label: 'Home', icon: <Home /> },
   { href: '/marketplace', label: 'Marketplace', icon: <Store /> },
   { href: '/forum', label: 'Community Forum', icon: <MessageSquareText /> },
@@ -26,10 +27,32 @@ const navigationItems = [
   { href: '/guidelines', label: 'Usage Guidelines', icon: <BookOpen /> },
 ];
 
+const companyNavItems = [
+  { href: '/home', label: 'Home', icon: <Home /> },
+  { href: '/marketplace', label: 'Marketplace', icon: <Store /> },
+  { href: '/contracts', label: 'Contract Dashboard', icon: <Briefcase /> },
+  { href: '/guidelines', label: 'Usage Guidelines', icon: <BookOpen /> },
+];
+
+
 export function NavigationMenu() {
   const { setOpen } = useSidebar();
+  const searchParams = useSearchParams();
+  const userType = searchParams.get('userType') || 'farmer';
 
-  const handleLinkClick = () => {
+  const navigationItems = userType === 'company' ? companyNavItems : farmerNavItems;
+
+  const handleLinkClick = (e: React.MouseEvent<HTMLAnchorElement>, href: string) => {
+    // Prevent default if it's the same page to avoid re-rendering
+    if (window.location.pathname === href.split('?')[0]) {
+        // But still want to close sidebar
+    }
+    const url = new URL(href, window.location.origin);
+    if (!url.searchParams.has('userType')) {
+      url.searchParams.set('userType', userType);
+    }
+    e.preventDefault();
+    window.location.href = url.toString();
     setOpen(false);
   };
 
@@ -40,8 +63,8 @@ export function NavigationMenu() {
         {navigationItems.map(({ href, label, icon }) => (
           <Link
             key={label}
-            href={href}
-            onClick={handleLinkClick}
+            href={`${href}${href.includes('?') ? '&' : '?'}userType=${userType}`}
+            onClick={(e) => handleLinkClick(e, href)}
             className="flex items-center gap-3 rounded-lg px-3 py-2 text-muted-foreground transition-all hover:text-primary hover:bg-muted"
           >
             {icon}
