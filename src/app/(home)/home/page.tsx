@@ -1,17 +1,30 @@
 
 'use client';
 
+import { useState, useEffect } from 'react';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { BookOpen, FileText, MessageSquareText, Store, Wheat, SprayCan, Wrench, Briefcase } from "lucide-react";
+import { Skeleton } from '@/components/ui/skeleton';
 
 type UserType = 'farmer' | 'company';
 
 export default function HomePage() {
   const router = useRouter();
-  const searchParams = useSearchParams();
-  const userType: UserType = (searchParams.get('userType') as UserType) || 'farmer';
+  const [userType, setUserType] = useState<UserType | null>(null);
+  
+  useEffect(() => {
+    const storedUser = localStorage.getItem('loggedInUser');
+    if (storedUser) {
+      const user = JSON.parse(storedUser);
+      setUserType(user.role || 'farmer');
+    } else {
+        // Fallback or redirect if no user is found
+        setUserType('farmer');
+    }
+  }, []);
+
 
   const farmerFeatures = [
     {
@@ -30,7 +43,7 @@ export default function HomePage() {
       title: "Contract Farming",
       description: "Manage your farming contracts with companies.",
       icon: <FileText className="h-8 w-8 text-primary" />,
-      path: `/contracts?userType=farmer`,
+      path: `/contracts`,
     },
     {
         title: "Fertilizers",
@@ -58,13 +71,12 @@ export default function HomePage() {
     },
   ];
 
-  // Company features are implicitly handled by direct navigation or a different dashboard.
   const companyFeatures = [
     {
       title: "Contract Dashboard",
       description: "Manage and propose farming contracts with farmers.",
       icon: <Briefcase className="h-8 w-8 text-primary" />,
-      path: `/contracts?userType=company`,
+      path: `/contracts`,
     },
     {
       title: "Marketplace",
@@ -88,10 +100,26 @@ export default function HomePage() {
   const handleNavigate = (path: string) => {
     // Ensure userType is persisted in navigation to other pages if needed
     const url = new URL(path, window.location.origin);
-    if (!url.searchParams.has('userType')) {
+    if (userType && !url.searchParams.has('userType')) {
       url.searchParams.set('userType', userType);
     }
     router.push(url.pathname + url.search);
+  }
+
+  if (!userType) {
+    return (
+        <div className="flex flex-col flex-1">
+            <main className="flex-grow container mx-auto p-4 md:p-8">
+                 <div className="space-y-2 mb-8">
+                    <Skeleton className="h-10 w-1/2" />
+                    <Skeleton className="h-6 w-1/3" />
+                </div>
+                 <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+                    {Array.from({length: 6}).map((_, i) => <Skeleton key={i} className="h-56 w-full" />)}
+                 </div>
+            </main>
+        </div>
+    )
   }
 
 
