@@ -70,7 +70,9 @@ export function AuthForm() {
         companyName: '',
         email: '',
         password: '',
-    }
+    },
+    // Reset form values when schema changes
+    key: `${userType}-${authMode}`,
   });
 
   const handleAuthSubmit = (data: any) => {
@@ -102,6 +104,11 @@ export function AuthForm() {
 
     }, 1000);
   };
+  
+  const handleTabChange = (value: string) => {
+    setUserType(value as UserType);
+    form.reset(); // Reset form on tab change
+  }
 
   const renderFarmerForm = () => (
     <>
@@ -161,36 +168,36 @@ export function AuthForm() {
   );
 
   return (
-    <>
     <Card className="bg-transparent border-0 shadow-none">
       <CardHeader className="text-center p-0 mb-4">
         <CardTitle className="text-3xl font-bold text-card-foreground">{authMode === 'login' ? T.loginTitle(T[userType]) : T.registerTitle(T[userType])}</CardTitle>
-        <CardDescription className="text-card-foreground/80">
-            <Tabs value={userType} onValueChange={(val) => setUserType(val as UserType)} className="w-full pt-4">
-                <TabsList className="grid w-full grid-cols-2">
-                    <TabsTrigger value="farmer">{T.farmer}</TabsTrigger>
-                    <TabsTrigger value="company">{T.company}</TabsTrigger>
-                </TabsList>
-            </Tabs>
-        </CardDescription>
       </CardHeader>
       <CardContent className="p-0">
         <Form {...form}>
-          <form onSubmit={form.handleSubmit(handleAuthSubmit)} className="space-y-4">
-            {userType === 'farmer' ? renderFarmerForm() : renderCompanyForm()}
-            
-            <Button type="submit" className="w-full" disabled={isSubmitting}>
-              {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              {authMode === 'login' ? T.login : T.register}
-            </Button>
-          </form>
+            <form onSubmit={form.handleSubmit(handleAuthSubmit)}>
+                <Tabs value={userType} onValueChange={handleTabChange} className="w-full">
+                    <TabsList className="grid w-full grid-cols-2">
+                        <TabsTrigger value="farmer">{T.farmer}</TabsTrigger>
+                        <TabsTrigger value="company">{T.company}</TabsTrigger>
+                    </TabsList>
+                    <TabsContent value="farmer" className="space-y-4 pt-4">
+                        {renderFarmerForm()}
+                    </TabsContent>
+                    <TabsContent value="company" className="space-y-4 pt-4">
+                        {renderCompanyForm()}
+                    </TabsContent>
+                </Tabs>
+                
+                <Button type="submit" className="w-full mt-4" disabled={isSubmitting}>
+                    {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                    {authMode === 'login' ? T.login : T.register}
+                </Button>
+            </form>
         </Form>
-        <Button variant="link" onClick={() => setAuthMode(authMode === 'login' ? 'register' : 'login')} className="w-full mt-4 text-card-foreground/80">
+        <Button variant="link" onClick={() => setAuthMode(authMode === 'login' ? 'register' : 'login')} className="w-full mt-2 text-card-foreground/80">
           {authMode === 'login' ? `${T.register}...` : `${T.login}...`}
         </Button>
       </CardContent>
     </Card>
-    </>
   );
 }
-
