@@ -236,33 +236,35 @@ export function AIAssistant() {
             </h2>
         </header>
 
-        <ScrollArea className="flex-1 p-4" viewportRef={viewportRef}>
-             <div className="space-y-4">
-                {messages.map((msg, index) => (
-                    <div key={index} className={`flex ${msg.type === 'user' ? 'justify-end' : 'justify-start'}`}>
-                        {msg.type === 'remedy' ? (
-                            <div className="w-full">
-                                <RemedyDisplay {...(msg.content as RemedyDisplayProps)} />
-                            </div>
-                        ) : (
-                            <div className={`rounded-lg px-4 py-2 max-w-[90%] break-words ${msg.type === 'user' ? 'bg-primary text-primary-foreground' : 'bg-muted'}`}>
-                                {typeof msg.content === 'string' && msg.content}
-                            </div>
-                        )}
-                    </div>
-                ))}
-                {isLoading && (
-                    <div className="flex justify-start">
-                         <div className="rounded-lg px-4 py-2 bg-muted flex items-center gap-2">
-                            <Loader2 className="h-4 w-4 animate-spin"/>
-                            <span>{currentUiText.thinking}</span>
+        <div className="flex-1 overflow-hidden">
+            <ScrollArea className="h-full p-4" viewportRef={viewportRef}>
+                <div className="space-y-4">
+                    {messages.map((msg, index) => (
+                        <div key={index} className={`flex ${msg.type === 'user' ? 'justify-end' : 'justify-start'}`}>
+                            {msg.type === 'remedy' ? (
+                                <div className="w-full">
+                                    <RemedyDisplay {...(msg.content as RemedyDisplayProps)} />
+                                </div>
+                            ) : (
+                                <div className={`rounded-lg px-4 py-2 max-w-[90%] break-words ${msg.type === 'user' ? 'bg-primary text-primary-foreground' : 'bg-muted'}`}>
+                                    {typeof msg.content === 'string' && msg.content}
+                                </div>
+                            )}
                         </div>
-                    </div>
-                )}
-            </div>
-        </ScrollArea>
+                    ))}
+                    {isLoading && (
+                        <div className="flex justify-start">
+                            <div className="rounded-lg px-4 py-2 bg-muted flex items-center gap-2">
+                                <Loader2 className="h-4 w-4 animate-spin"/>
+                                <span>{currentUiText.thinking}</span>
+                            </div>
+                        </div>
+                    )}
+                </div>
+            </ScrollArea>
+        </div>
         
-        <div className="p-4 border-t bg-card">
+        <div className="p-4 border-t bg-card mt-auto">
             <form onSubmit={handleTextFormSubmit} className="relative">
                 <Textarea
                     placeholder={currentUiText.textareaPlaceholder}

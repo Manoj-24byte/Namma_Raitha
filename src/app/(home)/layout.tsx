@@ -23,7 +23,7 @@ export default function HomeLayout({
                     </Button>
                 </div>
             </DialogTrigger>
-            <DialogContent className="w-[90vw] max-w-[48rem] h-[80vh] p-0">
+            <DialogContent className="w-[90vw] max-w-[48rem] h-[80vh] p-0 flex flex-col">
                 <DialogHeader className="sr-only">
                   <DialogTitle>AI Assistant</DialogTitle>
                 </DialogHeader>
