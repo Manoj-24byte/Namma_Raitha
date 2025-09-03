@@ -138,7 +138,7 @@ export function AuthForm() {
                     <FormItem><FormLabel>{T.aadhaar}</FormLabel><FormControl><Input type="text" {...field} /></FormControl><FormMessage /></FormItem>
                 )} />
                 <FormField control={form.control} name="phoneNumber" render={({ field }) => (
-                    <FormItem><FormLabel>{T.phone}</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+                    <FormItem><FormLabel>{T.phone}</FormLabel><FormControl><Input type="text" {...field} /></FormControl><FormMessage /></FormItem>
                 )} />
             </div>
              <FormField control={form.control} name="address" render={({ field }) => (
@@ -152,7 +152,7 @@ export function AuthForm() {
                     <FormItem><FormLabel>{T.state}</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
                 )} />
                  <FormField control={form.control} name="pincode" render={({ field }) => (
-                    <FormItem><FormLabel>{T.pincode}</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+                    <FormItem><FormLabel>{T.pincode}</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>
                 )} />
             </div>
             <FormField control={form.control} name="landSizeAcres" render={({ field }) => (
@@ -229,5 +229,3 @@ export function AuthForm() {
     </>
   );
 }
-
-    
