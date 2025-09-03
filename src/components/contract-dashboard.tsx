@@ -1,5 +1,4 @@
 
-
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -22,10 +21,18 @@ import { Textarea } from './ui/textarea';
 import { useLanguage } from '@/context/language-context';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
 
-const MOCK_USER = {
-  id: 'farmer-x',
-  name: 'Raju Kumar',
-  type: 'farmer' as 'farmer' | 'company'
+// Mock logged-in user data. In a real app, this would come from an auth context.
+const MOCK_USERS = {
+    farmer: {
+        id: 'farmer-x',
+        name: 'Raju Kumar',
+        type: 'farmer' as 'farmer' | 'company'
+    },
+    company: {
+        id: 'company-a',
+        name: 'FreshProduce Inc.',
+        type: 'company' as 'farmer' | 'company'
+    }
 };
 
 const contractSchema = z.object({
@@ -43,8 +50,12 @@ const contractSchema = z.object({
 
 type ContractFormData = z.infer<typeof contractSchema>;
 
-export function ContractDashboard() {
-  const [user, setUser] = useState(MOCK_USER);
+interface ContractDashboardProps {
+    userType: 'farmer' | 'company';
+}
+
+export function ContractDashboard({ userType }: ContractDashboardProps) {
+  const [user, setUser] = useState(MOCK_USERS[userType]);
   const [contracts, setContracts] = useState<Contract[]>([]);
   const [companies, setCompanies] = useState<Company[]>([]);
   const [farmers, setFarmers] = useState<Farmer[]>([]);
@@ -66,13 +77,13 @@ export function ContractDashboard() {
 
   const loadDashboardData = async () => {
     setIsLoading(true);
-    const userContracts = await fetchContractsForUser(user.id, user.type);
+    const loggedInUser = MOCK_USERS[userType];
+    setUser(loggedInUser);
+    
+    const userContracts = await fetchContractsForUser(loggedInUser.id, loggedInUser.type);
     setContracts(userContracts);
-    if (user.type === 'farmer') {
-        const availableCompanies = await fetchCompanies();
-        setCompanies(availableCompanies);
-    }
-    if (user.type === 'company') {
+    
+    if (loggedInUser.type === 'company') {
         const availableFarmers = await fetchFarmers();
         setFarmers(availableFarmers);
     }
@@ -80,23 +91,8 @@ export function ContractDashboard() {
   };
   
   useEffect(() => {
-    // This effect simulates login. In a real app, you'd get this from an auth context.
-    const userTypeFromSomewhere = 'farmer'; // or 'company'
-    const loggedInUser = userTypeFromSomewhere === 'farmer' ? {
-        id: 'farmer-x',
-        name: 'Raju Kumar',
-        type: 'farmer' as const
-    } : {
-        id: 'company-a',
-        name: 'FreshProduce Inc.',
-        type: 'company' as const
-    };
-    setUser(loggedInUser);
-  }, []);
-
-  useEffect(() => {
     loadDashboardData();
-  }, [user]);
+  }, [userType]);
 
   const handleProposeContract = () => {
     form.reset({
@@ -168,7 +164,7 @@ export function ContractDashboard() {
                                         <CardTitle className="text-lg">{contract.cropType}</CardTitle>
                                         <CardDescription>{T.with} {contract.companyName}</CardDescription>
                                     </div>
-                                    <Badge variant={contract.status === 'Active' ? 'default' : 'secondary'}>{contract.status}</Badge>
+                                    <Badge variant={contract.status === 'Active' ? 'default' : (contract.status === 'Rejected' ? 'destructive' : 'secondary')}>{contract.status}</Badge>
                                 </div>
                             </CardHeader>
                             <CardContent className="space-y-2 text-sm pt-4">
@@ -419,4 +415,3 @@ export function ContractDashboard() {
     </div>
   );
 }
-

@@ -1,25 +1,20 @@
+
 'use client';
 
 import { useState, useEffect } from "react";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { useRouter } from "next/navigation";
-import { BookOpen, FileText, MessageSquareText, Store, Wheat, SprayCan, Wrench, UserCog } from "lucide-react";
+import { BookOpen, FileText, MessageSquareText, Store, Wheat, SprayCan, Wrench, UserCog, Briefcase } from "lucide-react";
 
 type UserType = 'farmer' | 'company';
 
 export default function HomePage() {
   const router = useRouter();
+  // Simulate user type. In a real app, this would come from an auth context.
   const [userType, setUserType] = useState<UserType>('farmer');
 
-  useEffect(() => {
-    // If the user is a company, redirect them to the contracts page.
-    if (userType === 'company') {
-      router.push('/contracts');
-    }
-  }, [userType, router]);
-
-  const allFeatures = [
+  const farmerFeatures = [
     {
       title: "Marketplace",
       description: "Buy and sell agricultural products directly.",
@@ -36,7 +31,7 @@ export default function HomePage() {
       title: "Contract Farming",
       description: "Manage your farming contracts with companies.",
       icon: <FileText className="h-8 w-8 text-primary" />,
-      path: "/contracts",
+      path: `/contracts?userType=farmer`,
     },
     {
         title: "Fertilizers",
@@ -64,24 +59,35 @@ export default function HomePage() {
     },
   ];
 
-  // Only farmers will see the feature list on this page.
-  // Company users are redirected.
+  const companyFeatures = [
+    {
+      title: "Contract Dashboard",
+      description: "Manage and propose farming contracts with farmers.",
+      icon: <Briefcase className="h-8 w-8 text-primary" />,
+      path: `/contracts?userType=company`,
+    },
+    {
+      title: "Marketplace",
+      description: "Source products directly from farmers.",
+      icon: <Store className="h-8 w-8 text-primary" />,
+      path: "/marketplace",
+    },
+    {
+      title: "Usage Guidelines",
+      description: "Review best practices for products.",
+      icon: <BookOpen className="h-8 w-8 text-primary" />,
+      path: "/guidelines",
+    },
+  ];
+
+
   const features = userType === 'farmer' 
-    ? allFeatures 
-    : [];
+    ? farmerFeatures 
+    : companyFeatures;
 
   const toggleUserType = () => {
     setUserType(current => current === 'farmer' ? 'company' : 'farmer');
   };
-  
-  // Display a loading/redirecting message for company users.
-  if (userType === 'company') {
-    return (
-        <div className="flex flex-col flex-1 items-center justify-center">
-            <p>Redirecting to your dashboard...</p>
-        </div>
-    )
-  }
 
   return (
     <div className="flex flex-col flex-1">
@@ -93,7 +99,8 @@ export default function HomePage() {
                   You are logged in as a <span className="font-bold text-primary">{userType}</span>. Select a feature to get started.
                 </p>
             </div>
-            <Button onClick={toggleUserType} variant="outline">
+            {/* This toggle is for demo purposes to simulate switching between user types */}
+            <Button onClick={toggleUserType} variant="outline" title="This is for demo purposes">
               <UserCog className="mr-2 h-4 w-4" />
               Switch to {userType === 'farmer' ? 'Company' : 'Farmer'} View
             </Button>
