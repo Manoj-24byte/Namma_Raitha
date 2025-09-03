@@ -2,14 +2,22 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { z } from 'zod';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Separator } from '@/components/ui/separator';
-import { Fingerprint, Languages, Lock, Moon, Palette, Pencil, Sun, User, Building, MapPin } from 'lucide-react';
+import { Fingerprint, Languages, Lock, Moon, Palette, Pencil, Sun, User, Building, MapPin, Loader2 } from 'lucide-react';
 import { Switch } from './ui/switch';
 import { Label } from './ui/label';
 import { Skeleton } from './ui/skeleton';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogClose, DialogTrigger } from '@/components/ui/dialog';
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
+import { Input } from './ui/input';
+import { useToast } from '@/hooks/use-toast';
+
 
 interface UserData {
     name: string;
@@ -19,26 +27,91 @@ interface UserData {
     state?: string;
     address?: string;
     avatar?: string;
+    // Add all fields from register schemas to be safe
+    aadhaarNumber?: string;
+    phoneNumber?: string;
+    pincode?: string;
+    landSizeAcres?: number;
+    companyName?: string;
 }
+
+const farmerEditSchema = z.object({
+    name: z.string().min(1, "Name is required"),
+    phoneNumber: z.string().min(10, "Phone number is required"),
+    address: z.string().min(1, "Address is required"),
+    city: z.string().min(1, "City is required"),
+    state: z.string().min(1, "State is required"),
+    pincode: z.string().length(6, "Pincode must be 6 digits"),
+});
+
+const companyEditSchema = z.object({
+    companyName: z.string().min(1, "Company name is required"),
+    email: z.string().email(),
+});
 
 export function UserProfile() {
     const [user, setUser] = useState<UserData | null>(null);
+    const [isDialogOpen, setIsDialogOpen] = useState(false);
+    const { toast } = useToast();
 
-    useEffect(() => {
+    const formSchema = user?.role === 'farmer' ? farmerEditSchema : companyEditSchema;
+
+    const form = useForm({
+        resolver: zodResolver(formSchema),
+    });
+
+    const loadUser = () => {
         const storedUser = localStorage.getItem('loggedInUser');
         if (storedUser) {
             const parsedUser = JSON.parse(storedUser);
-            setUser({
+            const userData = {
                 name: parsedUser.name || parsedUser.companyName,
                 email: parsedUser.email,
                 role: parsedUser.role,
                 city: parsedUser.city,
                 state: parsedUser.state,
                 address: parsedUser.address,
+                aadhaarNumber: parsedUser.aadhaarNumber,
+                phoneNumber: parsedUser.phoneNumber,
+                pincode: parsedUser.pincode,
+                landSizeAcres: parsedUser.landSizeAcres,
+                companyName: parsedUser.companyName,
                 avatar: `https://github.com/shadcn.png` // Mock avatar
+            };
+            setUser(userData);
+            form.reset(userData.role === 'farmer' ? {
+                name: userData.name,
+                phoneNumber: userData.phoneNumber,
+                address: userData.address,
+                city: userData.city,
+                state: userData.state,
+                pincode: userData.pincode
+            } : {
+                companyName: userData.companyName,
+                email: userData.email
             });
         }
+    }
+
+    useEffect(() => {
+        loadUser();
     }, []);
+
+    const handleUpdateProfile = (data: any) => {
+        const storedUser = JSON.parse(localStorage.getItem('loggedInUser') || '{}');
+        const updatedData = { ...storedUser, ...data };
+        if (data.companyName) {
+            updatedData.name = data.companyName;
+        }
+
+        localStorage.setItem('loggedInUser', JSON.stringify(updatedData));
+        loadUser(); // Reload user data to update UI
+        setIsDialogOpen(false);
+        toast({
+            title: 'Profile Updated',
+            description: 'Your profile information has been successfully updated.',
+        });
+    }
 
     if (!user) {
         return (
@@ -58,6 +131,44 @@ export function UserProfile() {
              </div>
         )
     }
+
+  const renderFarmerEditForm = () => (
+     <div className="space-y-4">
+        <FormField control={form.control} name="name" render={({ field }) => (
+            <FormItem><FormLabel>Full Name</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+        )} />
+        <FormField control={form.control} name="phoneNumber" render={({ field }) => (
+            <FormItem><FormLabel>WhatsApp Phone Number</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+        )} />
+        <FormField control={form.control} name="address" render={({ field }) => (
+            <FormItem><FormLabel>Address</FormLabel><FormControl><Input {...field} placeholder="Street, Village/Town" /></FormControl><FormMessage /></FormItem>
+        )} />
+        <div className="grid grid-cols-2 gap-4">
+            <FormField control={form.control} name="city" render={({ field }) => (
+                <FormItem><FormLabel>City</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+            )} />
+            <FormField control={form.control} name="state" render={({ field }) => (
+                <FormItem><FormLabel>State</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+            )} />
+        </div>
+         <FormField control={form.control} name="pincode" render={({ field }) => (
+            <FormItem><FormLabel>Pincode</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+        )} />
+    </div>
+  );
+
+  const renderCompanyEditForm = () => (
+    <div className="space-y-4">
+        <FormField control={form.control} name="companyName" render={({ field }) => (
+            <FormItem><FormLabel>Company Name</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+        )} />
+        <FormField control={form.control} name="email" render={({ field }) => (
+            <FormItem><FormLabel>Email</FormLabel><FormControl><Input type="email" {...field} /></FormControl><FormMessage /></FormItem>
+        )} />
+    </div>
+  );
+
+
   return (
     <div className="space-y-8">
       {/* Profile Header */}
@@ -73,10 +184,38 @@ export function UserProfile() {
             {user.role}
           </p>
         </div>
-        <Button variant="outline" className="sm:ml-auto">
-          <Pencil className="mr-2 h-4 w-4" />
-          Edit Profile
-        </Button>
+        
+        <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+            <DialogTrigger asChild>
+                <Button variant="outline" className="sm:ml-auto">
+                    <Pencil className="mr-2 h-4 w-4" />
+                    Edit Profile
+                </Button>
+            </DialogTrigger>
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle>Edit Profile</DialogTitle>
+                    <DialogDescription>
+                        Make changes to your profile here. Click save when you're done.
+                    </DialogDescription>
+                </DialogHeader>
+                <Form {...form}>
+                    <form onSubmit={form.handleSubmit(handleUpdateProfile)} className="space-y-4 py-4">
+                        {user.role === 'farmer' ? renderFarmerEditForm() : renderCompanyEditForm()}
+                        
+                        <DialogFooter>
+                            <DialogClose asChild>
+                                <Button type="button" variant="ghost">Cancel</Button>
+                            </DialogClose>
+                            <Button type="submit" disabled={form.formState.isSubmitting}>
+                                {form.formState.isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                                Save Changes
+                            </Button>
+                        </DialogFooter>
+                    </form>
+                </Form>
+            </DialogContent>
+        </Dialog>
       </div>
 
       <Separator />
