@@ -1,24 +1,63 @@
 
 'use client';
 
+import { useState, useEffect } from 'react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Separator } from '@/components/ui/separator';
-import { Fingerprint, Languages, Lock, Moon, Palette, Pencil, Sun, User } from 'lucide-react';
+import { Fingerprint, Languages, Lock, Moon, Palette, Pencil, Sun, User, Building, MapPin } from 'lucide-react';
 import { Switch } from './ui/switch';
 import { Label } from './ui/label';
+import { Skeleton } from './ui/skeleton';
 
-// Mock user data - in a real app, this would come from an auth context
-const user = {
-  name: 'Raju Kumar',
-  email: 'raju.k@example.com',
-  role: 'Farmer',
-  avatar: 'https://github.com/shadcn.png',
-  location: 'Mysuru, Karnataka',
-};
+interface UserData {
+    name: string;
+    email: string;
+    role: 'farmer' | 'company';
+    city?: string;
+    state?: string;
+    address?: string;
+    avatar?: string;
+}
 
 export function UserProfile() {
+    const [user, setUser] = useState<UserData | null>(null);
+
+    useEffect(() => {
+        const storedUser = localStorage.getItem('loggedInUser');
+        if (storedUser) {
+            const parsedUser = JSON.parse(storedUser);
+            setUser({
+                name: parsedUser.name || parsedUser.companyName,
+                email: parsedUser.email,
+                role: parsedUser.role,
+                city: parsedUser.city,
+                state: parsedUser.state,
+                address: parsedUser.address,
+                avatar: `https://github.com/shadcn.png` // Mock avatar
+            });
+        }
+    }, []);
+
+    if (!user) {
+        return (
+             <div className="space-y-8">
+                <div className="flex flex-col sm:flex-row items-center gap-6">
+                    <Skeleton className="h-24 w-24 rounded-full" />
+                    <div className="space-y-2">
+                        <Skeleton className="h-8 w-48" />
+                        <Skeleton className="h-6 w-32" />
+                    </div>
+                </div>
+                 <Separator />
+                 <Card>
+                    <CardHeader><CardTitle>Loading Profile...</CardTitle></CardHeader>
+                    <CardContent><Skeleton className="h-20 w-full" /></CardContent>
+                 </Card>
+             </div>
+        )
+    }
   return (
     <div className="space-y-8">
       {/* Profile Header */}
@@ -29,7 +68,10 @@ export function UserProfile() {
         </Avatar>
         <div className="text-center sm:text-left">
           <h1 className="text-3xl font-bold">{user.name}</h1>
-          <p className="text-muted-foreground">{user.role}</p>
+          <p className="text-muted-foreground capitalize flex items-center gap-2">
+            {user.role === 'farmer' ? <User className="h-4 w-4" /> : <Building className="h-4 w-4" />}
+            {user.role}
+          </p>
         </div>
         <Button variant="outline" className="sm:ml-auto">
           <Pencil className="mr-2 h-4 w-4" />
@@ -49,17 +91,23 @@ export function UserProfile() {
             </CardHeader>
             <CardContent className="space-y-4 text-sm">
                 <div>
-                    <Label className="text-xs text-muted-foreground">Full Name</Label>
+                    <Label className="text-xs text-muted-foreground">
+                        {user.role === 'farmer' ? 'Full Name' : 'Company Name'}
+                    </Label>
                     <p>{user.name}</p>
                 </div>
-                 <div>
-                    <Label className="text-xs text-muted-foreground">Email</Label>
-                    <p>{user.email}</p>
-                </div>
-                 <div>
-                    <Label className="text-xs text-muted-foreground">Location</Label>
-                    <p>{user.location}</p>
-                </div>
+                {user.email && (
+                     <div>
+                        <Label className="text-xs text-muted-foreground">Email</Label>
+                        <p>{user.email}</p>
+                    </div>
+                )}
+                {user.address && user.city && (
+                     <div>
+                        <Label className="text-xs text-muted-foreground">Location</Label>
+                        <p>{user.address}, {user.city}, {user.state}</p>
+                    </div>
+                )}
             </CardContent>
           </Card>
         </div>
@@ -125,3 +173,5 @@ export function UserProfile() {
     </div>
   );
 }
+
+    

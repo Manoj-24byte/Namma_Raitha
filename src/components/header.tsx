@@ -28,6 +28,9 @@ export function Header() {
   const currentUiText = getUiText();
   
   const handleLogout = () => {
+    if (typeof window !== 'undefined') {
+        localStorage.removeItem('loggedInUser');
+    }
     router.push('/');
   };
 
@@ -90,3 +93,5 @@ export function Header() {
     </header>
   );
 }
+
+    

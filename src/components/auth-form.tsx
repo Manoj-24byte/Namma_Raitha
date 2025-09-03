@@ -93,11 +93,23 @@ export function AuthForm() {
         if (otp === '123456') {
             setIsOtpOpen(false);
             setOtp('');
+
+            // Store user data in localStorage to simulate session
+            const userData = {
+                ...form.getValues(),
+                role: userType,
+                name: userType === 'farmer' ? form.getValues().name : form.getValues().companyName
+            };
+            if (typeof window !== 'undefined') {
+                localStorage.setItem('loggedInUser', JSON.stringify(userData));
+            }
+            
             form.reset();
             toast({
                 title: authMode === 'login' ? T.loginSuccess : T.regSuccess,
                 description: authMode === 'login' ? T.loginSuccessDesc : T.regSuccessDesc,
             });
+
             // Redirect on successful login/registration with userType
             window.location.href = `/home?userType=${userType}`;
         } else {
@@ -217,3 +229,5 @@ export function AuthForm() {
     </>
   );
 }
+
+    
