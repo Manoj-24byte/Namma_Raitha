@@ -98,8 +98,8 @@ export function AuthForm() {
                 title: authMode === 'login' ? T.loginSuccess : T.regSuccess,
                 description: authMode === 'login' ? T.loginSuccessDesc : T.regSuccessDesc,
             });
-            // Redirect on successful login/registration
-            window.location.href = '/home';
+            // Redirect on successful login/registration with userType
+            window.location.href = `/home?userType=${userType}`;
         } else {
             toast({
                 variant: 'destructive',
@@ -123,7 +123,7 @@ export function AuthForm() {
             )} />
             <div className="grid grid-cols-2 gap-4">
                 <FormField control={form.control} name="aadhaarNumber" render={({ field }) => (
-                    <FormItem><FormLabel>{T.aadhaar}</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+                    <FormItem><FormLabel>{T.aadhaar}</FormLabel><FormControl><Input type="text" {...field} /></FormControl><FormMessage /></FormItem>
                 )} />
                 <FormField control={form.control} name="phoneNumber" render={({ field }) => (
                     <FormItem><FormLabel>{T.phone}</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>

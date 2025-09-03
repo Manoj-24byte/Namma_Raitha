@@ -1,19 +1,17 @@
 
 'use client';
 
-import { useState } from "react";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { BookOpen, FileText, MessageSquareText, Store, Wheat, SprayCan, Wrench, Briefcase } from "lucide-react";
 
 type UserType = 'farmer' | 'company';
 
 export default function HomePage() {
   const router = useRouter();
-  // For this view, we assume the user is a farmer.
-  // The company view for contracts is accessed via its own flow.
-  const userType: UserType = 'farmer';
+  const searchParams = useSearchParams();
+  const userType: UserType = (searchParams.get('userType') as UserType) || 'farmer';
 
   const farmerFeatures = [
     {
@@ -87,6 +85,15 @@ export default function HomePage() {
     ? farmerFeatures 
     : companyFeatures;
 
+  const handleNavigate = (path: string) => {
+    // Ensure userType is persisted in navigation to other pages if needed
+    const url = new URL(path, window.location.origin);
+    if (!url.searchParams.has('userType')) {
+      url.searchParams.set('userType', userType);
+    }
+    router.push(url.pathname + url.search);
+  }
+
 
   return (
     <div className="flex flex-col flex-1">
@@ -95,7 +102,7 @@ export default function HomePage() {
             <div className="space-y-2">
                 <h1 className="text-3xl font-bold tracking-tight">Welcome to Namma Raitha</h1>
                 <p className="text-muted-foreground">
-                  You are logged in as a <span className="font-bold text-primary">farmer</span>. Select a feature to get started.
+                  You are logged in as a <span className="font-bold text-primary">{userType}</span>. Select a feature to get started.
                 </p>
             </div>
         </div>
@@ -112,7 +119,7 @@ export default function HomePage() {
                         </div>
                     </CardHeader>
                     <CardContent className="flex-grow flex items-end">
-                        <Button className="w-full" onClick={() => router.push(feature.path)}>
+                        <Button className="w-full" onClick={() => handleNavigate(feature.path)}>
                             Go to {feature.title}
                         </Button>
                     </CardContent>
