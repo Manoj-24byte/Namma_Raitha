@@ -114,7 +114,7 @@ export function AuthForm() {
     <>
       {authMode === 'login' ? (
          <FormField control={form.control} name="aadhaarNumber" render={({ field }) => (
-            <FormItem><FormLabel>{T.aadhaar}</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+            <FormItem><FormLabel>{T.aadhaar}</FormLabel><FormControl><Input type="text" {...field} /></FormControl><FormMessage /></FormItem>
         )} />
       ) : (
         <div className="space-y-4">
