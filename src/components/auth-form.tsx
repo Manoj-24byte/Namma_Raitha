@@ -380,5 +380,3 @@ export function AuthForm() {
     </Card>
   );
 }
-
-    
