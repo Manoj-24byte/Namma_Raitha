@@ -13,6 +13,7 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '
 import { useLanguage } from '@/context/language-context';
 import { useToast } from '@/hooks/use-toast';
 import { Loader2 } from 'lucide-react';
+import { Skeleton } from './ui/skeleton';
 
 const farmerLoginSchema = z.object({
   aadhaarNumber: z.string().length(12, "Aadhaar must be 12 digits"),
@@ -46,6 +47,11 @@ export function AuthForm() {
   const [userType, setUserType] = useState<UserType>('farmer');
   const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isMounted, setIsMounted] = useState(false);
+
+  useEffect(() => {
+    setIsMounted(true);
+  }, []);
 
   const currentUiText = getUiText();
   const T = currentUiText.auth;
@@ -57,7 +63,6 @@ export function AuthForm() {
   const form = useForm({
     resolver: zodResolver(formSchema),
     defaultValues: {
-        // Farmer fields
         name: '',
         aadhaarNumber: '',
         phoneNumber: '',
@@ -66,7 +71,6 @@ export function AuthForm() {
         state: '',
         pincode: '',
         landSizeAcres: 0,
-        // Company fields
         companyName: '',
         email: '',
         password: '',
@@ -94,11 +98,8 @@ export function AuthForm() {
     setIsSubmitting(true);
     console.log('Auth attempt:', { userType, authMode, data });
 
-    // Simulate network delay
     setTimeout(() => {
         setIsSubmitting(false);
-
-        // Store user data in localStorage to simulate session
         const userData = {
             ...form.getValues(),
             role: userType,
@@ -113,10 +114,7 @@ export function AuthForm() {
             title: authMode === 'login' ? T.loginSuccess : T.regSuccess,
             description: authMode === 'login' ? T.loginSuccessDesc : T.regSuccessDesc,
         });
-
-        // Redirect on successful login/registration
         window.location.href = `/home`;
-
     }, 1000);
   };
   
@@ -131,6 +129,7 @@ export function AuthForm() {
             <FormItem><FormLabel>{T.aadhaar}</FormLabel><FormControl><Input type="text" {...field} /></FormControl><FormMessage /></FormItem>
         )} />
       ) : (
+        <>
         <div className="space-y-4">
             <FormField control={form.control} name="name" render={({ field }) => (
                 <FormItem><FormLabel>{T.fullName}</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
@@ -161,6 +160,7 @@ export function AuthForm() {
                 <FormItem><FormLabel>{T.landSize}</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>
             )} />
         </div>
+        </>
       )}
     </>
   );
@@ -180,6 +180,23 @@ export function AuthForm() {
         )} />
     </div>
   );
+  
+  if (!isMounted) {
+    return (
+        <Card className="bg-transparent border-0 shadow-none">
+            <CardHeader className="text-center p-0 mb-4">
+                 <Skeleton className="h-8 w-3/4 mx-auto" />
+            </CardHeader>
+            <CardContent className="p-0 space-y-4">
+                <Skeleton className="h-10 w-full" />
+                <Skeleton className="h-20 w-full" />
+                <Skeleton className="h-10 w-full" />
+                <Skeleton className="h-6 w-full" />
+            </CardContent>
+        </Card>
+    )
+  }
+
 
   return (
     <Card className="bg-transparent border-0 shadow-none">
@@ -215,3 +232,5 @@ export function AuthForm() {
     </Card>
   );
 }
+
+    
