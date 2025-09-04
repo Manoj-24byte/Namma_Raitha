@@ -96,25 +96,67 @@ export function AuthForm() {
 
   const handleAuthSubmit = (data: any) => {
     setIsSubmitting(true);
-    console.log('Auth attempt:', { userType, authMode, data });
-
+    
+    // Simulate DB interaction with a short delay
     setTimeout(() => {
-        setIsSubmitting(false);
-        const userData = {
-            ...form.getValues(),
-            role: userType,
-            name: userType === 'farmer' ? form.getValues().name : form.getValues().companyName
-        };
-        if (typeof window !== 'undefined') {
-            localStorage.setItem('loggedInUser', JSON.stringify(userData));
+        const userDbString = localStorage.getItem('user_database');
+        const userDb = userDbString ? JSON.parse(userDbString) : [];
+
+        if (authMode === 'register') {
+            const identifier = userType === 'farmer' ? data.aadhaarNumber : data.email;
+            const userExists = userDb.some(u => u.identifier === identifier && u.role === userType);
+
+            if (userExists) {
+                toast({
+                    variant: 'destructive',
+                    title: 'Registration Failed',
+                    description: 'A user with these details already exists.',
+                });
+            } else {
+                const newUser = {
+                    ...data,
+                    role: userType,
+                    identifier: identifier,
+                    name: userType === 'farmer' ? data.name : data.companyName,
+                };
+                userDb.push(newUser);
+                localStorage.setItem('user_database', JSON.stringify(userDb));
+                toast({
+                    title: T.regSuccess,
+                    description: "You can now log in with your credentials.",
+                });
+                setAuthMode('login'); // Switch to login view
+            }
+        } else { // Login mode
+             const identifier = userType === 'farmer' ? data.aadhaarNumber : data.email;
+             const foundUser = userDb.find(u => u.identifier === identifier && u.role === userType);
+
+             if (foundUser) {
+                 // For company, also check password. For farmer, Aadhaar is enough.
+                 if (userType === 'company' && foundUser.password !== data.password) {
+                     toast({
+                        variant: 'destructive',
+                        title: 'Login Failed',
+                        description: 'Invalid email or password.',
+                    });
+                 } else {
+                    localStorage.setItem('loggedInUser', JSON.stringify(foundUser));
+                    toast({
+                        title: T.loginSuccess,
+                        description: T.loginSuccessDesc,
+                    });
+                    window.location.href = `/home`;
+                 }
+             } else {
+                 toast({
+                    variant: 'destructive',
+                    title: 'Login Failed',
+                    description: 'User not found. Please register first.',
+                 });
+             }
         }
-        
-        form.reset();
-        toast({
-            title: authMode === 'login' ? T.loginSuccess : T.regSuccess,
-            description: authMode === 'login' ? T.loginSuccessDesc : T.regSuccessDesc,
-        });
-        window.location.href = `/home`;
+
+        setIsSubmitting(false);
     }, 1000);
   };
   
@@ -232,5 +274,3 @@ export function AuthForm() {
     </Card>
   );
 }
-
-    
