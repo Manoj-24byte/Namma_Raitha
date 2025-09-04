@@ -38,6 +38,10 @@ const companyRegisterSchema = z.object({
     email: z.string().email(),
     password: z.string().min(8, "Password must be at least 8 characters"),
 });
+const otpSchema = z.object({
+    otp: z.string().length(6, "OTP must be 6 digits."),
+});
+
 
 type UserType = 'farmer' | 'company';
 
@@ -48,6 +52,8 @@ export function AuthForm() {
   const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isMounted, setIsMounted] = useState(false);
+  const [showOtpView, setShowOtpView] = useState(false);
+  const [pendingFarmerData, setPendingFarmerData] = useState<any>(null);
 
   useEffect(() => {
     setIsMounted(true);
@@ -56,9 +62,11 @@ export function AuthForm() {
   const currentUiText = getUiText();
   const T = currentUiText.auth;
   
-  const formSchema = userType === 'farmer' 
-    ? (authMode === 'login' ? farmerLoginSchema : farmerRegisterSchema) 
-    : (authMode === 'login' ? companyLoginSchema : companyRegisterSchema);
+  const formSchema = showOtpView
+    ? otpSchema
+    : userType === 'farmer' 
+        ? (authMode === 'login' ? farmerLoginSchema : farmerRegisterSchema) 
+        : (authMode === 'login' ? companyLoginSchema : companyRegisterSchema);
     
   const form = useForm({
     resolver: zodResolver(formSchema),
@@ -74,37 +82,95 @@ export function AuthForm() {
         companyName: '',
         email: '',
         password: '',
+        otp: '',
     },
   });
 
   useEffect(() => {
-    form.reset({
-        name: '',
-        aadhaarNumber: '',
-        phoneNumber: '',
-        address: '',
-        city: '',
-        state: '',
-        pincode: '',
-        landSizeAcres: 0,
-        companyName: '',
-        email: '',
-        password: '',
-    });
+    form.reset();
   }, [userType, authMode, form]);
+
+  const handleFarmerRegistration = (data: any) => {
+    const userDbString = localStorage.getItem('user_database');
+    const userDb = userDbString ? JSON.parse(userDbString) : [];
+    const userExists = userDb.some(u => u.identifier === data.aadhaarNumber && u.role === 'farmer');
+
+    if (userExists) {
+        toast({
+            variant: 'destructive',
+            title: 'Registration Failed',
+            description: 'A user with this Aadhaar number already exists.',
+        });
+        return;
+    }
+    
+    // Store pending data and show OTP view
+    setPendingFarmerData(data);
+    setShowOtpView(true);
+    form.reset({ otp: '' });
+    toast({
+      title: T.otpSent,
+      description: T.otpSentDesc,
+    });
+  };
+
+  const handleOtpVerification = (data: { otp: string }) => {
+    setIsSubmitting(true);
+    setTimeout(() => {
+        // Simulate OTP check. Any 6-digit number is fine for now.
+        if (data.otp && pendingFarmerData) {
+            const userDbString = localStorage.getItem('user_database');
+            const userDb = userDbString ? JSON.parse(userDbString) : [];
+
+            const newUser = {
+                ...pendingFarmerData,
+                role: 'farmer',
+                identifier: pendingFarmerData.aadhaarNumber,
+                name: pendingFarmerData.name,
+            };
+            userDb.push(newUser);
+            localStorage.setItem('user_database', JSON.stringify(userDb));
+
+            toast({
+                title: T.regSuccess,
+                description: T.regSuccessDesc,
+            });
+
+            // Reset state
+            setAuthMode('login');
+            setShowOtpView(false);
+            setPendingFarmerData(null);
+            form.reset();
+
+        } else {
+            toast({
+                variant: 'destructive',
+                title: T.error,
+                description: T.invalidOtp,
+            });
+        }
+        setIsSubmitting(false);
+    }, 1000);
+  }
 
 
   const handleAuthSubmit = (data: any) => {
     setIsSubmitting(true);
     
-    // Simulate DB interaction with a short delay
+    // Farmer registration is a multi-step process
+    if (authMode === 'register' && userType === 'farmer') {
+        handleFarmerRegistration(data);
+        setIsSubmitting(false);
+        return;
+    }
+
     setTimeout(() => {
         const userDbString = localStorage.getItem('user_database');
         const userDb = userDbString ? JSON.parse(userDbString) : [];
 
-        if (authMode === 'register') {
-            const identifier = userType === 'farmer' ? data.aadhaarNumber : data.email;
-            const userExists = userDb.some(u => u.identifier === identifier && u.role === userType);
+        if (authMode === 'register') { // Company registration
+            const identifier = data.email;
+            const userExists = userDb.some(u => u.identifier === identifier && u.role === 'company');
 
             if (userExists) {
                 toast({
@@ -115,9 +181,9 @@ export function AuthForm() {
             } else {
                 const newUser = {
                     ...data,
-                    role: userType,
+                    role: 'company',
                     identifier: identifier,
-                    name: userType === 'farmer' ? data.name : data.companyName,
+                    name: data.companyName,
                 };
                 userDb.push(newUser);
                 localStorage.setItem('user_database', JSON.stringify(userDb));
@@ -127,7 +193,7 @@ export function AuthForm() {
                 });
                 setAuthMode('login'); // Switch to login view
             }
-        } else { // Login mode
+        } else { // Login mode (both farmer and company)
              const identifier = userType === 'farmer' ? data.aadhaarNumber : data.email;
              const foundUser = userDb.find(u => u.identifier === identifier && u.role === userType);
 
@@ -162,6 +228,12 @@ export function AuthForm() {
   
   const handleTabChange = (value: string) => {
     setUserType(value as UserType);
+    setShowOtpView(false); // Ensure OTP view is hidden when switching tabs
+  }
+  
+  const toggleAuthMode = () => {
+    setAuthMode(authMode === 'login' ? 'register' : 'login');
+    setShowOtpView(false);
   }
 
   const renderFarmerForm = () => (
@@ -222,6 +294,24 @@ export function AuthForm() {
         )} />
     </div>
   );
+
+  const renderOtpForm = () => (
+    <div className="space-y-4">
+        <FormField
+            control={form.control}
+            name="otp"
+            render={({ field }) => (
+                <FormItem>
+                    <FormLabel>{T.otpInput}</FormLabel>
+                    <FormControl>
+                        <Input {...field} placeholder="______" className="text-center tracking-[1em]" />
+                    </FormControl>
+                    <FormMessage />
+                </FormItem>
+            )}
+        />
+    </div>
+  );
   
   if (!isMounted) {
     return (
@@ -239,38 +329,56 @@ export function AuthForm() {
     )
   }
 
+  const getTitle = () => {
+    if (showOtpView) return T.otpTitle;
+    return authMode === 'login' ? T.loginTitle(T[userType]) : T.registerTitle(T[userType]);
+  };
+
+  const getButtonText = () => {
+    if (showOtpView) return T.verify;
+    return authMode === 'login' ? T.login : T.register;
+  };
 
   return (
     <Card className="bg-transparent border-0 shadow-none">
       <CardHeader className="text-center p-0 mb-4">
-        <CardTitle className="text-3xl font-bold text-card-foreground">{authMode === 'login' ? T.loginTitle(T[userType]) : T.registerTitle(T[userType])}</CardTitle>
+        <CardTitle className="text-3xl font-bold text-card-foreground">{getTitle()}</CardTitle>
+        {showOtpView && <CardDescription>{T.otpDescription}</CardDescription>}
       </CardHeader>
       <CardContent className="p-0">
         <Form {...form}>
-            <form onSubmit={form.handleSubmit(handleAuthSubmit)}>
-                <Tabs value={userType} onValueChange={handleTabChange} className="w-full">
-                    <TabsList className="grid w-full grid-cols-2">
-                        <TabsTrigger value="farmer">{T.farmer}</TabsTrigger>
-                        <TabsTrigger value="company">{T.company}</TabsTrigger>
-                    </TabsList>
-                    <TabsContent value="farmer" className="space-y-4 pt-4">
-                        {renderFarmerForm()}
-                    </TabsContent>
-                    <TabsContent value="company" className="space-y-4 pt-4">
-                        {renderCompanyForm()}
-                    </TabsContent>
-                </Tabs>
+            <form onSubmit={form.handleSubmit(showOtpView ? handleOtpVerification : handleAuthSubmit)}>
+                {!showOtpView ? (
+                    <Tabs value={userType} onValueChange={handleTabChange} className="w-full">
+                        <TabsList className="grid w-full grid-cols-2">
+                            <TabsTrigger value="farmer">{T.farmer}</TabsTrigger>
+                            <TabsTrigger value="company">{T.company}</TabsTrigger>
+                        </TabsList>
+                        <TabsContent value="farmer" className="space-y-4 pt-4">
+                            {renderFarmerForm()}
+                        </TabsContent>
+                        <TabsContent value="company" className="space-y-4 pt-4">
+                            {renderCompanyForm()}
+                        </TabsContent>
+                    </Tabs>
+                ) : (
+                    <div className="pt-4">{renderOtpForm()}</div>
+                )}
                 
                 <Button type="submit" className="w-full mt-4" disabled={isSubmitting}>
                     {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                    {authMode === 'login' ? T.login : T.register}
+                    {isSubmitting ? T.verifying : getButtonText()}
                 </Button>
             </form>
         </Form>
-        <Button variant="link" onClick={() => setAuthMode(authMode === 'login' ? 'register' : 'login')} className="w-full mt-2 text-card-foreground/80">
-          {authMode === 'login' ? `${T.register}...` : `${T.login}...`}
-        </Button>
+        {!showOtpView && (
+             <Button variant="link" onClick={toggleAuthMode} className="w-full mt-2 text-card-foreground/80">
+                {authMode === 'login' ? `${T.register}...` : `${T.login}...`}
+             </Button>
+        )}
       </CardContent>
     </Card>
   );
 }
+
+    
