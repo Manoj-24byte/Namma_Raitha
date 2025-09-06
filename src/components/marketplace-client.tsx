@@ -15,7 +15,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { useToast } from '@/hooks/use-toast';
-import { PlusCircle, Loader2 } from 'lucide-react';
+import { PlusCircle, Loader2, Phone, MessageSquare } from 'lucide-react';
 import { Textarea } from './ui/textarea';
 import { useAuth } from '@/context/auth-context';
 
@@ -313,18 +313,30 @@ export function MarketplaceClient() {
                             <p className="text-muted-foreground">{selectedListing.sellerName}</p>
                         </div>
                         <div>
-                            <p className="font-semibold">Contact Number (WhatsApp)</p>
+                            <p className="font-semibold">Contact Number</p>
                             <p className="text-muted-foreground">{selectedListing.contactNumber}</p>
                         </div>
                         <div>
                             <p className="font-semibold">Listing Date</p>
                             <p className="text-muted-foreground">{new Date(selectedListing.dateAdded).toLocaleDateString()}</p>
                         </div>
+                        <div className="flex gap-4 pt-4">
+                            <Button asChild className="w-full">
+                                <a href={`tel:${selectedListing.contactNumber}`}>
+                                    <Phone className="mr-2" /> Call Farmer
+                                </a>
+                            </Button>
+                            <Button asChild variant="secondary" className="w-full">
+                                <a href={`https://wa.me/${selectedListing.contactNumber.replace('+', '')}`} target="_blank" rel="noopener noreferrer">
+                                    <MessageSquare className="mr-2" /> Message on WhatsApp
+                                </a>
+                            </Button>
+                        </div>
                     </div>
                 )}
                 <DialogFooter>
                     <DialogClose asChild>
-                        <Button>Close</Button>
+                        <Button variant="outline" className="w-full">Close</Button>
                     </DialogClose>
                 </DialogFooter>
             </DialogContent>
