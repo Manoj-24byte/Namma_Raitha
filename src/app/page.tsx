@@ -20,7 +20,7 @@ export default function LoginPage() {
       </main>
       <footer className="text-center p-4 text-sm text-white absolute bottom-0">
         <p>Namma Raitha | Secure Login</p>
-        <Link href="/admin" className="text-white hover:underline">
+        <Link href="/admin/login" className="text-white hover:underline">
             Admin Login
         </Link>
       </footer>

@@ -17,7 +17,7 @@ export function AdminAreaLayout({
 
   const handleLogout = () => {
     logout();
-    router.push('/admin');
+    router.push('/admin/login');
   }
 
   const handleGoHome = () => {
