@@ -206,7 +206,7 @@ export function AuthForm() {
         
         const userDoc = querySnapshot.docs[0].data();
         const loggedInUser = { ...userDoc, id: querySnapshot.docs[0].id };
-        login(loggedInUser);
+        login(loggedInUser as any);
 
         toast({ title: T.loginSuccess, description: T.loginSuccessDesc });
         router.push('/home');
