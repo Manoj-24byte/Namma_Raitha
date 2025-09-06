@@ -19,12 +19,6 @@ export default function HomePageClient() {
   const userType = user?.role as UserType;
 
   const farmerFeatures = [
-     {
-      title: "AI Assistant",
-      description: "Get instant diagnosis for crop diseases.",
-      icon: <Bot className="h-8 w-8 text-primary" />,
-      path: "/chats",
-    },
     {
       title: "Marketplace",
       description: "Buy and sell agricultural products directly.",
@@ -117,7 +111,7 @@ export default function HomePageClient() {
 
 
   return (
-    <div className="flex flex-col flex-1">
+    <div className="flex flex-col flex-1 relative">
       <main className="flex-grow container mx-auto p-4 md:p-8">
         <div className="flex flex-wrap justify-between items-start gap-4 mb-8">
             <div className="space-y-2">
@@ -155,7 +149,21 @@ export default function HomePageClient() {
             ))}
         </div>
       </main>
-      <footer className="text-center p-4 text-sm text-muted-foreground">
+      
+       {userType === 'farmer' && (
+        <div className="fixed bottom-6 right-6 z-50">
+            <Button
+                size="lg"
+                className="rounded-full h-16 w-16 shadow-lg"
+                onClick={() => handleNavigate('/chats')}
+            >
+                <Bot className="h-8 w-8" />
+                <span className="sr-only">AI Assistant</span>
+            </Button>
+        </div>
+      )}
+
+      <footer className="text-center p-4 text-sm text-muted-foreground mt-auto">
         Namma Raitha | Built with Next.js for modern farming.
       </footer>
     </div>
