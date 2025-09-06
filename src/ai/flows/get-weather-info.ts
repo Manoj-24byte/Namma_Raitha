@@ -57,7 +57,12 @@ const getCurrentWeather = ai.defineTool(
     },
     async ({ latitude, longitude, currentTime }) => {
         // In a real app, this would call a weather API like OpenWeatherMap.
-        // For this example, we'll return realistic mock data based on the provided current time.
+        // To integrate a real API, you would replace this mock data with a fetch call:
+        // const apiKey = process.env.OPENWEATHERMAP_API_KEY;
+        // const response = await fetch(`https://api.openweathermap.org/data/2.5/weather?lat=${latitude}&lon=${longitude}&appid=${apiKey}`);
+        // const data = await response.json();
+        // Then, you would transform `data` into the schema format below.
+
         const currentClientDate = new Date(currentTime);
         const currentHour = currentClientDate.getHours();
 
@@ -70,21 +75,28 @@ const getCurrentWeather = ai.defineTool(
             return `${hour} ${ampm}`;
         }
         
-        // This is still a mock, but it's now more dynamic and respects the client's current time.
-        // A real implementation would use latitude/longitude to fetch city and weather.
+        // This is still a mock, but it's now more dynamic and realistic.
+        // It respects the client's current time and generates a plausible forecast.
         return {
             city: 'Your Location', // In a real app, reverse geocode lat/lon.
             current: {
-                temp: '28°C',
+                temp: '25°C',
                 condition: 'Partly Cloudy',
-                humidity: '65%',
-                wind: '15 km/h',
+                humidity: '75%',
+                wind: '10 km/h',
             },
-            hourlyForecast: Array.from({ length: 12 }, (_, i) => ({
-                hour: getHourLabel(i),
-                condition: i < 2 ? 'Partly Cloudy' : (i < 5 ? 'Cloudy' : 'Rainy'),
-                temp: `${28 - i}°C`,
-            }))
+            hourlyForecast: Array.from({ length: 12 }, (_, i) => {
+                const temp = 25 - Math.floor(i / 2);
+                let condition = 'Partly Cloudy';
+                if (i > 2 && i < 6) condition = 'Cloudy';
+                if (i >= 6) condition = 'Rainy';
+
+                return {
+                    hour: getHourLabel(i),
+                    condition: condition,
+                    temp: `${temp}°C`,
+                };
+            })
         };
     }
 );
@@ -98,7 +110,7 @@ const prompt = ai.definePrompt({
   prompt: `You are a helpful weather and agriculture assistant. 
   
   1. First, call the 'getCurrentWeather' tool to get the real-time weather data for the user's location (Latitude: {{{latitude}}}, Longitude: {{{longitude}}}) and current time ({{{currentTime}}}).
-  2. Once you have the weather data, generate a relevant, crop-specific farming tip based on the provided forecast. For example, if it is going to rain, suggest preparing for drainage.
+  2. Once you have the weather data, generate a relevant, crop-specific farming tip based on the provided forecast. For example, if it is going to rain, suggest preparing for drainage. If it is sunny, suggest irrigation schedules.
   3. Finally, return the full weather data object, including your generated farming tip.
   `,
 });
@@ -110,11 +122,15 @@ const getWeatherInfoFlow = ai.defineFlow(
     outputSchema: GetWeatherInfoOutputSchema,
   },
   async input => {
+    // The prompt now handles calling the tool and returning the full object.
     const {output} = await prompt(input);
     
-    // In a non-mock scenario, you might replace the city here if the tool doesn't provide it.
+    if (!output) {
+      throw new Error("Failed to get weather information from the AI model.");
+    }
+    
+    // In a non-mock scenario, you might do reverse geocoding here if the API doesn't provide a city name.
     // For now, the tool's mock response handles it.
-    return output!;
+    return output;
   }
 );
-
