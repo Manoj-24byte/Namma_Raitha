@@ -7,7 +7,7 @@ import { Skeleton } from './ui/skeleton';
 import { getWeatherInfoAction } from '@/app/actions';
 import type { GetWeatherInfoOutput } from '@/ai/flows/get-weather-info';
 import { AlertCircle, Sun, Cloud, CloudRain, Droplets, Wind, Info, CloudSun } from 'lucide-react';
-import { ScrollArea } from './ui/scroll-area';
+import { ScrollArea, ScrollBar } from './ui/scroll-area';
 
 
 export const WeatherIcon = ({ condition, className }: { condition: string; className?: string }) => {
