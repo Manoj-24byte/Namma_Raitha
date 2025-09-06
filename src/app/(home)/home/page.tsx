@@ -13,14 +13,15 @@ type UserType = 'farmer' | 'company';
 export default function HomePage() {
   const router = useRouter();
   const [userType, setUserType] = useState<UserType | null>(null);
+  const [isVerified, setIsVerified] = useState(false);
   
   useEffect(() => {
     const storedUser = localStorage.getItem('loggedInUser');
     if (storedUser) {
       const user = JSON.parse(storedUser);
       setUserType(user.role || 'farmer');
+      setIsVerified(true);
     } else {
-        // Fallback or redirect if no user is found
         router.push('/');
     }
   }, [router]);
@@ -101,7 +102,7 @@ export default function HomePage() {
     router.push(path);
   }
 
-  if (!userType) {
+  if (!isVerified) {
     return (
         <div className="flex flex-col flex-1">
             <main className="flex-grow container mx-auto p-4 md:p-8">
