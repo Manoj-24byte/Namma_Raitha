@@ -6,6 +6,7 @@ import { useAuth } from "@/context/auth-context";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { Loader2 } from "lucide-react";
+import Link from "next/link";
 
 export default function AdminLoginPage() {
     const { user, loading } = useAuth();
@@ -34,7 +35,10 @@ export default function AdminLoginPage() {
                 <AdminLoginForm />
             </main>
             <footer className="text-center p-4 text-sm text-muted-foreground absolute bottom-0">
-                Namma Raitha | Admin Portal
+                <p>Namma Raitha | Admin Portal</p>
+                <Link href="/" className="text-primary hover:underline">
+                    Go to Main Site
+                </Link>
             </footer>
         </div>
     );
