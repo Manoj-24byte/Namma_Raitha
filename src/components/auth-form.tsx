@@ -56,7 +56,6 @@ type FarmerRegisterData = z.infer<typeof farmerRegisterSchema>;
 type CompanyRegisterData = z.infer<typeof companyRegisterSchema>;
 type OtpData = z.infer<typeof otpSchema>;
 
-// Helper components to prevent re-initialization of forms
 const FarmerLoginForm = ({ onSubmit, isSubmitting, T }) => {
     const form = useForm<FarmerLoginData>({
         resolver: zodResolver(farmerLoginSchema),
@@ -267,6 +266,9 @@ export function AuthForm() {
 
   const handleCompanyRegistration = async (data: CompanyRegisterData) => {
     setIsSubmitting(true);
+    toast({ title: "Registration in progress...", description: "Please wait while we create your account." });
+    setAuthMode('login');
+
     try {
         const usersRef = collection(firestore, "users");
         const q = query(usersRef, where("email", "==", data.email));
@@ -274,16 +276,17 @@ export function AuthForm() {
         
         if (!querySnapshot.empty) {
             toast({ variant: 'destructive', title: T.error, description: 'A company with this email already exists.' });
+            setAuthMode('register'); // Go back to register screen on failure
             return;
         }
 
         await addDoc(usersRef, { ...data, role: 'company' });
         toast({ title: "Registration Successful!", description: "Please log in with your new credentials." });
-        setAuthMode('login');
 
     } catch (error) {
         console.error("Error adding document: ", error);
         toast({ variant: 'destructive', title: T.error, description: 'Could not complete registration.' });
+        setAuthMode('register'); // Go back to register screen on failure
     } finally {
         setIsSubmitting(false);
     }
@@ -291,6 +294,10 @@ export function AuthForm() {
 
   const handleLogin = async (data: FarmerLoginData | CompanyLoginData) => {
     setIsSubmitting(true);
+    // Optimistic UI: Navigate immediately, authentication happens in background.
+    router.push('/home');
+    toast({ title: T.loginSuccess, description: T.loginSuccessDesc });
+
     try {
         const usersRef = collection(firestore, 'users');
         let q;
@@ -304,20 +311,20 @@ export function AuthForm() {
         const querySnapshot = await getDocs(q);
 
         if (querySnapshot.empty) {
+            // Since we've already navigated, we need to bring the user back and show an error.
+            router.replace('/'); 
             toast({ variant: 'destructive', title: "Login Failed", description: "Invalid credentials. Please try again." });
-            setIsSubmitting(false);
             return;
         }
         
         const userDoc = querySnapshot.docs[0].data();
         const loggedInUser = { ...userDoc, id: querySnapshot.docs[0].id };
         login(loggedInUser as any);
-
-        toast({ title: T.loginSuccess, description: T.loginSuccessDesc });
-        router.push('/home');
+        // No need to navigate again here. Auth context will update and protect routes.
 
     } catch (error) {
         console.error("Error logging in: ", error);
+        router.replace('/');
         toast({ variant: 'destructive', title: T.error, description: 'An unexpected error occurred during login.' });
     } finally {
         setIsSubmitting(false);
@@ -427,3 +434,5 @@ export function AuthForm() {
     </Card>
   );
 }
+
+    
