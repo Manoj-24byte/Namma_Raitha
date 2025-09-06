@@ -26,7 +26,7 @@ const companyLoginSchema = z.object({
 const farmerRegisterSchema = z.object({
     name: z.string().min(1, "Name is required"),
     aadhaarNumber: z.string().length(12, "Aadhaar must be 12 digits"),
-    phoneNumber: z.string().min(10, "Phone number is required"),
+    phoneNumber: z.string().min(10, "Phone number is required. Include country code, e.g., +91..."),
     address: z.string().min(1, "Address is required"),
     city: z.string().min(1, "City is required"),
     state: z.string().min(1, "State is required"),
@@ -44,12 +44,13 @@ const otpSchema = z.object({
 
 
 type UserType = 'farmer' | 'company';
+type AuthMode = 'login' | 'register';
 
 export function AuthForm() {
   const { getUiText } = useLanguage();
   const { toast } = useToast();
   const [userType, setUserType] = useState<UserType>('farmer');
-  const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
+  const [authMode, setAuthMode] = useState<AuthMode>('login');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isMounted, setIsMounted] = useState(false);
   const [showOtpView, setShowOtpView] = useState(false);
@@ -87,10 +88,23 @@ export function AuthForm() {
   });
 
   useEffect(() => {
-    form.reset();
+    form.reset({
+        name: '',
+        aadhaarNumber: '',
+        phoneNumber: '',
+        address: '',
+        city: '',
+        state: '',
+        pincode: '',
+        landSizeAcres: 0,
+        companyName: '',
+        email: '',
+        password: '',
+        otp: '',
+    });
   }, [userType, authMode, form]);
 
-  const handleFarmerRegistration = async (data: any) => {
+  const handleFarmerRegistration = async (data: z.infer<typeof farmerRegisterSchema>) => {
     setIsSubmitting(true);
     try {
         const userDbString = localStorage.getItem('user_database');
@@ -187,7 +201,6 @@ export function AuthForm() {
 
 
   const handleAuthSubmit = (data: any) => {
-    // Farmer registration is handled by its own function
     if (authMode === 'register' && userType === 'farmer') {
         handleFarmerRegistration(data);
         return;
@@ -221,14 +234,14 @@ export function AuthForm() {
                     title: T.regSuccess,
                     description: "You can now log in with your credentials.",
                 });
-                setAuthMode('login'); // Switch to login view
+                setAuthMode('login');
+                form.reset();
             }
         } else { // Login mode (both farmer and company)
              const identifier = userType === 'farmer' ? data.aadhaarNumber : data.email;
              const foundUser = userDb.find(u => u.identifier === identifier && u.role === userType);
 
              if (foundUser) {
-                 // For company, also check password. For farmer, Aadhaar is enough.
                  if (userType === 'company' && foundUser.password !== data.password) {
                      toast({
                         variant: 'destructive',
@@ -258,7 +271,7 @@ export function AuthForm() {
   
   const handleTabChange = (value: string) => {
     setUserType(value as UserType);
-    setShowOtpView(false); // Ensure OTP view is hidden when switching tabs
+    setShowOtpView(false);
   }
   
   const toggleAuthMode = () => {
@@ -283,7 +296,7 @@ export function AuthForm() {
                     <FormItem><FormLabel>{T.aadhaar}</FormLabel><FormControl><Input type="text" {...field} /></FormControl><FormMessage /></FormItem>
                 )} />
                 <FormField control={form.control} name="phoneNumber" render={({ field }) => (
-                    <FormItem><FormLabel>{T.phone}</FormLabel><FormControl><Input type="text" {...field} /></FormControl><FormMessage /></FormItem>
+                    <FormItem><FormLabel>{T.phone}</FormLabel><FormControl><Input type="text" {...field} placeholder="+91..." /></FormControl><FormMessage /></FormItem>
                 )} />
             </div>
              <FormField control={form.control} name="address" render={({ field }) => (
@@ -363,11 +376,18 @@ export function AuthForm() {
     if (showOtpView) return T.otpTitle;
     return authMode === 'login' ? T.loginTitle(T[userType]) : T.registerTitle(T[userType]);
   };
-
+  
   const getButtonText = () => {
     if (showOtpView) return T.verify;
     return authMode === 'login' ? T.login : T.register;
   };
+  
+  const getSubmittingText = () => {
+    if (showOtpView) return T.verifying;
+    if (authMode === 'register' && userType === 'farmer') return "Sending OTP...";
+    return isSubmitting ? "Submitting..." : getButtonText();
+  }
+
 
   return (
     <Card className="bg-transparent border-0 shadow-none">
@@ -397,7 +417,7 @@ export function AuthForm() {
                 
                 <Button type="submit" className="w-full mt-4" disabled={isSubmitting}>
                     {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                    {isSubmitting ? T.verifying : getButtonText()}
+                    {isSubmitting ? getSubmittingText() : getButtonText()}
                 </Button>
             </form>
         </Form>

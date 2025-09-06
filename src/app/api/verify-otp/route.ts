@@ -1,9 +1,6 @@
 
 import { NextResponse } from 'next/server';
-
-// This should be the same in-memory store from send-otp route.
-// In a real app, this would be a shared cache/DB like Redis.
-const otpStore: { [key: string]: { otp: string, expires: number } } = {};
+import { otpStore } from '@/lib/otp-store';
 
 
 export async function POST(request: Request) {
@@ -14,14 +11,15 @@ export async function POST(request: Request) {
         return NextResponse.json({ error: 'Phone number and OTP are required' }, { status: 400 });
     }
 
-    const storedOtpData = otpStore[phoneNumber];
+    const fullPhoneNumber = `whatsapp:${phoneNumber}`;
+    const storedOtpData = otpStore[fullPhoneNumber];
 
     if (!storedOtpData) {
-        return NextResponse.json({ error: 'Invalid or expired OTP.' }, { status: 400 });
+        return NextResponse.json({ error: 'Invalid or expired OTP. Please try again.' }, { status: 400 });
     }
 
     if (Date.now() > storedOtpData.expires) {
-        delete otpStore[phoneNumber]; // Clean up expired OTP
+        delete otpStore[fullPhoneNumber]; // Clean up expired OTP
         return NextResponse.json({ error: 'OTP has expired.' }, { status: 400 });
     }
 
@@ -30,7 +28,7 @@ export async function POST(request: Request) {
     }
     
     // OTP is correct, clean it up so it can't be reused
-    delete otpStore[phoneNumber];
+    delete otpStore[fullPhoneNumber];
 
     return NextResponse.json({ success: true, message: 'OTP verified successfully' });
 

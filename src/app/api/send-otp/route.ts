@@ -1,16 +1,13 @@
 
 import { NextResponse } from 'next/server';
 import twilio from 'twilio';
+import { otpStore } from '@/lib/otp-store';
 
 const accountSid = process.env.TWILIO_ACCOUNT_SID;
 const authToken = process.env.TWILIO_AUTH_TOKEN;
 const twilioPhoneNumber = process.env.TWILIO_PHONE_NUMBER;
 
 const client = twilio(accountSid, authToken);
-
-// A simple in-memory store for OTPs. 
-// In a production environment, use a more robust solution like Redis or a database.
-const otpStore: { [key: string]: { otp: string, expires: number } } = {};
 
 export async function POST(request: Request) {
   try {
@@ -27,12 +24,15 @@ export async function POST(request: Request) {
     const otp = Math.floor(100000 + Math.random() * 900000).toString();
     const expires = Date.now() + 5 * 60 * 1000; // 5 minutes expiration
 
-    otpStore[phoneNumber] = { otp, expires };
+    // Store the OTP against the full `whatsapp:<number>` key
+    const fullPhoneNumber = `whatsapp:${phoneNumber}`;
+    otpStore[fullPhoneNumber] = { otp, expires };
+
 
     const message = await client.messages.create({
       body: `Your Namma Raitha verification code is: ${otp}`,
-      from: `whatsapp:${twilioPhoneNumber}`,
-      to: `whatsapp:${phoneNumber}`, // Assumes phoneNumber includes country code e.g., +91...
+      from: twilioPhoneNumber,
+      to: fullPhoneNumber,
     });
 
     console.log('OTP message sent successfully, SID:', message.sid);
