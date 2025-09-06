@@ -1,6 +1,7 @@
 
 import { AuthForm } from '@/components/auth-form';
 import Image from 'next/image';
+import Link from 'next/link';
 
 export default function LoginPage() {
   return (
@@ -17,7 +18,10 @@ export default function LoginPage() {
         <AuthForm />
       </main>
       <footer className="text-center p-4 text-sm text-white absolute bottom-0">
-        Namma Raitha | Secure Login
+        <p>Namma Raitha | Secure Login</p>
+        <Link href="/admin/login" className="text-white hover:underline">
+            Admin Login
+        </Link>
       </footer>
     </div>
   );
