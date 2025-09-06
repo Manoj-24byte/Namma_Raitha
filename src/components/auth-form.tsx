@@ -104,14 +104,8 @@ export function AuthForm() {
   });
   
   useEffect(() => {
-    const currentResolver = activeTab === 'farmer' ? farmerLoginSchema : companyLoginSchema;
-    loginForm.reset(undefined, { keepDefaultValues: true });
-    (loginForm as any).resolver = zodResolver(currentResolver);
-
-    const currentRegisterResolver = activeTab === 'farmer' ? farmerRegisterSchema : companyRegisterSchema;
-    registerForm.reset(undefined, { keepDefaultValues: true });
-    (registerForm as any).resolver = zodResolver(currentRegisterResolver);
-
+    loginForm.reset();
+    registerForm.reset();
   }, [activeTab, loginForm, registerForm]);
 
   const handleFarmerRegistration = async (data: z.infer<typeof farmerRegisterSchema>) => {
@@ -407,7 +401,3 @@ export function AuthForm() {
     </Card>
   );
 }
-
-    
-
-    
