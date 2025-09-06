@@ -42,8 +42,8 @@ const farmerLoginSchema = z.object({
 });
 
 const companyLoginSchema = z.object({
+  companyName: z.string().min(1, "Company name is required."),
   email: z.string().email("Please enter a valid email."),
-  password: z.string().min(1, "Password is required."),
 });
 
 const otpSchema = z.object({
@@ -74,8 +74,8 @@ export function AuthForm() {
     resolver: zodResolver(activeTab === 'farmer' ? farmerLoginSchema : companyLoginSchema),
     defaultValues: {
         aadhaarNumber: '',
+        companyName: '',
         email: '',
-        password: '',
     },
   });
 
@@ -192,14 +192,15 @@ export function AuthForm() {
         if (activeTab === 'farmer') {
             q = query(usersRef, where("aadhaarNumber", "==", data.aadhaarNumber), where("role", "==", "farmer"));
         } else {
-            q = query(usersRef, where("email", "==", data.email), where("password", "==", data.password), where("role", "==", "company"));
+            // Corrected company login logic
+            q = query(usersRef, where("companyName", "==", data.companyName), where("email", "==", data.email), where("role", "==", "company"));
         }
 
         const querySnapshot = await getDocs(q);
 
         if (querySnapshot.empty) {
             toast({ variant: 'destructive', title: "Login Failed", description: "Invalid credentials. Please try again." });
-            setIsSubmitting(false); // Make sure to stop spinner on failure
+            setIsSubmitting(false);
             return;
         }
         
@@ -310,11 +311,11 @@ export function AuthForm() {
 
   const renderCompanyLoginForm = () => (
      <div className="space-y-4">
+        <FormField control={loginForm.control} name="companyName" render={({ field }) => (
+            <FormItem><FormLabel>{T.companyName}</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+        )} />
         <FormField control={loginForm.control} name="email" render={({ field }) => (
             <FormItem><FormLabel>{T.email}</FormLabel><FormControl><Input type="email" {...field} /></FormControl><FormMessage /></FormItem>
-        )} />
-        <FormField control={loginForm.control} name="password" render={({ field }) => (
-            <FormItem><FormLabel>{T.password}</FormLabel><FormControl><Input type="password" {...field} /></FormControl><FormMessage /></FormItem>
         )} />
     </div>
   );
@@ -401,5 +402,3 @@ export function AuthForm() {
     </Card>
   );
 }
-
-    
