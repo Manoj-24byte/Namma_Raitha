@@ -8,6 +8,7 @@ import { useRouter } from "next/navigation";
 import { BookOpen, FileText, MessageSquareText, Store, Wheat, SprayCan, Wrench, Briefcase, Loader2, Bot } from "lucide-react";
 import { Skeleton } from '@/components/ui/skeleton';
 import { useAuth } from '@/context/auth-context';
+import { WeatherWidget } from './weather-widget';
 
 type UserType = 'farmer' | 'company';
 
@@ -126,6 +127,13 @@ export default function HomePageClient() {
                 </p>
             </div>
         </div>
+        
+        {userType === 'farmer' && (
+          <div className="mb-8">
+            <WeatherWidget />
+          </div>
+        )}
+
         <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
             {features.map((feature) => (
                 <Card key={feature.path} className="flex flex-col">
