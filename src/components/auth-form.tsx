@@ -104,8 +104,24 @@ export function AuthForm() {
   });
   
   useEffect(() => {
-    loginForm.reset();
-    registerForm.reset();
+    loginForm.reset({
+        aadhaarNumber: '',
+        email: '',
+        password: '',
+    });
+    registerForm.reset({
+        name: '',
+        aadhaarNumber: '',
+        phoneNumber: '',
+        address: '',
+        city: '',
+        state: '',
+        pincode: '',
+        landSizeAcres: 0,
+        companyName: '',
+        email: '',
+        password: '',
+    });
   }, [activeTab, authMode, loginForm, registerForm]);
 
   const handleFarmerRegistration = async (data: z.infer<typeof farmerRegisterSchema>) => {
