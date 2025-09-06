@@ -19,8 +19,8 @@ const adminLoginSchema = z.object({
   password: z.string().min(1, "Password is required."),
 });
 
-const ADMIN_EMAIL = 'admin@nammaraitha.com';
-const ADMIN_PASSWORD = 'admin123';
+const ADMIN_EMAIL = 'admano057@gmail.com';
+const ADMIN_PASSWORD = 'Manoj@2004';
 
 export function AdminLoginForm() {
   const { toast } = useToast();
