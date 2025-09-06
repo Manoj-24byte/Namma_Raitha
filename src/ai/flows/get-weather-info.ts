@@ -19,7 +19,7 @@ const GetWeatherInfoInputSchema = z.object({
 export type GetWeatherInfoInput = z.infer<typeof GetWeatherInfoInputSchema>;
 
 const HourForecastSchema = z.object({
-    hour: z.string().describe("The hour for the forecast (e.g., '3 PM', '4 PM')."),
+    hour: z.string().describe("The hour for the forecast (e.g., 'Now', '8 PM', '9 PM')."),
     condition: z.string().describe("The weather condition (e.g., 'Sunny', 'Cloudy', 'Rainy')."),
     temp: z.string().describe("The temperature (e.g., '28°C')."),
 });
@@ -43,11 +43,17 @@ export async function getWeatherInfo(input: GetWeatherInfoInput): Promise<GetWea
 
 const prompt = ai.definePrompt({
   name: 'getWeatherInfoPrompt',
-  input: {schema: GetWeatherInfoInputSchema},
+  input: {schema: z.object({
+    latitude: z.number(),
+    longitude: z.number(),
+    currentTime: z.string(),
+  })},
   output: {schema: GetWeatherInfoOutputSchema},
-  prompt: `You are a helpful weather and agriculture assistant. Based on the user's coordinates (Latitude: {{{latitude}}}, Longitude: {{{longitude}}}), provide the current weather, a 12-hour forecast, and a relevant, crop-specific farming tip. Determine the city for the given coordinates. Generate realistic but fictional weather data. The farming tip should be practical and related to the weather conditions.
+  prompt: `You are a helpful weather and agriculture assistant. Based on the user's coordinates (Latitude: {{{latitude}}}, Longitude: {{{longitude}}}) and the current time ({{{currentTime}}}), provide the current weather, a 12-hour forecast, and a relevant, crop-specific farming tip. 
   
-  For the forecast, provide data for the next 12 hours starting from the current hour. Use time formats like 'Now', '1 PM', '2 PM'. The conditions should be one of: Sunny, Cloudy, Rainy, Partly Cloudy.
+  Determine the city for the given coordinates. Generate realistic weather data that is plausible for the location and current time. The forecast should logically progress from the current conditions.
+  
+  For the forecast, provide data for the next 12 hours. The first item should be labeled 'Now' and should match the 'current' weather data. Subsequent hours should be labeled appropriately (e.g., '8 PM', '9 PM', '12 AM'). The conditions should be one of: Sunny, Cloudy, Rainy, Partly Cloudy, Clear.
   `,
 });
 
@@ -58,7 +64,8 @@ const getWeatherInfoFlow = ai.defineFlow(
     outputSchema: GetWeatherInfoOutputSchema,
   },
   async input => {
-    const {output} = await prompt(input);
+    const currentTime = new Date().toLocaleString('en-US', { hour: 'numeric', minute: 'numeric', hour12: true });
+    const {output} = await prompt({...input, currentTime});
     return output!;
   }
 );
