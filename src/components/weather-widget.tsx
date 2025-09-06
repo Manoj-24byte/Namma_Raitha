@@ -100,69 +100,71 @@ export function WeatherWidget() {
     const { city, current, hourlyForecast, dailyForecast, farmingTip } = weatherData;
 
     return (
-        <div className="p-1">
+        <div className="p-1 max-h-[70vh] flex flex-col">
             <CardHeader className="p-3">
                 <CardTitle className="text-lg">Weather in {city}</CardTitle>
                 <CardDescription>
                     {currentDateTime ? currentDateTime : 'Loading date...'}
                 </CardDescription>
             </CardHeader>
-            <CardContent className="space-y-4 p-3 pt-0">
-                <div className="flex items-center gap-4">
-                     <WeatherIcon condition={current.condition} className="h-12 w-12 text-yellow-500" />
-                     <div>
-                        <p className="text-4xl font-bold">{current.temp}</p>
-                        <p className="text-md text-muted-foreground">{current.condition}</p>
-                     </div>
-                </div>
-
-                <div className="flex gap-4 text-xs text-muted-foreground">
-                    <div className="flex items-center gap-1"><Droplets className="h-3 w-3" /> <span>Humidity: {current.humidity}</span></div>
-                    <div className="flex items-center gap-1"><Wind className="h-3 w-3" /> <span>Wind: {current.wind}</span></div>
-                </div>
-
-                <ScrollArea className="w-full whitespace-nowrap">
-                    <div className="flex w-max space-x-4">
-                        {hourlyForecast.map((hour) => (
-                            <div key={hour.hour} className="flex flex-col items-center gap-1.5 p-2 rounded-lg flex-shrink-0 bg-background">
-                                <p className="font-semibold text-xs">{hour.hour}</p>
-                                <WeatherIcon condition={hour.condition} className="h-6 w-6 text-muted-foreground" />
-                                <p className="text-xs font-medium">{hour.temp}</p>
-                            </div>
-                        ))}
+             <ScrollArea className="flex-1 pr-3">
+                <CardContent className="space-y-4 p-3 pt-0">
+                    <div className="flex items-center gap-4">
+                         <WeatherIcon condition={current.condition} className="h-12 w-12 text-yellow-500" />
+                         <div>
+                            <p className="text-4xl font-bold">{current.temp}</p>
+                            <p className="text-md text-muted-foreground">{current.condition}</p>
+                         </div>
                     </div>
-                    <ScrollBar orientation="horizontal" />
-                </ScrollArea>
 
-                <Separator />
-                
-                <div className="space-y-2">
-                    <div className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
-                        <Calendar className="h-4 w-4" />
-                        <span>7-Day Forecast</span>
+                    <div className="flex gap-4 text-xs text-muted-foreground">
+                        <div className="flex items-center gap-1"><Droplets className="h-3 w-3" /> <span>Humidity: {current.humidity}</span></div>
+                        <div className="flex items-center gap-1"><Wind className="h-3 w-3" /> <span>Wind: {current.wind}</span></div>
                     </div>
-                    <div className="space-y-1">
-                        {dailyForecast.map(day => (
-                            <div key={day.day} className="flex justify-between items-center text-sm p-1 rounded-md hover:bg-muted/50">
-                                <p className="font-medium w-12">{day.day}</p>
-                                <WeatherIcon condition={day.condition} className="h-5 w-5 text-muted-foreground" />
-                                <div className="flex gap-2 w-24 justify-end">
-                                    <p className="font-medium text-foreground">{day.high}</p>
-                                    <p className="font-medium text-muted-foreground/70">{day.low}</p>
+
+                    <ScrollArea className="w-full whitespace-nowrap">
+                        <div className="flex w-max space-x-4">
+                            {hourlyForecast.map((hour) => (
+                                <div key={hour.hour} className="flex flex-col items-center gap-1.5 p-2 rounded-lg flex-shrink-0 bg-background">
+                                    <p className="font-semibold text-xs">{hour.hour}</p>
+                                    <WeatherIcon condition={hour.condition} className="h-6 w-6 text-muted-foreground" />
+                                    <p className="text-xs font-medium">{hour.temp}</p>
                                 </div>
-                            </div>
-                        ))}
+                            ))}
+                        </div>
+                        <ScrollBar orientation="horizontal" />
+                    </ScrollArea>
+
+                    <Separator />
+                    
+                    <div className="space-y-2">
+                        <div className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
+                            <Calendar className="h-4 w-4" />
+                            <span>7-Day Forecast</span>
+                        </div>
+                        <div className="space-y-1">
+                            {dailyForecast.map(day => (
+                                <div key={day.day} className="flex justify-between items-center text-sm p-1 rounded-md hover:bg-muted/50">
+                                    <p className="font-medium w-12">{day.day}</p>
+                                    <WeatherIcon condition={day.condition} className="h-5 w-5 text-muted-foreground" />
+                                    <div className="flex gap-2 w-24 justify-end">
+                                        <p className="font-medium text-foreground">{day.high}</p>
+                                        <p className="font-medium text-muted-foreground/70">{day.low}</p>
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
                     </div>
-                </div>
-                
-                <div className="bg-primary/10 p-3 rounded-lg flex items-start gap-3 mt-2">
-                    <Info className="h-5 w-5 text-primary flex-shrink-0 mt-0.5" />
-                    <div>
-                        <h4 className="font-semibold text-primary text-sm">Farming Tip</h4>
-                        <p className="text-xs text-primary/90">{farmingTip}</p>
+                    
+                    <div className="bg-primary/10 p-3 rounded-lg flex items-start gap-3 mt-2">
+                        <Info className="h-5 w-5 text-primary flex-shrink-0 mt-0.5" />
+                        <div>
+                            <h4 className="font-semibold text-primary text-sm">Farming Tip</h4>
+                            <p className="text-xs text-primary/90">{farmingTip}</p>
+                        </div>
                     </div>
-                </div>
-            </CardContent>
+                </CardContent>
+            </ScrollArea>
         </div>
     );
 }
