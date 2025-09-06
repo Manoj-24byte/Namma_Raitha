@@ -41,19 +41,64 @@ export async function getWeatherInfo(input: GetWeatherInfoInput): Promise<GetWea
     return getWeatherInfoFlow(input);
 }
 
+
+// Mock implementation of a tool that would call a real weather API
+const getCurrentWeather = ai.defineTool(
+    {
+        name: 'getCurrentWeather',
+        description: 'Get the current weather and a 12-hour forecast for a given location.',
+        inputSchema: z.object({
+            latitude: z.number(),
+            longitude: z.number(),
+            currentTime: z.string(),
+        }),
+        outputSchema: GetWeatherInfoOutputSchema.omit({ farmingTip: true }),
+    },
+    async ({ latitude, longitude, currentTime }) => {
+        // In a real app, this would call a weather API like OpenWeatherMap.
+        // For this example, we'll return realistic mock data.
+        const currentHour = new Date().getHours();
+        const getHourLabel = (offset: number) => {
+            if (offset === 0) return 'Now';
+            let hour = (currentHour + offset) % 24;
+            const ampm = hour >= 12 ? 'PM' : 'AM';
+            hour = hour % 12;
+            hour = hour ? hour : 12; // the hour '0' should be '12'
+            return `${hour} ${ampm}`;
+        }
+        
+        return {
+            city: 'Bengaluru',
+            current: {
+                temp: '24°C',
+                condition: 'Partly Cloudy',
+                humidity: '78%',
+                wind: '10 km/h',
+            },
+            hourlyForecast: Array.from({ length: 12 }, (_, i) => ({
+                hour: getHourLabel(i),
+                condition: i < 2 ? 'Partly Cloudy' : (i < 5 ? 'Cloudy' : 'Rainy'),
+                temp: `${24 - i}°C`,
+            }))
+        };
+    }
+);
+
+
 const prompt = ai.definePrompt({
   name: 'getWeatherInfoPrompt',
+  tools: [getCurrentWeather],
   input: {schema: z.object({
     latitude: z.number(),
     longitude: z.number(),
     currentTime: z.string(),
   })},
   output: {schema: GetWeatherInfoOutputSchema},
-  prompt: `You are a helpful weather and agriculture assistant. Based on the user's coordinates (Latitude: {{{latitude}}}, Longitude: {{{longitude}}}) and the current time ({{{currentTime}}}), provide the current weather, a 12-hour forecast, and a relevant, crop-specific farming tip. 
+  prompt: `You are a helpful weather and agriculture assistant. 
   
-  Determine the city for the given coordinates. Generate realistic weather data that is plausible for the location and current time. The forecast should logically progress from the current conditions.
-  
-  For the forecast, provide data for the next 12 hours. The first item should be labeled 'Now' and should match the 'current' weather data. Subsequent hours should be labeled appropriately (e.g., '8 PM', '9 PM', '12 AM'). The conditions should be one of: Sunny, Cloudy, Rainy, Partly Cloudy, Clear.
+  1. First, call the 'getCurrentWeather' tool to get the real-time weather data for the user's location (Latitude: {{{latitude}}}, Longitude: {{{longitude}}}) and current time ({{{currentTime}}}).
+  2. Once you have the weather data, generate a relevant, crop-specific farming tip based on the provided forecast. For example, if it is going to rain, suggest preparing for drainage.
+  3. Finally, return the full weather data object, including your generated farming tip.
   `,
 });
 
