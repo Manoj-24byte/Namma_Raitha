@@ -84,7 +84,6 @@ export function MarketplaceClient() {
   const [searchQuery, setSearchQuery] = useState('');
   const [productType, setProductType] = useState('All');
   const [isDialogOpen, setIsDialogOpen] = useState(false);
-  const [imagePreview, setImagePreview] = useState<string | null>(null);
   const { getUiText } = useLanguage();
   const { toast } = useToast();
   const T = getUiText().marketplace;
@@ -125,7 +124,6 @@ export function MarketplaceClient() {
             description: `${data.productName} has been successfully listed in the marketplace.`,
         });
         form.reset();
-        setImagePreview(null);
         setIsDialogOpen(false);
     }
     reader.readAsDataURL(data.image);
@@ -135,11 +133,6 @@ export function MarketplaceClient() {
     const file = e.target.files?.[0];
     if (file) {
         form.setValue('image', file);
-        const reader = new FileReader();
-        reader.onloadend = () => {
-            setImagePreview(reader.result as string);
-        }
-        reader.readAsDataURL(file);
     }
   }
 
@@ -173,7 +166,6 @@ export function MarketplaceClient() {
             setIsDialogOpen(open);
             if (!open) {
                 form.reset();
-                setImagePreview(null);
             }
         }}>
             <DialogTrigger asChild>
@@ -231,12 +223,6 @@ export function MarketplaceClient() {
                                 <FormMessage />
                             </FormItem>
                         )} />
-                        
-                        {imagePreview && (
-                            <div className="w-full aspect-video relative rounded-md overflow-hidden">
-                                <Image src={imagePreview} alt="Product image preview" fill className="object-cover" />
-                            </div>
-                        )}
                         
                         <DialogFooter>
                             <DialogClose asChild><Button type="button" variant="ghost">Cancel</Button></DialogClose>
