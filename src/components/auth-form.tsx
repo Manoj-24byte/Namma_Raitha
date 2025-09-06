@@ -121,11 +121,7 @@ export function AuthForm() {
         email: '',
         password: '',
     });
-    // @ts-ignore
-    loginForm.resolver = zodResolver(currentLoginSchema);
-    // @ts-ignore
-    registerForm.resolver = zodResolver(currentRegisterSchema);
-  }, [activeTab, authMode, loginForm, registerForm, currentLoginSchema, currentRegisterSchema]);
+  }, [activeTab, authMode, loginForm, registerForm]);
 
   const handleFarmerRegistration = async (data: z.infer<typeof farmerRegisterSchema>) => {
     setIsSubmitting(true);
@@ -278,28 +274,28 @@ export function AuthForm() {
             <FormItem><FormLabel>{T.fullName}</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
         )} />
         <FormField control={registerForm.control} name="aadhaarNumber" render={({ field }) => (
-            <FormItem><FormLabel>{T.aadhaar}</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>
+            <FormItem><FormLabel>{T.aadhaar}</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormMessage>
         )} />
         <FormField control={registerForm.control} name="phoneNumber" render={({ field }) => (
-            <FormItem><FormLabel>{T.phone}</FormLabel><FormControl><Input type="tel" {...field} /></FormControl><FormMessage /></FormItem>
+            <FormItem><FormLabel>{T.phone}</FormLabel><FormControl><Input type="tel" {...field} /></FormControl><FormMessage /></FormMessage>
         )} />
         <FormField control={registerForm.control} name="address" render={({ field }) => (
-            <FormItem><FormLabel>{T.address}</FormLabel><FormControl><Input {...field} placeholder={T.addressPlaceholder} /></FormControl><FormMessage /></FormItem>
+            <FormItem><FormLabel>{T.address}</FormLabel><FormControl><Input {...field} placeholder={T.addressPlaceholder} /></FormControl><FormMessage /></FormMessage>
         )} />
         <div className="grid grid-cols-2 gap-4">
             <FormField control={registerForm.control} name="city" render={({ field }) => (
-                <FormItem><FormLabel>{T.city}</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+                <FormItem><FormLabel>{T.city}</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormMessage>
             )} />
             <FormField control={registerForm.control} name="state" render={({ field }) => (
-                <FormItem><FormLabel>{T.state}</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+                <FormItem><FormLabel>{T.state}</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormMessage>
             )} />
         </div>
         <div className="grid grid-cols-2 gap-4">
             <FormField control={registerForm.control} name="pincode" render={({ field }) => (
-                <FormItem><FormLabel>{T.pincode}</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>
+                <FormItem><FormLabel>{T.pincode}</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormMessage>
             )} />
             <FormField control={registerForm.control} name="landSizeAcres" render={({ field }) => (
-                <FormItem><FormLabel>{T.landSize}</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>
+                <FormItem><FormLabel>{T.landSize}</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormMessage>
             )} />
         </div>
     </div>
@@ -308,13 +304,13 @@ export function AuthForm() {
   const renderCompanyRegisterForm = () => (
     <div className="space-y-4">
         <FormField control={registerForm.control} name="companyName" render={({ field }) => (
-            <FormItem><FormLabel>{T.companyName}</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+            <FormItem><FormLabel>{T.companyName}</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormMessage>
         )} />
         <FormField control={registerForm.control} name="email" render={({ field }) => (
-            <FormItem><FormLabel>{T.email}</FormLabel><FormControl><Input type="email" {...field} /></FormControl><FormMessage /></FormItem>
+            <FormItem><FormLabel>{T.email}</FormLabel><FormControl><Input type="email" {...field} /></FormControl><FormMessage /></FormMessage>
         )} />
         <FormField control={registerForm.control} name="password" render={({ field }) => (
-            <FormItem><FormLabel>{T.password}</FormLabel><FormControl><Input type="password" {...field} /></FormControl><FormMessage /></FormItem>
+            <FormItem><FormLabel>{T.password}</FormLabel><FormControl><Input type="password" {...field} /></FormControl><FormMessage /></FormMessage>
         )} />
     </div>
   );
@@ -322,7 +318,7 @@ export function AuthForm() {
   const renderFarmerLoginForm = () => (
     <div className="space-y-4">
         <FormField control={loginForm.control} name="aadhaarNumber" render={({ field }) => (
-            <FormItem><FormLabel>{T.aadhaar}</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>
+            <FormItem><FormLabel>{T.aadhaar}</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormMessage>
         )} />
     </div>
   );
@@ -330,10 +326,10 @@ export function AuthForm() {
   const renderCompanyLoginForm = () => (
      <div className="space-y-4">
         <FormField control={loginForm.control} name="email" render={({ field }) => (
-            <FormItem><FormLabel>{T.email}</FormLabel><FormControl><Input type="email" {...field} /></FormControl><FormMessage /></FormItem>
+            <FormItem><FormLabel>{T.email}</FormLabel><FormControl><Input type="email" {...field} /></FormControl><FormMessage /></FormMessage>
         )} />
         <FormField control={loginForm.control} name="password" render={({ field }) => (
-            <FormItem><FormLabel>{T.password}</FormLabel><FormControl><Input type="password" {...field} /></FormControl><FormMessage /></FormItem>
+            <FormItem><FormLabel>{T.password}</FormLabel><FormControl><Input type="password" {...field} /></FormControl><FormMessage /></FormMessage>
         )} />
     </div>
   );
