@@ -107,9 +107,25 @@ export function AuthForm() {
   });
   
   useEffect(() => {
-    loginForm.reset();
-    registerForm.reset();
-  }, [activeTab, authMode, loginForm, registerForm]);
+    loginForm.reset({ aadhaarNumber: '', email: '', password: '' });
+    registerForm.reset({
+        name: '',
+        aadhaarNumber: '',
+        phoneNumber: '',
+        address: '',
+        city: '',
+        state: '',
+        pincode: '',
+        landSizeAcres: 0,
+        companyName: '',
+        email: '',
+        password: '',
+    });
+    // @ts-ignore
+    loginForm.resolver = zodResolver(currentLoginSchema);
+    // @ts-ignore
+    registerForm.resolver = zodResolver(currentRegisterSchema);
+  }, [activeTab, authMode, loginForm, registerForm, currentLoginSchema, currentRegisterSchema]);
 
   const handleFarmerRegistration = async (data: z.infer<typeof farmerRegisterSchema>) => {
     setIsSubmitting(true);
