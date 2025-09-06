@@ -15,6 +15,7 @@ import {z} from 'genkit';
 const GetWeatherInfoInputSchema = z.object({
   latitude: z.number().describe('The latitude of the user.'),
   longitude: z.number().describe('The longitude of the user.'),
+  currentTime: z.string().describe("The user's current local time as an ISO string."),
 });
 export type GetWeatherInfoInput = z.infer<typeof GetWeatherInfoInputSchema>;
 
@@ -50,14 +51,16 @@ const getCurrentWeather = ai.defineTool(
         inputSchema: z.object({
             latitude: z.number(),
             longitude: z.number(),
-            currentTime: z.string(),
+            currentTime: z.string().describe("The user's current local time as an ISO string."),
         }),
         outputSchema: GetWeatherInfoOutputSchema.omit({ farmingTip: true }),
     },
     async ({ latitude, longitude, currentTime }) => {
         // In a real app, this would call a weather API like OpenWeatherMap.
-        // For this example, we'll return realistic mock data based on the current time.
-        const currentHour = new Date().getHours();
+        // For this example, we'll return realistic mock data based on the provided current time.
+        const currentClientDate = new Date(currentTime);
+        const currentHour = currentClientDate.getHours();
+
         const getHourLabel = (offset: number) => {
             if (offset === 0) return 'Now';
             let hour = (currentHour + offset) % 24;
@@ -67,7 +70,7 @@ const getCurrentWeather = ai.defineTool(
             return `${hour} ${ampm}`;
         }
         
-        // This is still a mock, but it's now more dynamic and respects the current time.
+        // This is still a mock, but it's now more dynamic and respects the client's current time.
         // A real implementation would use latitude/longitude to fetch city and weather.
         return {
             city: 'Your Location', // In a real app, reverse geocode lat/lon.
@@ -90,11 +93,7 @@ const getCurrentWeather = ai.defineTool(
 const prompt = ai.definePrompt({
   name: 'getWeatherInfoPrompt',
   tools: [getCurrentWeather],
-  input: {schema: z.object({
-    latitude: z.number(),
-    longitude: z.number(),
-    currentTime: z.string(),
-  })},
+  input: {schema: GetWeatherInfoInputSchema},
   output: {schema: GetWeatherInfoOutputSchema},
   prompt: `You are a helpful weather and agriculture assistant. 
   
@@ -111,9 +110,7 @@ const getWeatherInfoFlow = ai.defineFlow(
     outputSchema: GetWeatherInfoOutputSchema,
   },
   async input => {
-    // Get the current time on the server to pass to the AI.
-    const currentTime = new Date().toLocaleString('en-US', { hour: 'numeric', minute: 'numeric', hour12: true });
-    const {output} = await prompt({...input, currentTime});
+    const {output} = await prompt(input);
     
     // In a non-mock scenario, you might replace the city here if the tool doesn't provide it.
     // For now, the tool's mock response handles it.

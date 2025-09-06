@@ -101,4 +101,3 @@ export async function updateContractStatusAction(contractId: string, status: Con
         return { success: false, error: 'Failed to update contract status.' };
     }
 }
-

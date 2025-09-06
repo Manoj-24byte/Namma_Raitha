@@ -44,8 +44,11 @@ export function WeatherWidget() {
         navigator.geolocation.getCurrentPosition(
             async (position) => {
                 const { latitude, longitude } = position.coords;
+                // Get the client's current time as an ISO string
+                const currentTime = new Date().toISOString();
+                
                 try {
-                    const response = await getWeatherInfoAction({ latitude, longitude });
+                    const response = await getWeatherInfoAction({ latitude, longitude, currentTime });
 
                     if (response.success && response.data) {
                         setWeatherData(response.data);
