@@ -58,19 +58,26 @@ const getCurrentWeather = ai.defineTool(
     async ({ latitude, longitude, currentTime }) => {
         const apiKey = process.env.OPENWEATHERMAP_API_KEY;
 
-        if (!apiKey || apiKey === "YOUR_API_KEY_HERE" || apiKey === "54ce424634114eac802134332250609") {
+        if (!apiKey || apiKey === "YOUR_API_KEY_HERE") {
              console.error("OpenWeatherMap API key is not configured correctly.");
              throw new Error("OpenWeatherMap API key is not configured. Please add it to the .env file.");
         }
 
+        const handleApiError = (response: Response, service: string) => {
+            if (response.status === 401) {
+                throw new Error('Authentication failed. Please check your OpenWeatherMap API key. It may be invalid or not yet active.');
+            }
+            throw new Error(`Failed to fetch ${service} weather. Status: ${response.status}`);
+        }
+
         // 1. Fetch current weather and reverse geocoding for city name
         const currentResponse = await fetch(`https://api.openweathermap.org/data/2.5/weather?lat=${latitude}&lon=${longitude}&units=metric&appid=${apiKey}`);
-        if (!currentResponse.ok) throw new Error(`Failed to fetch current weather. Status: ${currentResponse.status}`);
+        if (!currentResponse.ok) handleApiError(currentResponse, 'current');
         const currentData = await currentResponse.json();
 
         // 2. Fetch hourly forecast (5 day / 3 hour forecast endpoint)
         const forecastResponse = await fetch(`https://api.openweathermap.org/data/2.5/forecast?lat=${latitude}&lon=${longitude}&units=metric&appid=${apiKey}`);
-        if (!forecastResponse.ok) throw new Error(`Failed to fetch forecast. Status: ${forecastResponse.status}`);
+        if (!forecastResponse.ok) handleApiError(forecastResponse, 'forecast');
         const forecastData = await forecastResponse.json();
         
         const getHourLabel = (dt: number, offset: number) => {
@@ -91,9 +98,7 @@ const getCurrentWeather = ai.defineTool(
                 humidity: `${currentData.main.humidity}%`,
                 wind: `${Math.round(currentData.wind.speed * 3.6)} km/h`, // convert m/s to km/h
             },
-            // Take the next 12 forecasts from the 3-hour interval data.
-            // OpenWeather free tier provides 3-hour intervals. We'll show the next 4 intervals (12 hours).
-            // To show 12 *distinct* hours, a higher-tier plan would be needed. This is the best we can do.
+            // Take the next 4 forecasts from the 3-hour interval data (12 hours total).
             hourlyForecast: forecastData.list.slice(0, 4).map((item: any, i: number) => ({
                 hour: getHourLabel(item.dt, i),
                 condition: item.weather[0]?.main || 'N/A',
