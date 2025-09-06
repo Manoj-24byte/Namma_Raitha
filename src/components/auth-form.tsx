@@ -75,14 +75,35 @@ export function AuthForm() {
 
   const loginForm = useForm({
     resolver: zodResolver(currentLoginSchema),
+    defaultValues: {
+        aadhaarNumber: '',
+        email: '',
+        password: '',
+    }
   });
 
   const registerForm = useForm({
     resolver: zodResolver(currentRegisterSchema),
+    defaultValues: {
+        name: '',
+        aadhaarNumber: '',
+        phoneNumber: '',
+        address: '',
+        city: '',
+        state: '',
+        pincode: '',
+        landSizeAcres: 0,
+        companyName: '',
+        email: '',
+        password: '',
+    }
   });
   
   const otpForm = useForm({
     resolver: zodResolver(otpSchema),
+    defaultValues: {
+      otp: '',
+    }
   });
   
   useEffect(() => {
