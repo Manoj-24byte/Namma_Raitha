@@ -24,6 +24,9 @@ const mockListings = [
   {
     listingId: '1',
     sellerId: 'farmer-1',
+    sellerName: 'Ramesh Kumar',
+    contactNumber: '+919876543210',
+    dateAdded: '2024-07-28',
     productName: 'Fresh Tomatoes',
     productType: 'Crops',
     quantityAvailable: '50 kg',
@@ -35,6 +38,9 @@ const mockListings = [
   {
     listingId: '2',
     sellerId: 'farmer-2',
+    sellerName: 'Sita Devi',
+    contactNumber: '+919876543211',
+    dateAdded: '2024-07-27',
     productName: 'Hybrid Maize Seeds',
     productType: 'Seeds',
     quantityAvailable: '100 kg',
@@ -46,6 +52,9 @@ const mockListings = [
   {
     listingId: '3',
     sellerId: 'farmer-3',
+    sellerName: 'Anand Patel',
+    contactNumber: '+919876543212',
+    dateAdded: '2024-07-26',
     productName: 'Organic Compost',
     productType: 'Fertilizers',
     quantityAvailable: '500 kg',
@@ -57,6 +66,9 @@ const mockListings = [
   {
     listingId: '4',
     sellerId: 'farmer-4',
+    sellerName: 'Priya Singh',
+    contactNumber: '+919876543213',
+    dateAdded: '2024-07-25',
     productName: 'Manual Power Sprayer',
     productType: 'Equipment',
     quantityAvailable: '5 units',
@@ -66,6 +78,8 @@ const mockListings = [
     dataAiHint: 'farming sprayer',
   }
 ];
+
+type Listing = typeof mockListings[0];
 
 const listingSchema = z.object({
     productName: z.string().min(3, "Product name is required"),
@@ -83,7 +97,9 @@ export function MarketplaceClient() {
   const [listings, setListings] = useState(mockListings);
   const [searchQuery, setSearchQuery] = useState('');
   const [productType, setProductType] = useState('All');
-  const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
+  const [isContactDialogOpen, setIsContactDialogOpen] = useState(false);
+  const [selectedListing, setSelectedListing] = useState<Listing | null>(null);
   const { getUiText } = useLanguage();
   const { toast } = useToast();
   const T = getUiText().marketplace;
@@ -104,17 +120,20 @@ export function MarketplaceClient() {
     .filter(listing => productType === 'All' || listing.productType === productType)
     .filter(listing => listing.productName.toLowerCase().includes(searchQuery.toLowerCase()));
 
-  const handleContactSeller = (sellerId: string) => {
-    // This would navigate to the chat page, e.g., router.push(`/chats/${sellerId}`)
-    alert(`Contacting seller: ${sellerId}. Navigation to chat not implemented yet.`);
+  const handleContactSellerClick = (listing: Listing) => {
+    setSelectedListing(listing);
+    setIsContactDialogOpen(true);
   };
   
   const handleAddListing = (data: ListingFormData) => {
     const newListing = {
         ...data,
         listingId: `listing-${Date.now()}`,
-        sellerId: 'current-farmer', // This would be the logged in user's ID
-        imageURL: data.imageURL || 'https://picsum.photos/seed/placeholder/600/400', // Fallback image
+        sellerId: 'current-farmer',
+        sellerName: 'Current Farmer',
+        contactNumber: '+919999988888',
+        dateAdded: new Date().toISOString().split('T')[0],
+        imageURL: data.imageURL || 'https://picsum.photos/seed/placeholder/600/400',
         dataAiHint: data.productName.toLowerCase(),
     };
     setListings(prev => [newListing, ...prev]);
@@ -123,10 +142,10 @@ export function MarketplaceClient() {
         description: `${data.productName} has been successfully listed in the marketplace.`,
     });
     form.reset();
-    setIsDialogOpen(false);
+    setIsCreateDialogOpen(false);
   }
 
-  const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+ const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
       const reader = new FileReader();
@@ -163,8 +182,8 @@ export function MarketplaceClient() {
             <SelectItem value="Equipment">{T.types.equipment}</SelectItem>
           </SelectContent>
         </Select>
-        <Dialog open={isDialogOpen} onOpenChange={(open) => {
-            setIsDialogOpen(open);
+        <Dialog open={isCreateDialogOpen} onOpenChange={(open) => {
+            setIsCreateDialogOpen(open);
             if (!open) {
                 form.reset();
             }
@@ -262,7 +281,7 @@ export function MarketplaceClient() {
             </CardContent>
             <CardFooter className="p-4 pt-0 flex justify-between items-center mt-auto">
               <p className="text-xl font-bold text-primary">{listing.unitPrice}</p>
-              <Button onClick={() => handleContactSeller(listing.sellerId)}>{T.contactSeller}</Button>
+              <Button onClick={() => handleContactSellerClick(listing)}>{T.contactSeller}</Button>
             </CardFooter>
           </Card>
         ))}
@@ -272,6 +291,38 @@ export function MarketplaceClient() {
             <p>No products found matching your criteria.</p>
           </div>
         )}
+
+        <Dialog open={isContactDialogOpen} onOpenChange={setIsContactDialogOpen}>
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle>Contact Seller</DialogTitle>
+                    <DialogDescription>
+                        Information about the seller for '{selectedListing?.productName}'.
+                    </DialogDescription>
+                </DialogHeader>
+                {selectedListing && (
+                    <div className="space-y-4 py-4 text-sm">
+                        <div>
+                            <p className="font-semibold">Seller Name</p>
+                            <p className="text-muted-foreground">{selectedListing.sellerName}</p>
+                        </div>
+                        <div>
+                            <p className="font-semibold">Contact Number (WhatsApp)</p>
+                            <p className="text-muted-foreground">{selectedListing.contactNumber}</p>
+                        </div>
+                        <div>
+                            <p className="font-semibold">Listing Date</p>
+                            <p className="text-muted-foreground">{new Date(selectedListing.dateAdded).toLocaleDateString()}</p>
+                        </div>
+                    </div>
+                )}
+                <DialogFooter>
+                    <DialogClose asChild>
+                        <Button>Close</Button>
+                    </DialogClose>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
     </div>
   );
 }
