@@ -14,7 +14,7 @@ export default function HomeLayout({
 }>) {
 
   return (
-    <ProtectedRoute allowedRoles={['farmer', 'company']}>
+    <ProtectedRoute allowedRoles={['farmer', 'company']} loginPath="/">
       <SidebarProvider>
         <CartSheet>
             <Sidebar>

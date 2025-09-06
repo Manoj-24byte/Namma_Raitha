@@ -9,9 +9,10 @@ import { Loader2 } from 'lucide-react';
 interface ProtectedRouteProps {
   children: React.ReactNode;
   allowedRoles: Array<'farmer' | 'company' | 'admin'>;
+  loginPath: string;
 }
 
-export function ProtectedRoute({ children, allowedRoles }: ProtectedRouteProps) {
+export function ProtectedRoute({ children, allowedRoles, loginPath }: ProtectedRouteProps) {
   const { user, loading } = useAuth();
   const router = useRouter();
 
@@ -21,13 +22,13 @@ export function ProtectedRoute({ children, allowedRoles }: ProtectedRouteProps) 
     }
 
     if (!user) {
-      // If not logged in, redirect to the appropriate login page
-      router.replace(allowedRoles.includes('admin') ? '/admin/login' : '/');
+      // If not logged in, redirect to the appropriate login page for this section
+      router.replace(loginPath);
     } else if (!allowedRoles.includes(user.role)) {
       // If logged in but with the wrong role, redirect to their default home
       router.replace(user.role === 'admin' ? '/admin' : '/home');
     }
-  }, [user, loading, router, allowedRoles]);
+  }, [user, loading, router, allowedRoles, loginPath]);
 
   // While loading, or if the user is not yet available or not authorized, show a loader.
   // This prevents content from flashing before the redirect happens.

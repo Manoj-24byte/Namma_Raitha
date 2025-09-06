@@ -13,7 +13,7 @@ export default function AdminSectionLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <ProtectedRoute allowedRoles={['admin']}>
+    <ProtectedRoute allowedRoles={['admin']} loginPath="/admin/login">
       <AdminAreaLayout>
         {children}
       </AdminAreaLayout>
