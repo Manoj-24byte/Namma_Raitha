@@ -21,7 +21,7 @@ export function AdminAreaLayout({
   }
 
   const handleGoHome = () => {
-    router.push('/');
+    router.push('/home');
   }
 
   return (
