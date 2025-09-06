@@ -14,6 +14,9 @@ import { useLanguage } from '@/context/language-context';
 import { useToast } from '@/hooks/use-toast';
 import { Loader2 } from 'lucide-react';
 import { Skeleton } from './ui/skeleton';
+import { firestore } from '@/lib/firebase';
+import { collection, query, where, getDocs, addDoc } from 'firebase/firestore';
+
 
 const farmerLoginSchema = z.object({
   aadhaarNumber: z.string().length(12, "Aadhaar must be 12 digits"),
@@ -107,13 +110,12 @@ export function AuthForm() {
   const handleFarmerRegistration = async (data: z.infer<typeof farmerRegisterSchema>) => {
     setIsSubmitting(true);
     try {
-        const userDbString = localStorage.getItem('user_database');
-        const userDb = userDbString ? JSON.parse(userDbString) : [];
-        const aadhaarExists = userDb.some(u => u.identifier === data.aadhaarNumber && u.role === 'farmer');
-        const phoneExists = userDb.some(u => u.phoneNumber === data.phoneNumber && u.role === 'farmer');
-
-        if (aadhaarExists) {
-            toast({
+        const usersRef = collection(firestore, "users");
+        
+        const aadhaarQuery = query(usersRef, where("aadhaarNumber", "==", data.aadhaarNumber));
+        const aadhaarSnapshot = await getDocs(aadhaarQuery);
+        if (!aadhaarSnapshot.empty) {
+             toast({
                 variant: 'destructive',
                 title: 'Registration Failed',
                 description: 'A user with this Aadhaar number already exists.',
@@ -122,8 +124,10 @@ export function AuthForm() {
             return;
         }
 
-        if (phoneExists) {
-            toast({
+        const phoneQuery = query(usersRef, where("phoneNumber", "==", data.phoneNumber));
+        const phoneSnapshot = await getDocs(phoneQuery);
+        if (!phoneSnapshot.empty) {
+             toast({
                 variant: 'destructive',
                 title: 'Registration Failed',
                 description: 'This phone number is already registered.',
@@ -178,21 +182,17 @@ export function AuthForm() {
             throw new Error(result.error || 'OTP verification failed.');
         }
         
-        const userDbString = localStorage.getItem('user_database');
-        const userDb = userDbString ? JSON.parse(userDbString) : [];
-
-        const newUser = {
+        await addDoc(collection(firestore, "users"), {
             ...pendingFarmerData,
             role: 'farmer',
             identifier: pendingFarmerData.aadhaarNumber,
             name: pendingFarmerData.name,
-        };
-        userDb.push(newUser);
-        localStorage.setItem('user_database', JSON.stringify(userDb));
-
+            createdAt: new Date().toISOString()
+        });
+        
         toast({
             title: T.regSuccess,
-            description: T.regSuccessDesc,
+            description: "You can now log in with your Aadhaar number.",
         });
 
         setAuthMode('login');
@@ -212,36 +212,36 @@ export function AuthForm() {
   }
 
 
-  const handleAuthSubmit = (data: any) => {
+  const handleAuthSubmit = async (data: any) => {
     if (authMode === 'register' && userType === 'farmer') {
         handleFarmerRegistration(data);
         return;
     }
 
     setIsSubmitting(true);
-    setTimeout(() => {
-        const userDbString = localStorage.getItem('user_database');
-        const userDb = userDbString ? JSON.parse(userDbString) : [];
+
+    try {
+        const usersRef = collection(firestore, "users");
 
         if (authMode === 'register') { // Company registration
-            const identifier = data.email;
-            const userExists = userDb.some(u => u.identifier === identifier && u.role === 'company');
-
-            if (userExists) {
-                toast({
+            const q = query(usersRef, where("email", "==", data.email), where("role", "==", "company"));
+            const querySnapshot = await getDocs(q);
+            
+            if (!querySnapshot.empty) {
+                 toast({
                     variant: 'destructive',
                     title: 'Registration Failed',
-                    description: 'A user with these details already exists.',
+                    description: 'A user with this email already exists.',
                 });
             } else {
-                const newUser = {
+                await addDoc(usersRef, {
                     ...data,
                     role: 'company',
-                    identifier: identifier,
+                    identifier: data.email,
                     name: data.companyName,
-                };
-                userDb.push(newUser);
-                localStorage.setItem('user_database', JSON.stringify(userDb));
+                    createdAt: new Date().toISOString()
+                });
+
                 toast({
                     title: T.regSuccess,
                     description: "You can now log in with your credentials.",
@@ -250,35 +250,50 @@ export function AuthForm() {
                 form.reset();
             }
         } else { // Login mode (both farmer and company)
-             const identifier = userType === 'farmer' ? data.aadhaarNumber : data.email;
-             const foundUser = userDb.find(u => u.identifier === identifier && u.role === userType);
-
-             if (foundUser) {
-                 if (userType === 'company' && foundUser.password !== data.password) {
+            const identifierField = userType === 'farmer' ? 'aadhaarNumber' : 'email';
+            const identifier = userType === 'farmer' ? data.aadhaarNumber : data.email;
+            
+            const q = query(usersRef, where(identifierField, "==", identifier), where("role", "==", userType));
+            const querySnapshot = await getDocs(q);
+            
+            if (querySnapshot.empty) {
+                 toast({
+                    variant: 'destructive',
+                    title: 'Login Failed',
+                    description: 'User not found. Please register first.',
+                 });
+            } else {
+                const userDoc = querySnapshot.docs[0].data();
+                 if (userType === 'company' && userDoc.password !== data.password) {
                      toast({
                         variant: 'destructive',
                         title: 'Login Failed',
                         description: 'Invalid email or password.',
                     });
                  } else {
-                    localStorage.setItem('loggedInUser', JSON.stringify(foundUser));
+                    const loggedInUser = {
+                        id: querySnapshot.docs[0].id,
+                        ...userDoc
+                    };
+                    localStorage.setItem('loggedInUser', JSON.stringify(loggedInUser));
                     toast({
                         title: T.loginSuccess,
                         description: T.loginSuccessDesc,
                     });
                     window.location.href = `/home`;
                  }
-             } else {
-                 toast({
-                    variant: 'destructive',
-                    title: 'Login Failed',
-                    description: 'User not found. Please register first.',
-                 });
-             }
+            }
         }
-
+    } catch (error: any) {
+        console.error("Auth error:", error);
+        toast({
+            variant: 'destructive',
+            title: "Authentication Error",
+            description: "An unexpected error occurred. Please try again.",
+        });
+    } finally {
         setIsSubmitting(false);
-    }, 1000);
+    }
   };
   
   const handleTabChange = (value: string) => {
