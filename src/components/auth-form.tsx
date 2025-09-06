@@ -61,8 +61,13 @@ export function AuthForm() {
   const router = useRouter();
   
   useEffect(() => {
-    setIsMounted(true);
-  }, []);
+    // Check if user is already logged in on client side
+    if (localStorage.getItem('loggedInUser')) {
+        router.replace('/home');
+    } else {
+        setIsMounted(true);
+    }
+  }, [router]);
 
   const T = getUiText().auth;
 
@@ -177,6 +182,7 @@ export function AuthForm() {
 
         if (querySnapshot.empty) {
             toast({ variant: 'destructive', title: "Login Failed", description: "Invalid credentials. Please try again." });
+            setIsSubmitting(false); // Make sure to stop spinner on failure
             return;
         }
         
@@ -185,12 +191,11 @@ export function AuthForm() {
         localStorage.setItem('loggedInUser', JSON.stringify(loggedInUser));
 
         toast({ title: T.loginSuccess, description: T.loginSuccessDesc });
-        window.location.href = '/home';
+        router.push('/home'); // Use router.push for client-side navigation
 
     } catch (error) {
         console.error("Error logging in: ", error);
         toast({ variant: 'destructive', title: T.error, description: 'An unexpected error occurred during login.' });
-    } finally {
         setIsSubmitting(false);
     }
   }
@@ -378,3 +383,5 @@ export function AuthForm() {
     </Card>
   );
 }
+
+    
