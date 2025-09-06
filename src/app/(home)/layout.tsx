@@ -16,24 +16,25 @@ export default function HomeLayout({
   children: React.ReactNode;
 }>) {
   const router = useRouter();
-  const [isClient, setIsClient] = useState(false);
-  const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const [isVerified, setIsVerified] = useState(false);
   
   useEffect(() => {
-    setIsClient(true);
+    // This effect runs only on the client-side
     const storedUser = localStorage.getItem('loggedInUser');
     if (storedUser) {
-        setIsLoggedIn(true);
+        setIsVerified(true);
     } else {
         router.replace('/');
     }
   }, [router]);
   
-  if (!isClient || !isLoggedIn) {
-    // Render a loading state or null while checking auth
+  // Render nothing until the client-side check is complete.
+  // This prevents the children from rendering on the server and causing a mismatch.
+  if (!isVerified) {
     return null;
   }
 
+  // Once verified on the client, render the actual layout and children.
   return (
       <SidebarProvider>
         <CartSheet>
