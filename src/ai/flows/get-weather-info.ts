@@ -43,11 +43,11 @@ export async function getWeatherInfo(input: GetWeatherInfoInput): Promise<GetWea
 }
 
 
-// Mock implementation of a tool that would call a real weather API
+// This tool now fetches data from the OpenWeatherMap API
 const getCurrentWeather = ai.defineTool(
     {
         name: 'getCurrentWeather',
-        description: 'Get the current weather and a 12-hour forecast for a given location.',
+        description: 'Get the current weather and a 12-hour forecast for a given location using the OpenWeatherMap API.',
         inputSchema: z.object({
             latitude: z.number(),
             longitude: z.number(),
@@ -56,47 +56,48 @@ const getCurrentWeather = ai.defineTool(
         outputSchema: GetWeatherInfoOutputSchema.omit({ farmingTip: true }),
     },
     async ({ latitude, longitude, currentTime }) => {
-        // In a real app, this would call a weather API like OpenWeatherMap.
-        // To integrate a real API, you would replace this mock data with a fetch call:
-        // const apiKey = process.env.OPENWEATHERMAP_API_KEY;
-        // const response = await fetch(`https://api.openweathermap.org/data/2.5/weather?lat=${latitude}&lon=${longitude}&appid=${apiKey}`);
-        // const data = await response.json();
-        // Then, you would transform `data` into the schema format below.
+        const apiKey = process.env.OPENWEATHERMAP_API_KEY;
 
+        if (!apiKey || apiKey === "YOUR_API_KEY_HERE") {
+             throw new Error("OpenWeatherMap API key is not configured. Please add it to the .env file.");
+        }
+
+        // 1. Fetch current weather and reverse geocoding for city name
+        const currentResponse = await fetch(`https://api.openweathermap.org/data/2.5/weather?lat=${latitude}&lon=${longitude}&units=metric&appid=${apiKey}`);
+        if (!currentResponse.ok) throw new Error('Failed to fetch current weather.');
+        const currentData = await currentResponse.json();
+
+        // 2. Fetch hourly forecast
+        const forecastResponse = await fetch(`https://api.openweathermap.org/data/2.5/forecast?lat=${latitude}&lon=${longitude}&units=metric&appid=${apiKey}`);
+        if (!forecastResponse.ok) throw new Error('Failed to fetch forecast.');
+        const forecastData = await forecastResponse.json();
+        
         const currentClientDate = new Date(currentTime);
-        const currentHour = currentClientDate.getHours();
 
-        const getHourLabel = (offset: number) => {
+        const getHourLabel = (dt: number, offset: number) => {
             if (offset === 0) return 'Now';
-            let hour = (currentHour + offset) % 24;
+            const date = new Date(dt * 1000);
+            let hour = date.getHours();
             const ampm = hour >= 12 ? 'PM' : 'AM';
             hour = hour % 12;
             hour = hour ? hour : 12; // the hour '0' should be '12'
             return `${hour} ${ampm}`;
         }
         
-        // This is still a mock, but it's now more dynamic and realistic.
-        // It respects the client's current time and generates a plausible forecast.
         return {
-            city: 'Your Location', // In a real app, reverse geocode lat/lon.
+            city: currentData.name || 'Your Location',
             current: {
-                temp: '25°C',
-                condition: 'Partly Cloudy',
-                humidity: '75%',
-                wind: '10 km/h',
+                temp: `${Math.round(currentData.main.temp)}°C`,
+                condition: currentData.weather[0]?.main || 'N/A',
+                humidity: `${currentData.main.humidity}%`,
+                wind: `${Math.round(currentData.wind.speed * 3.6)} km/h`, // convert m/s to km/h
             },
-            hourlyForecast: Array.from({ length: 12 }, (_, i) => {
-                const temp = 25 - Math.floor(i / 2);
-                let condition = 'Partly Cloudy';
-                if (i > 2 && i < 6) condition = 'Cloudy';
-                if (i >= 6) condition = 'Rainy';
-
-                return {
-                    hour: getHourLabel(i),
-                    condition: condition,
-                    temp: `${temp}°C`,
-                };
-            })
+            // Take the next 12 forecasts (data is in 3-hour intervals, so we take 4*3=12 hours)
+            hourlyForecast: forecastData.list.slice(0, 12).map((item: any, i: number) => ({
+                hour: getHourLabel(item.dt, i),
+                condition: item.weather[0]?.main || 'N/A',
+                temp: `${Math.round(item.main.temp)}°C`,
+            }))
         };
     }
 );
@@ -122,15 +123,12 @@ const getWeatherInfoFlow = ai.defineFlow(
     outputSchema: GetWeatherInfoOutputSchema,
   },
   async input => {
-    // The prompt now handles calling the tool and returning the full object.
     const {output} = await prompt(input);
     
     if (!output) {
       throw new Error("Failed to get weather information from the AI model.");
     }
     
-    // In a non-mock scenario, you might do reverse geocoding here if the API doesn't provide a city name.
-    // For now, the tool's mock response handles it.
     return output;
   }
 );
