@@ -50,6 +50,12 @@ const otpSchema = z.object({
   otp: z.string().length(6, "OTP must be 6 digits."),
 });
 
+type FarmerLoginData = z.infer<typeof farmerLoginSchema>;
+type CompanyLoginData = z.infer<typeof companyLoginSchema>;
+type FarmerRegisterData = z.infer<typeof farmerRegisterSchema>;
+type CompanyRegisterData = z.infer<typeof companyRegisterSchema>;
+
+
 export function AuthForm() {
   const { getUiText } = useLanguage();
   const { toast } = useToast();
@@ -70,30 +76,34 @@ export function AuthForm() {
 
   const T = getUiText().auth;
 
-  const loginForm = useForm({
-    resolver: zodResolver(activeTab === 'farmer' ? farmerLoginSchema : companyLoginSchema),
+  // Separate form hooks for each form to preserve state
+  const farmerLoginForm = useForm<FarmerLoginData>({
+    resolver: zodResolver(farmerLoginSchema),
+    defaultValues: { aadhaarNumber: '' },
+  });
+
+  const companyLoginForm = useForm<CompanyLoginData>({
+    resolver: zodResolver(companyLoginSchema),
+    defaultValues: { companyName: '', email: '' },
+  });
+
+  const farmerRegisterForm = useForm<FarmerRegisterData>({
+    resolver: zodResolver(farmerRegisterSchema),
     defaultValues: {
-        aadhaarNumber: '',
-        companyName: '',
-        email: '',
+      name: '',
+      aadhaarNumber: '',
+      phoneNumber: '',
+      address: '',
+      city: '',
+      state: '',
+      pincode: '',
+      landSizeAcres: 0,
     },
   });
 
-  const registerForm = useForm({
-    resolver: zodResolver(activeTab === 'farmer' ? farmerRegisterSchema : companyRegisterSchema),
-    defaultValues: {
-        name: '',
-        aadhaarNumber: '',
-        phoneNumber: '',
-        address: '',
-        city: '',
-        state: '',
-        pincode: '',
-        landSizeAcres: 0,
-        companyName: '',
-        email: '',
-        password: '',
-    },
+  const companyRegisterForm = useForm<CompanyRegisterData>({
+    resolver: zodResolver(companyRegisterSchema),
+    defaultValues: { companyName: '', email: '', password: '' },
   });
   
   const otpForm = useForm({
@@ -103,17 +113,17 @@ export function AuthForm() {
     }
   });
   
-  useEffect(() => {
-    loginForm.reset();
-    registerForm.reset();
-  }, [activeTab, loginForm, registerForm]);
+  // Determine the current form based on activeTab and authMode
+  const currentForm = authMode === 'login'
+    ? (activeTab === 'farmer' ? farmerLoginForm : companyLoginForm)
+    : (activeTab === 'farmer' ? farmerRegisterForm : companyRegisterForm);
 
-  const handleFarmerRegistration = async (data: z.infer<typeof farmerRegisterSchema>) => {
+
+  const handleFarmerRegistration = async (data: FarmerRegisterData) => {
     setIsSubmitting(true);
     try {
         const usersRef = collection(firestore, "users");
 
-        // Check for duplicate Aadhaar
         const qAadhaar = query(usersRef, where("aadhaarNumber", "==", data.aadhaarNumber));
         const aadhaarSnapshot = await getDocs(qAadhaar);
         if (!aadhaarSnapshot.empty) {
@@ -122,7 +132,6 @@ export function AuthForm() {
             return;
         }
 
-        // Check for duplicate Phone Number
         const qPhone = query(usersRef, where("phoneNumber", "==", data.phoneNumber));
         const phoneSnapshot = await getDocs(qPhone);
         if (!phoneSnapshot.empty) {
@@ -159,7 +168,7 @@ export function AuthForm() {
     }
   }
 
-  const handleCompanyRegistration = async (data: z.infer<typeof companyRegisterSchema>) => {
+  const handleCompanyRegistration = async (data: CompanyRegisterData) => {
     setIsSubmitting(true);
     try {
         const usersRef = collection(firestore, "users");
@@ -183,17 +192,18 @@ export function AuthForm() {
     }
   }
 
-  const handleLogin = async (data: any) => {
+  const handleLogin = async (data: FarmerLoginData | CompanyLoginData) => {
     setIsSubmitting(true);
     try {
         const usersRef = collection(firestore, 'users');
         let q;
 
         if (activeTab === 'farmer') {
-            q = query(usersRef, where("aadhaarNumber", "==", data.aadhaarNumber), where("role", "==", "farmer"));
+            const farmerData = data as FarmerLoginData;
+            q = query(usersRef, where("aadhaarNumber", "==", farmerData.aadhaarNumber), where("role", "==", "farmer"));
         } else {
-            // Corrected company login logic
-            q = query(usersRef, where("companyName", "==", data.companyName), where("email", "==", data.email), where("role", "==", "company"));
+            const companyData = data as CompanyLoginData;
+            q = query(usersRef, where("companyName", "==", companyData.companyName), where("email", "==", companyData.email), where("role", "==", "company"));
         }
 
         const querySnapshot = await getDocs(q);
@@ -251,36 +261,36 @@ export function AuthForm() {
   };
 
   const handleFormSubmit = authMode === 'login' 
-    ? loginForm.handleSubmit(handleLogin)
-    : registerForm.handleSubmit(activeTab === 'farmer' ? handleFarmerRegistration : handleCompanyRegistration);
+    ? currentForm.handleSubmit(handleLogin)
+    : currentForm.handleSubmit(activeTab === 'farmer' ? handleFarmerRegistration : handleCompanyRegistration);
 
   const renderFarmerRegisterForm = () => (
     <div className="space-y-4">
-        <FormField control={registerForm.control} name="name" render={({ field }) => (
+        <FormField control={farmerRegisterForm.control} name="name" render={({ field }) => (
             <FormItem><FormLabel>{T.fullName}</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
         )} />
-        <FormField control={registerForm.control} name="aadhaarNumber" render={({ field }) => (
+        <FormField control={farmerRegisterForm.control} name="aadhaarNumber" render={({ field }) => (
             <FormItem><FormLabel>{T.aadhaar}</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>
         )} />
-        <FormField control={registerForm.control} name="phoneNumber" render={({ field }) => (
+        <FormField control={farmerRegisterForm.control} name="phoneNumber" render={({ field }) => (
             <FormItem><FormLabel>{T.phone}</FormLabel><FormControl><Input type="tel" {...field} /></FormControl><FormMessage /></FormItem>
         )} />
-        <FormField control={registerForm.control} name="address" render={({ field }) => (
+        <FormField control={farmerRegisterForm.control} name="address" render={({ field }) => (
             <FormItem><FormLabel>{T.address}</FormLabel><FormControl><Input {...field} placeholder={T.addressPlaceholder} /></FormControl><FormMessage /></FormItem>
         )} />
         <div className="grid grid-cols-2 gap-4">
-            <FormField control={registerForm.control} name="city" render={({ field }) => (
+            <FormField control={farmerRegisterForm.control} name="city" render={({ field }) => (
                 <FormItem><FormLabel>{T.city}</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
             )} />
-            <FormField control={registerForm.control} name="state" render={({ field }) => (
+            <FormField control={farmerRegisterForm.control} name="state" render={({ field }) => (
                 <FormItem><FormLabel>{T.state}</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
             )} />
         </div>
         <div className="grid grid-cols-2 gap-4">
-            <FormField control={registerForm.control} name="pincode" render={({ field }) => (
+            <FormField control={farmerRegisterForm.control} name="pincode" render={({ field }) => (
                 <FormItem><FormLabel>{T.pincode}</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>
             )} />
-            <FormField control={registerForm.control} name="landSizeAcres" render={({ field }) => (
+            <FormField control={farmerRegisterForm.control} name="landSizeAcres" render={({ field }) => (
                 <FormItem><FormLabel>{T.landSize}</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>
             )} />
         </div>
@@ -289,13 +299,13 @@ export function AuthForm() {
 
   const renderCompanyRegisterForm = () => (
     <div className="space-y-4">
-        <FormField control={registerForm.control} name="companyName" render={({ field }) => (
+        <FormField control={companyRegisterForm.control} name="companyName" render={({ field }) => (
             <FormItem><FormLabel>{T.companyName}</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
         )} />
-        <FormField control={registerForm.control} name="email" render={({ field }) => (
+        <FormField control={companyRegisterForm.control} name="email" render={({ field }) => (
             <FormItem><FormLabel>{T.email}</FormLabel><FormControl><Input type="email" {...field} /></FormControl><FormMessage /></FormItem>
         )} />
-        <FormField control={registerForm.control} name="password" render={({ field }) => (
+        <FormField control={companyRegisterForm.control} name="password" render={({ field }) => (
             <FormItem><FormLabel>{T.password}</FormLabel><FormControl><Input type="password" {...field} /></FormControl><FormMessage /></FormItem>
         )} />
     </div>
@@ -303,7 +313,7 @@ export function AuthForm() {
 
   const renderFarmerLoginForm = () => (
     <div className="space-y-4">
-        <FormField control={loginForm.control} name="aadhaarNumber" render={({ field }) => (
+        <FormField control={farmerLoginForm.control} name="aadhaarNumber" render={({ field }) => (
             <FormItem><FormLabel>{T.aadhaar}</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>
         )} />
     </div>
@@ -311,10 +321,10 @@ export function AuthForm() {
 
   const renderCompanyLoginForm = () => (
      <div className="space-y-4">
-        <FormField control={loginForm.control} name="companyName" render={({ field }) => (
+        <FormField control={companyLoginForm.control} name="companyName" render={({ field }) => (
             <FormItem><FormLabel>{T.companyName}</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
         )} />
-        <FormField control={loginForm.control} name="email" render={({ field }) => (
+        <FormField control={companyLoginForm.control} name="email" render={({ field }) => (
             <FormItem><FormLabel>{T.email}</FormLabel><FormControl><Input type="email" {...field} /></FormControl><FormMessage /></FormItem>
         )} />
     </div>
@@ -380,7 +390,7 @@ export function AuthForm() {
             </TabsList>
         </Tabs>
         
-        <Form {...(authMode === 'login' ? loginForm : registerForm)}>
+        <Form {...currentForm}>
             <form onSubmit={handleFormSubmit} className="space-y-4 pt-4">
                 {authMode === 'login' ? (
                     activeTab === 'farmer' ? renderFarmerLoginForm() : renderCompanyLoginForm()
