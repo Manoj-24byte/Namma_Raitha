@@ -6,6 +6,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
@@ -13,69 +14,294 @@ import { useLanguage } from '@/context/language-context';
 import { useToast } from '@/hooks/use-toast';
 import { Loader2 } from 'lucide-react';
 import { Skeleton } from './ui/skeleton';
+import { collection, query, where, getDocs, addDoc } from 'firebase/firestore';
+import { firestore } from '@/lib/firebase';
+import { useRouter } from 'next/navigation';
 
-const adminLoginSchema = z.object({
-  email: z.string().email("Please enter a valid email address."),
+
+const farmerRegisterSchema = z.object({
+  name: z.string().min(2, "Name must be at least 2 characters."),
+  aadhaarNumber: z.string().length(12, "Aadhaar must be 12 digits."),
+  phoneNumber: z.string().min(10, "A valid phone number is required."),
+  address: z.string().min(3, "Address is required."),
+  city: z.string().min(2, "City is required."),
+  state: z.string().min(2, "State is required."),
+  pincode: z.string().length(6, "Pincode must be 6 digits."),
+  landSizeAcres: z.coerce.number().min(0.1, "Land size must be positive."),
+});
+
+const companyRegisterSchema = z.object({
+  companyName: z.string().min(2, "Company name is required."),
+  email: z.string().email("Please enter a valid email."),
+  password: z.string().min(6, "Password must be at least 6 characters."),
+});
+
+const farmerLoginSchema = z.object({
+  aadhaarNumber: z.string().length(12, "Aadhaar must be 12 digits."),
+});
+
+const companyLoginSchema = z.object({
+  email: z.string().email("Please enter a valid email."),
   password: z.string().min(1, "Password is required."),
 });
 
-const ADMIN_EMAIL = 'admin@nammaraitha.com';
-const ADMIN_PASSWORD = 'admin123';
+const otpSchema = z.object({
+  otp: z.string().length(6, "OTP must be 6 digits."),
+});
 
 export function AuthForm() {
   const { getUiText } = useLanguage();
   const { toast } = useToast();
+  const [activeTab, setActiveTab] = useState<'farmer' | 'company'>('farmer');
+  const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [showOtpForm, setShowOtpForm] = useState(false);
+  const [registrationData, setRegistrationData] = useState<any>(null);
   const [isMounted, setIsMounted] = useState(false);
-
+  const router = useRouter();
+  
   useEffect(() => {
     setIsMounted(true);
   }, []);
 
-  const T = getUiText();
-  
-  const form = useForm({
-    resolver: zodResolver(adminLoginSchema),
-    defaultValues: {
-        email: '',
-        password: '',
-    },
+  const T = getUiText().auth;
+
+  const currentLoginSchema = activeTab === 'farmer' ? farmerLoginSchema : companyLoginSchema;
+  const currentRegisterSchema = activeTab === 'farmer' ? farmerRegisterSchema : companyRegisterSchema;
+
+  const loginForm = useForm({
+    resolver: zodResolver(currentLoginSchema),
   });
 
-  const handleAuthSubmit = async (data: z.infer<typeof adminLoginSchema>) => {
-    setIsSubmitting(true);
-    
-    // Simulate network delay
-    await new Promise(resolve => setTimeout(resolve, 500));
-
-    if (data.email === ADMIN_EMAIL && data.password === ADMIN_PASSWORD) {
-        const adminUser = {
-            email: ADMIN_EMAIL,
-            role: 'admin',
-            name: 'Admin'
-        };
-        localStorage.setItem('loggedInUser', JSON.stringify(adminUser));
-        toast({
-            title: "Login Successful!",
-            description: "Redirecting to the admin dashboard...",
-        });
-        window.location.href = `/admin/dashboard`;
-    } else {
-        toast({
-            variant: 'destructive',
-            title: 'Login Failed',
-            description: 'Invalid email or password. Please try again.',
-        });
-    }
-
-    setIsSubmitting(false);
-  };
+  const registerForm = useForm({
+    resolver: zodResolver(currentRegisterSchema),
+  });
   
+  const otpForm = useForm({
+    resolver: zodResolver(otpSchema),
+  });
+  
+  useEffect(() => {
+    loginForm.reset();
+    registerForm.reset();
+  }, [activeTab, authMode, loginForm, registerForm]);
+
+  const handleFarmerRegistration = async (data: z.infer<typeof farmerRegisterSchema>) => {
+    setIsSubmitting(true);
+    try {
+        const usersRef = collection(firestore, "users");
+
+        // Check for duplicate Aadhaar
+        const qAadhaar = query(usersRef, where("aadhaarNumber", "==", data.aadhaarNumber));
+        const aadhaarSnapshot = await getDocs(qAadhaar);
+        if (!aadhaarSnapshot.empty) {
+            toast({ variant: 'destructive', title: T.error, description: "A user with this Aadhaar number already exists." });
+            setIsSubmitting(false);
+            return;
+        }
+
+        // Check for duplicate Phone Number
+        const qPhone = query(usersRef, where("phoneNumber", "==", data.phoneNumber));
+        const phoneSnapshot = await getDocs(qPhone);
+        if (!phoneSnapshot.empty) {
+            toast({ variant: 'destructive', title: T.error, description: "This phone number is already registered." });
+            setIsSubmitting(false);
+            return;
+        }
+
+
+      const response = await fetch('/api/send-otp', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ phoneNumber: `+91${data.phoneNumber}` }),
+      });
+
+      const result = await response.json();
+
+      if (response.ok) {
+        setRegistrationData({...data, role: 'farmer'});
+        setShowOtpForm(true);
+        toast({ title: T.otpSent, description: T.otpSentDesc });
+      } else {
+        throw new Error(result.error || 'Failed to send OTP.');
+      }
+
+    } catch (error: any) {
+       toast({
+          variant: 'destructive',
+          title: T.error,
+          description: error.message || 'An unexpected error occurred.',
+        });
+    } finally {
+        setIsSubmitting(false);
+    }
+  }
+
+  const handleCompanyRegistration = async (data: z.infer<typeof companyRegisterSchema>) => {
+    setIsSubmitting(true);
+    try {
+        const usersRef = collection(firestore, "users");
+        const q = query(usersRef, where("email", "==", data.email));
+        const querySnapshot = await getDocs(q);
+        
+        if (!querySnapshot.empty) {
+            toast({ variant: 'destructive', title: T.error, description: 'A company with this email already exists.' });
+            return;
+        }
+
+        await addDoc(usersRef, { ...data, role: 'company' });
+        toast({ title: "Registration Successful!", description: "Please log in with your new credentials." });
+        setAuthMode('login');
+
+    } catch (error) {
+        console.error("Error adding document: ", error);
+        toast({ variant: 'destructive', title: T.error, description: 'Could not complete registration.' });
+    } finally {
+        setIsSubmitting(false);
+    }
+  }
+
+  const handleLogin = async (data: any) => {
+    setIsSubmitting(true);
+    try {
+        const usersRef = collection(firestore, 'users');
+        let q;
+
+        if (activeTab === 'farmer') {
+            q = query(usersRef, where("aadhaarNumber", "==", data.aadhaarNumber), where("role", "==", "farmer"));
+        } else {
+            q = query(usersRef, where("email", "==", data.email), where("password", "==", data.password), where("role", "==", "company"));
+        }
+
+        const querySnapshot = await getDocs(q);
+
+        if (querySnapshot.empty) {
+            toast({ variant: 'destructive', title: "Login Failed", description: "Invalid credentials. Please try again." });
+            return;
+        }
+        
+        const userDoc = querySnapshot.docs[0].data();
+        const loggedInUser = { ...userDoc, id: querySnapshot.docs[0].id };
+        localStorage.setItem('loggedInUser', JSON.stringify(loggedInUser));
+
+        toast({ title: T.loginSuccess, description: T.loginSuccessDesc });
+        window.location.href = '/home';
+
+    } catch (error) {
+        console.error("Error logging in: ", error);
+        toast({ variant: 'destructive', title: T.error, description: 'An unexpected error occurred during login.' });
+    } finally {
+        setIsSubmitting(false);
+    }
+  }
+  
+  const handleOtpSubmit = async (data: z.infer<typeof otpSchema>) => {
+     setIsSubmitting(true);
+     try {
+        const response = await fetch('/api/verify-otp', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ phoneNumber: `+91${registrationData.phoneNumber}`, otp: data.otp }),
+        });
+
+        const result = await response.json();
+
+        if (response.ok) {
+            await addDoc(collection(firestore, "users"), registrationData);
+            toast({ title: T.regSuccess, description: "You can now log in with your Aadhaar number." });
+            setShowOtpForm(false);
+            setRegistrationData(null);
+            setAuthMode('login');
+        } else {
+            throw new Error(result.error || "Failed to verify OTP.");
+        }
+     } catch(error: any) {
+        toast({
+          variant: 'destructive',
+          title: T.error,
+          description: error.message || T.invalidOtp,
+        });
+     } finally {
+        setIsSubmitting(false);
+     }
+  };
+
+  const handleFormSubmit = authMode === 'login' 
+    ? loginForm.handleSubmit(handleLogin)
+    : registerForm.handleSubmit(activeTab === 'farmer' ? handleFarmerRegistration : handleCompanyRegistration);
+
+  const renderFarmerRegisterForm = () => (
+    <div className="space-y-4">
+        <FormField control={registerForm.control} name="name" render={({ field }) => (
+            <FormItem><FormLabel>{T.fullName}</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+        )} />
+        <FormField control={registerForm.control} name="aadhaarNumber" render={({ field }) => (
+            <FormItem><FormLabel>{T.aadhaar}</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>
+        )} />
+        <FormField control={registerForm.control} name="phoneNumber" render={({ field }) => (
+            <FormItem><FormLabel>{T.phone}</FormLabel><FormControl><Input type="tel" {...field} /></FormControl><FormMessage /></FormItem>
+        )} />
+        <FormField control={registerForm.control} name="address" render={({ field }) => (
+            <FormItem><FormLabel>{T.address}</FormLabel><FormControl><Input {...field} placeholder={T.addressPlaceholder} /></FormControl><FormMessage /></FormItem>
+        )} />
+        <div className="grid grid-cols-2 gap-4">
+            <FormField control={registerForm.control} name="city" render={({ field }) => (
+                <FormItem><FormLabel>{T.city}</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+            )} />
+            <FormField control={registerForm.control} name="state" render={({ field }) => (
+                <FormItem><FormLabel>{T.state}</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+            )} />
+        </div>
+        <div className="grid grid-cols-2 gap-4">
+            <FormField control={registerForm.control} name="pincode" render={({ field }) => (
+                <FormItem><FormLabel>{T.pincode}</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>
+            )} />
+            <FormField control={registerForm.control} name="landSizeAcres" render={({ field }) => (
+                <FormItem><FormLabel>{T.landSize}</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>
+            )} />
+        </div>
+    </div>
+  );
+
+  const renderCompanyRegisterForm = () => (
+    <div className="space-y-4">
+        <FormField control={registerForm.control} name="companyName" render={({ field }) => (
+            <FormItem><FormLabel>{T.companyName}</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+        )} />
+        <FormField control={registerForm.control} name="email" render={({ field }) => (
+            <FormItem><FormLabel>{T.email}</FormLabel><FormControl><Input type="email" {...field} /></FormControl><FormMessage /></FormItem>
+        )} />
+        <FormField control={registerForm.control} name="password" render={({ field }) => (
+            <FormItem><FormLabel>{T.password}</FormLabel><FormControl><Input type="password" {...field} /></FormControl><FormMessage /></FormItem>
+        )} />
+    </div>
+  );
+
+  const renderFarmerLoginForm = () => (
+    <div className="space-y-4">
+        <FormField control={loginForm.control} name="aadhaarNumber" render={({ field }) => (
+            <FormItem><FormLabel>{T.aadhaar}</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>
+        )} />
+    </div>
+  );
+
+  const renderCompanyLoginForm = () => (
+     <div className="space-y-4">
+        <FormField control={loginForm.control} name="email" render={({ field }) => (
+            <FormItem><FormLabel>{T.email}</FormLabel><FormControl><Input type="email" {...field} /></FormControl><FormMessage /></FormItem>
+        )} />
+        <FormField control={loginForm.control} name="password" render={({ field }) => (
+            <FormItem><FormLabel>{T.password}</FormLabel><FormControl><Input type="password" {...field} /></FormControl><FormMessage /></FormItem>
+        )} />
+    </div>
+  );
+
   if (!isMounted) {
     return (
         <Card className="bg-transparent border-0 shadow-none">
-            <CardHeader className="text-center p-0 mb-4">
+            <CardHeader className="text-center p-0 mb-6">
                  <Skeleton className="h-8 w-3/4 mx-auto" />
+                 <Skeleton className="h-6 w-1/2 mx-auto mt-2" />
             </CardHeader>
             <CardContent className="p-0 space-y-4">
                 <Skeleton className="h-10 w-full" />
@@ -85,37 +311,69 @@ export function AuthForm() {
         </Card>
     )
   }
+  
+  if (showOtpForm) {
+    return (
+        <Card className="bg-transparent border-0 shadow-none">
+            <CardHeader className="text-center p-0 mb-6">
+                <CardTitle className="text-3xl font-bold text-card-foreground">{T.otpTitle}</CardTitle>
+                <CardDescription>{T.otpDescription}</CardDescription>
+            </CardHeader>
+            <CardContent className="p-0">
+                <Form {...otpForm}>
+                    <form onSubmit={otpForm.handleSubmit(handleOtpSubmit)} className="space-y-4 pt-4">
+                        <FormField control={otpForm.control} name="otp" render={({ field }) => (
+                            <FormItem>
+                                <FormLabel>{T.otpInput}</FormLabel>
+                                <FormControl><Input {...field} type="number" /></FormControl>
+                                <FormMessage />
+                            </FormItem>
+                        )} />
+                        <Button type="submit" className="w-full mt-4" disabled={isSubmitting}>
+                            {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                            {isSubmitting ? T.verifying : T.verify}
+                        </Button>
+                    </form>
+                </Form>
+            </CardContent>
+        </Card>
+    );
+  }
 
   return (
     <Card className="bg-transparent border-0 shadow-none">
-      <CardHeader className="text-center p-0 mb-4">
-        <CardTitle className="text-3xl font-bold text-card-foreground">Admin Login</CardTitle>
-        <CardDescription>Enter your credentials to access the dashboard.</CardDescription>
+      <CardHeader className="text-center p-0 mb-6">
+        <CardTitle className="text-3xl font-bold text-card-foreground">Namma Raitha</CardTitle>
+        <CardDescription>
+            {authMode === 'login' ? T.loginTitle(T[activeTab]) : T.registerTitle(T[activeTab])}
+        </CardDescription>
       </CardHeader>
       <CardContent className="p-0">
-        <Form {...form}>
-            <form onSubmit={form.handleSubmit(handleAuthSubmit)} className="space-y-4 pt-4">
-                <FormField control={form.control} name="email" render={({ field }) => (
-                    <FormItem>
-                        <FormLabel>Email</FormLabel>
-                        <FormControl><Input type="email" {...field} /></FormControl>
-                        <FormMessage />
-                    </FormItem>
-                )} />
-                <FormField control={form.control} name="password" render={({ field }) => (
-                    <FormItem>
-                        <FormLabel>Password</FormLabel>
-                        <FormControl><Input type="password" {...field} /></FormControl>
-                        <FormMessage />
-                    </FormItem>
-                )} />
+        <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as any)} className="w-full">
+            <TabsList className="grid w-full grid-cols-2">
+                <TabsTrigger value="farmer">{T.farmer}</TabsTrigger>
+                <TabsTrigger value="company">{T.company}</TabsTrigger>
+            </TabsList>
+        </Tabs>
+        
+        <Form {...(authMode === 'login' ? loginForm : registerForm)}>
+            <form onSubmit={handleFormSubmit} className="space-y-4 pt-4">
+                {authMode === 'login' ? (
+                    activeTab === 'farmer' ? renderFarmerLoginForm() : renderCompanyLoginForm()
+                ) : (
+                    activeTab === 'farmer' ? renderFarmerRegisterForm() : renderCompanyRegisterForm()
+                )}
                 
                 <Button type="submit" className="w-full mt-4" disabled={isSubmitting}>
                     {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                    {isSubmitting ? "Logging in..." : "Login"}
+                    {isSubmitting ? "Processing..." : (authMode === 'login' ? T.login : T.register)}
                 </Button>
             </form>
         </Form>
+        
+        <Button variant="link" className="w-full mt-4" onClick={() => setAuthMode(authMode === 'login' ? 'register' : 'login')}>
+            {authMode === 'login' ? "Don't have an account? Register" : "Already have an account? Login"}
+        </Button>
       </CardContent>
     </Card>
   );
