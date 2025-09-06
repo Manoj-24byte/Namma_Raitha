@@ -5,7 +5,7 @@ import { useState, useEffect } from 'react';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { useRouter } from "next/navigation";
-import { BookOpen, FileText, MessageSquareText, Store, Wheat, SprayCan, Wrench, Briefcase, Loader2 } from "lucide-react";
+import { BookOpen, FileText, MessageSquareText, Store, Wheat, SprayCan, Wrench, Briefcase, Loader2, Bot } from "lucide-react";
 import { Skeleton } from '@/components/ui/skeleton';
 import { useAuth } from '@/context/auth-context';
 
@@ -18,6 +18,12 @@ export default function HomePageClient() {
   const userType = user?.role as UserType;
 
   const farmerFeatures = [
+     {
+      title: "AI Assistant",
+      description: "Get instant diagnosis for crop diseases.",
+      icon: <Bot className="h-8 w-8 text-primary" />,
+      path: "/chats",
+    },
     {
       title: "Marketplace",
       description: "Buy and sell agricultural products directly.",
