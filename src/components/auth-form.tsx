@@ -2,7 +2,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { useForm } from 'react-hook-form';
+import { useForm, FormProvider } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -54,7 +54,148 @@ type FarmerLoginData = z.infer<typeof farmerLoginSchema>;
 type CompanyLoginData = z.infer<typeof companyLoginSchema>;
 type FarmerRegisterData = z.infer<typeof farmerRegisterSchema>;
 type CompanyRegisterData = z.infer<typeof companyRegisterSchema>;
+type OtpData = z.infer<typeof otpSchema>;
 
+// Helper components to prevent re-initialization of forms
+const FarmerLoginForm = ({ onSubmit, isSubmitting, T }) => {
+    const form = useForm<FarmerLoginData>({
+        resolver: zodResolver(farmerLoginSchema),
+        defaultValues: { aadhaarNumber: '' },
+    });
+    return (
+        <Form {...form}>
+            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4 pt-4">
+                <FormField control={form.control} name="aadhaarNumber" render={({ field }) => (
+                    <FormItem><FormLabel>{T.aadhaar}</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>
+                )} />
+                <Button type="submit" className="w-full mt-4" disabled={isSubmitting}>
+                    {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                    {T.login}
+                </Button>
+            </form>
+        </Form>
+    );
+};
+
+const CompanyLoginForm = ({ onSubmit, isSubmitting, T }) => {
+    const form = useForm<CompanyLoginData>({
+        resolver: zodResolver(companyLoginSchema),
+        defaultValues: { companyName: '', email: '' },
+    });
+    return (
+        <Form {...form}>
+            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4 pt-4">
+                <FormField control={form.control} name="companyName" render={({ field }) => (
+                    <FormItem><FormLabel>{T.companyName}</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+                )} />
+                <FormField control={form.control} name="email" render={({ field }) => (
+                    <FormItem><FormLabel>{T.email}</FormLabel><FormControl><Input type="email" {...field} /></FormControl><FormMessage /></FormItem>
+                )} />
+                <Button type="submit" className="w-full mt-4" disabled={isSubmitting}>
+                    {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                    {T.login}
+                </Button>
+            </form>
+        </Form>
+    );
+};
+
+const FarmerRegisterForm = ({ onSubmit, isSubmitting, T }) => {
+    const form = useForm<FarmerRegisterData>({
+        resolver: zodResolver(farmerRegisterSchema),
+        defaultValues: {
+            name: '', aadhaarNumber: '', phoneNumber: '', address: '', city: '', state: '', pincode: '', landSizeAcres: 0,
+        },
+    });
+    return (
+        <Form {...form}>
+            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4 pt-4">
+                <FormField control={form.control} name="name" render={({ field }) => (
+                   <FormItem><FormLabel>{T.fullName}</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+               )} />
+               <FormField control={form.control} name="aadhaarNumber" render={({ field }) => (
+                   <FormItem><FormLabel>{T.aadhaar}</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>
+               )} />
+               <FormField control={form.control} name="phoneNumber" render={({ field }) => (
+                   <FormItem><FormLabel>{T.phone}</FormLabel><FormControl><Input type="tel" {...field} /></FormControl><FormMessage /></FormItem>
+               )} />
+               <FormField control={form.control} name="address" render={({ field }) => (
+                   <FormItem><FormLabel>{T.address}</FormLabel><FormControl><Input {...field} placeholder={T.addressPlaceholder} /></FormControl><FormMessage /></FormItem>
+               )} />
+               <div className="grid grid-cols-2 gap-4">
+                   <FormField control={form.control} name="city" render={({ field }) => (
+                       <FormItem><FormLabel>{T.city}</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+                   )} />
+                   <FormField control={form.control} name="state" render={({ field }) => (
+                       <FormItem><FormLabel>{T.state}</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+                   )} />
+               </div>
+               <div className="grid grid-cols-2 gap-4">
+                   <FormField control={form.control} name="pincode" render={({ field }) => (
+                       <FormItem><FormLabel>{T.pincode}</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>
+                   )} />
+                   <FormField control={form.control} name="landSizeAcres" render={({ field }) => (
+                       <FormItem><FormLabel>{T.landSize}</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>
+                   )} />
+               </div>
+                <Button type="submit" className="w-full mt-4" disabled={isSubmitting}>
+                    {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                    {T.register}
+                </Button>
+            </form>
+        </Form>
+    );
+};
+
+const CompanyRegisterForm = ({ onSubmit, isSubmitting, T }) => {
+    const form = useForm<CompanyRegisterData>({
+        resolver: zodResolver(companyRegisterSchema),
+        defaultValues: { companyName: '', email: '', password: '' },
+    });
+    return (
+        <Form {...form}>
+            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4 pt-4">
+                <FormField control={form.control} name="companyName" render={({ field }) => (
+                    <FormItem><FormLabel>{T.companyName}</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+                )} />
+                <FormField control={form.control} name="email" render={({ field }) => (
+                    <FormItem><FormLabel>{T.email}</FormLabel><FormControl><Input type="email" {...field} /></FormControl><FormMessage /></FormItem>
+                )} />
+                <FormField control={form.control} name="password" render={({ field }) => (
+                    <FormItem><FormLabel>{T.password}</FormLabel><FormControl><Input type="password" {...field} /></FormControl><FormMessage /></FormItem>
+                )} />
+                <Button type="submit" className="w-full mt-4" disabled={isSubmitting}>
+                    {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                    {T.register}
+                </Button>
+            </form>
+        </Form>
+    );
+};
+
+const OtpForm = ({ onSubmit, isSubmitting, T }) => {
+    const form = useForm<OtpData>({
+        resolver: zodResolver(otpSchema),
+        defaultValues: { otp: '' }
+    });
+    return (
+        <Form {...form}>
+            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4 pt-4">
+                <FormField control={form.control} name="otp" render={({ field }) => (
+                    <FormItem>
+                        <FormLabel>{T.otpInput}</FormLabel>
+                        <FormControl><Input {...field} type="number" /></FormControl>
+                        <FormMessage />
+                    </FormItem>
+                )} />
+                <Button type="submit" className="w-full mt-4" disabled={isSubmitting}>
+                    {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                    {isSubmitting ? T.verifying : T.verify}
+                </Button>
+            </form>
+        </Form>
+    );
+}
 
 export function AuthForm() {
   const { getUiText } = useLanguage();
@@ -67,53 +208,14 @@ export function AuthForm() {
   const router = useRouter();
   const { user, loading, login } = useAuth();
 
+  const T = getUiText().auth;
+
   useEffect(() => {
     if (user) {
         router.replace('/home');
     }
   }, [user, router]);
   
-
-  const T = getUiText().auth;
-
-  // Separate form hooks for each form to preserve state
-  const farmerLoginForm = useForm<FarmerLoginData>({
-    resolver: zodResolver(farmerLoginSchema),
-    defaultValues: { aadhaarNumber: '' },
-  });
-
-  const companyLoginForm = useForm<CompanyLoginData>({
-    resolver: zodResolver(companyLoginSchema),
-    defaultValues: { companyName: '', email: '' },
-  });
-
-  const farmerRegisterForm = useForm<FarmerRegisterData>({
-    resolver: zodResolver(farmerRegisterSchema),
-    defaultValues: {
-      name: '',
-      aadhaarNumber: '',
-      phoneNumber: '',
-      address: '',
-      city: '',
-      state: '',
-      pincode: '',
-      landSizeAcres: 0,
-    },
-  });
-
-  const companyRegisterForm = useForm<CompanyRegisterData>({
-    resolver: zodResolver(companyRegisterSchema),
-    defaultValues: { companyName: '', email: '', password: '' },
-  });
-  
-  const otpForm = useForm({
-    resolver: zodResolver(otpSchema),
-    defaultValues: {
-      otp: '',
-    }
-  });
-
-
   const handleFarmerRegistration = async (data: FarmerRegisterData) => {
     setIsSubmitting(true);
     try {
@@ -222,7 +324,7 @@ export function AuthForm() {
     }
   }
   
-  const handleOtpSubmit = async (data: z.infer<typeof otpSchema>) => {
+  const handleOtpSubmit = async (data: OtpData) => {
      setIsSubmitting(true);
      try {
         const response = await fetch('/api/verify-otp', {
@@ -254,96 +356,6 @@ export function AuthForm() {
   };
 
 
-  const renderFarmerRegisterForm = () => (
-    <Form {...farmerRegisterForm}>
-        <form onSubmit={farmerRegisterForm.handleSubmit(handleFarmerRegistration)} className="space-y-4 pt-4">
-             <FormField control={farmerRegisterForm.control} name="name" render={({ field }) => (
-                <FormItem><FormLabel>{T.fullName}</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
-            )} />
-            <FormField control={farmerRegisterForm.control} name="aadhaarNumber" render={({ field }) => (
-                <FormItem><FormLabel>{T.aadhaar}</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>
-            )} />
-            <FormField control={farmerRegisterForm.control} name="phoneNumber" render={({ field }) => (
-                <FormItem><FormLabel>{T.phone}</FormLabel><FormControl><Input type="tel" {...field} /></FormControl><FormMessage /></FormItem>
-            )} />
-            <FormField control={farmerRegisterForm.control} name="address" render={({ field }) => (
-                <FormItem><FormLabel>{T.address}</FormLabel><FormControl><Input {...field} placeholder={T.addressPlaceholder} /></FormControl><FormMessage /></FormItem>
-            )} />
-            <div className="grid grid-cols-2 gap-4">
-                <FormField control={farmerRegisterForm.control} name="city" render={({ field }) => (
-                    <FormItem><FormLabel>{T.city}</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
-                )} />
-                <FormField control={farmerRegisterForm.control} name="state" render={({ field }) => (
-                    <FormItem><FormLabel>{T.state}</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
-                )} />
-            </div>
-            <div className="grid grid-cols-2 gap-4">
-                <FormField control={farmerRegisterForm.control} name="pincode" render={({ field }) => (
-                    <FormItem><FormLabel>{T.pincode}</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>
-                )} />
-                <FormField control={farmerRegisterForm.control} name="landSizeAcres" render={({ field }) => (
-                    <FormItem><FormLabel>{T.landSize}</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>
-                )} />
-            </div>
-            <Button type="submit" className="w-full mt-4" disabled={isSubmitting}>
-                {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                {T.register}
-            </Button>
-        </form>
-    </Form>
-  );
-
-  const renderCompanyRegisterForm = () => (
-    <Form {...companyRegisterForm}>
-        <form onSubmit={companyRegisterForm.handleSubmit(handleCompanyRegistration)} className="space-y-4 pt-4">
-            <FormField control={companyRegisterForm.control} name="companyName" render={({ field }) => (
-                <FormItem><FormLabel>{T.companyName}</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
-            )} />
-            <FormField control={companyRegisterForm.control} name="email" render={({ field }) => (
-                <FormItem><FormLabel>{T.email}</FormLabel><FormControl><Input type="email" {...field} /></FormControl><FormMessage /></FormItem>
-            )} />
-            <FormField control={companyRegisterForm.control} name="password" render={({ field }) => (
-                <FormItem><FormLabel>{T.password}</FormLabel><FormControl><Input type="password" {...field} /></FormControl><FormMessage /></FormItem>
-            )} />
-            <Button type="submit" className="w-full mt-4" disabled={isSubmitting}>
-                {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                {T.register}
-            </Button>
-        </form>
-    </Form>
-  );
-
-  const renderFarmerLoginForm = () => (
-    <Form {...farmerLoginForm}>
-        <form onSubmit={farmerLoginForm.handleSubmit(handleLogin)} className="space-y-4 pt-4">
-            <FormField control={farmerLoginForm.control} name="aadhaarNumber" render={({ field }) => (
-                <FormItem><FormLabel>{T.aadhaar}</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>
-            )} />
-            <Button type="submit" className="w-full mt-4" disabled={isSubmitting}>
-                {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                {T.login}
-            </Button>
-        </form>
-    </Form>
-  );
-
-  const renderCompanyLoginForm = () => (
-    <Form {...companyLoginForm}>
-        <form onSubmit={companyLoginForm.handleSubmit(handleLogin)} className="space-y-4 pt-4">
-            <FormField control={companyLoginForm.control} name="companyName" render={({ field }) => (
-                <FormItem><FormLabel>{T.companyName}</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
-            )} />
-            <FormField control={companyLoginForm.control} name="email" render={({ field }) => (
-                <FormItem><FormLabel>{T.email}</FormLabel><FormControl><Input type="email" {...field} /></FormControl><FormMessage /></FormItem>
-            )} />
-            <Button type="submit" className="w-full mt-4" disabled={isSubmitting}>
-                {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                {T.login}
-            </Button>
-        </form>
-    </Form>
-  );
-
   if (loading || user) {
     return (
         <Card className="bg-transparent border-0 shadow-none">
@@ -368,21 +380,7 @@ export function AuthForm() {
                 <CardDescription>{T.otpDescription}</CardDescription>
             </CardHeader>
             <CardContent className="p-0">
-                <Form {...otpForm}>
-                    <form onSubmit={otpForm.handleSubmit(handleOtpSubmit)} className="space-y-4 pt-4">
-                        <FormField control={otpForm.control} name="otp" render={({ field }) => (
-                            <FormItem>
-                                <FormLabel>{T.otpInput}</FormLabel>
-                                <FormControl><Input {...field} type="number" /></FormControl>
-                                <FormMessage />
-                            </FormItem>
-                        )} />
-                        <Button type="submit" className="w-full mt-4" disabled={isSubmitting}>
-                            {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                            {isSubmitting ? T.verifying : T.verify}
-                        </Button>
-                    </form>
-                </Form>
+                <OtpForm onSubmit={handleOtpSubmit} isSubmitting={isSubmitting} T={T} />
             </CardContent>
         </Card>
     );
@@ -405,9 +403,13 @@ export function AuthForm() {
         </Tabs>
         
         {authMode === 'login' ? (
-            activeTab === 'farmer' ? renderFarmerLoginForm() : renderCompanyLoginForm()
+            activeTab === 'farmer' 
+                ? <FarmerLoginForm onSubmit={handleLogin} isSubmitting={isSubmitting} T={T} /> 
+                : <CompanyLoginForm onSubmit={handleLogin} isSubmitting={isSubmitting} T={T} />
         ) : (
-            activeTab === 'farmer' ? renderFarmerRegisterForm() : renderCompanyRegisterForm()
+            activeTab === 'farmer' 
+                ? <FarmerRegisterForm onSubmit={handleFarmerRegistration} isSubmitting={isSubmitting} T={T} />
+                : <CompanyRegisterForm onSubmit={handleCompanyRegistration} isSubmitting={isSubmitting} T={T} />
         )}
         
         <Button variant="link" className="w-full mt-4" onClick={() => setAuthMode(authMode === 'login' ? 'register' : 'login')}>
