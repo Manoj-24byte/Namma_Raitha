@@ -33,7 +33,7 @@ const GetWeatherInfoOutputSchema = z.object({
     humidity: z.string().describe("The current humidity (e.g., '45%')."),
     wind: z.string().describe("The current wind speed (e.g., '12 km/h')."),
   }),
-  hourlyForecast: z.array(HourForecastSchema).length(12).describe('A 12-hour weather forecast, starting from the current hour.'),
+  hourlyForecast: z.array(HourForecastSchema).describe('A 12-hour weather forecast, starting from the current hour.'),
   farmingTip: z.string().describe('A crop-specific farming tip based on the weather.'),
 });
 export type GetWeatherInfoOutput = z.infer<typeof GetWeatherInfoOutputSchema>;
