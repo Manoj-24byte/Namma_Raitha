@@ -100,15 +100,15 @@ export function WeatherWidget() {
     const { city, current, hourlyForecast, dailyForecast, farmingTip } = weatherData;
 
     return (
-        <div className="p-1 max-h-[70vh] flex flex-col">
-             <CardHeader className="p-3 pb-0">
+        <div className="flex flex-col h-[70vh]">
+             <CardHeader className="p-3 pb-2">
                 <CardTitle className="text-lg">Weather in {city}</CardTitle>
                 <CardDescription>
                     {currentDateTime ? currentDateTime : 'Loading date...'}
                 </CardDescription>
             </CardHeader>
-             <CardContent className="p-3 flex-1 overflow-hidden">
-                <ScrollArea className="h-full pr-4">
+             <CardContent className="p-3 pt-0 flex-1 overflow-auto">
+                <ScrollArea className="h-full pr-2">
                     <div className="space-y-4">
                         <div className="flex items-center gap-4">
                             <WeatherIcon condition={current.condition} className="h-12 w-12 text-yellow-500" />
@@ -126,7 +126,7 @@ export function WeatherWidget() {
                         <ScrollArea className="w-full whitespace-nowrap">
                             <div className="flex w-max space-x-4 pb-4">
                                 {hourlyForecast.map((hour) => (
-                                    <div key={hour.hour} className="flex flex-col items-center gap-1.5 p-2 rounded-lg flex-shrink-0 bg-background">
+                                    <div key={hour.hour} className="flex flex-col items-center gap-1.5 p-2 rounded-lg flex-shrink-0 bg-muted/50">
                                         <p className="font-semibold text-xs">{hour.hour}</p>
                                         <WeatherIcon condition={hour.condition} className="h-6 w-6 text-muted-foreground" />
                                         <p className="text-xs font-medium">{hour.temp}</p>
