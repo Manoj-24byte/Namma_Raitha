@@ -73,7 +73,7 @@ const listingSchema = z.object({
     quantityAvailable: z.string().min(1, "Quantity is required"),
     unitPrice: z.string().min(1, "Price is required"),
     description: z.string().min(10, "Description must be at least 10 characters"),
-    image: z.any().refine(file => file instanceof File, "Image is required."),
+    imageURL: z.string().optional(),
 });
 
 type ListingFormData = z.infer<typeof listingSchema>;
@@ -96,6 +96,7 @@ export function MarketplaceClient() {
         quantityAvailable: '',
         unitPrice: '',
         description: '',
+        imageURL: '',
     }
   });
 
@@ -109,30 +110,30 @@ export function MarketplaceClient() {
   };
   
   const handleAddListing = (data: ListingFormData) => {
-    const reader = new FileReader();
-    reader.onloadend = () => {
-        const newListing = {
-            ...data,
-            listingId: `listing-${Date.now()}`,
-            sellerId: 'current-farmer', // This would be the logged in user's ID
-            imageURL: reader.result as string,
-            dataAiHint: data.productName.toLowerCase(),
-        };
-        setListings(prev => [newListing, ...prev]);
-        toast({
-            title: "Listing Created!",
-            description: `${data.productName} has been successfully listed in the marketplace.`,
-        });
-        form.reset();
-        setIsDialogOpen(false);
-    }
-    reader.readAsDataURL(data.image);
+    const newListing = {
+        ...data,
+        listingId: `listing-${Date.now()}`,
+        sellerId: 'current-farmer', // This would be the logged in user's ID
+        imageURL: data.imageURL || 'https://picsum.photos/seed/placeholder/600/400', // Fallback image
+        dataAiHint: data.productName.toLowerCase(),
+    };
+    setListings(prev => [newListing, ...prev]);
+    toast({
+        title: "Listing Created!",
+        description: `${data.productName} has been successfully listed in the marketplace.`,
+    });
+    form.reset();
+    setIsDialogOpen(false);
   }
 
   const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
-        form.setValue('image', file);
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        form.setValue('imageURL', reader.result as string);
+      };
+      reader.readAsDataURL(file);
     }
   }
 
@@ -216,13 +217,11 @@ export function MarketplaceClient() {
                             <FormItem><FormLabel>Description</FormLabel><FormControl><Textarea {...field} placeholder="Describe your product..." /></FormControl><FormMessage /></FormItem>
                         )} />
                         
-                        <FormField control={form.control} name="image" render={({ field }) => (
-                             <FormItem>
-                                <FormLabel>Product Image</FormLabel>
-                                <FormControl><Input type="file" accept="image/*" onChange={handleImageChange} /></FormControl>
-                                <FormMessage />
-                            </FormItem>
-                        )} />
+                         <FormItem>
+                            <FormLabel>Product Image</FormLabel>
+                            <FormControl><Input type="file" accept="image/*" onChange={handleImageChange} /></FormControl>
+                            <FormMessage />
+                        </FormItem>
                         
                         <DialogFooter>
                             <DialogClose asChild><Button type="button" variant="ghost">Cancel</Button></DialogClose>
