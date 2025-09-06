@@ -29,7 +29,7 @@ const GetWeatherInfoOutputSchema = z.object({
   city: z.string().describe('The city name for the given coordinates.'),
   current: z.object({
     temp: z.string().describe("The current temperature (e.g., '29°C')."),
-    condition: z.string().describe("The current weather condition (e.g., 'Sunny')."),
+    condition: z.string().describe("The current weather condition (e.g., 'Sunny', 'Clear')."),
     humidity: z.string().describe("The current humidity (e.g., '45%')."),
     wind: z.string().describe("The current wind speed (e.g., '12 km/h')."),
   }),

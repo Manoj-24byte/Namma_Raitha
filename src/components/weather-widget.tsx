@@ -13,9 +13,12 @@ import { ScrollArea, ScrollBar } from './ui/scroll-area';
 export const WeatherIcon = ({ condition, className }: { condition: string; className?: string }) => {
     switch (condition.toLowerCase()) {
         case 'sunny':
+        case 'clear':
             return <Sun className={className} />;
+        case 'clouds':
         case 'cloudy':
             return <Cloud className={className} />;
+        case 'rain':
         case 'rainy':
             return <CloudRain className={className} />;
         case 'partly cloudy':
@@ -55,8 +58,8 @@ export function WeatherWidget() {
                     } else {
                         setError(response.error || 'Failed to fetch weather data.');
                     }
-                } catch(e) {
-                    setError('An unexpected error occurred.');
+                } catch(e: any) {
+                    setError(e.message || 'An unexpected error occurred.');
                 } finally {
                      setIsLoading(false);
                 }
@@ -97,7 +100,7 @@ export function WeatherWidget() {
     return (
         <div className="p-1">
             <CardHeader className="p-3">
-                <CardTitle className="text-lg">Weather at your location</CardTitle>
+                <CardTitle className="text-lg">Weather in {city}</CardTitle>
                 <CardDescription>
                     {currentDateTime ? currentDateTime : 'Loading date...'}
                 </CardDescription>
