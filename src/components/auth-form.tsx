@@ -17,6 +17,7 @@ import { Skeleton } from './ui/skeleton';
 import { collection, query, where, getDocs, addDoc } from 'firebase/firestore';
 import { firestore } from '@/lib/firebase';
 import { useRouter } from 'next/navigation';
+import { useAuth } from '@/context/auth-context';
 
 
 const farmerRegisterSchema = z.object({
@@ -57,17 +58,15 @@ export function AuthForm() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showOtpForm, setShowOtpForm] = useState(false);
   const [registrationData, setRegistrationData] = useState<any>(null);
-  const [isMounted, setIsMounted] = useState(false);
   const router = useRouter();
-  
+  const { user, loading, login } = useAuth();
+
   useEffect(() => {
-    // Check if user is already logged in on client side
-    if (localStorage.getItem('loggedInUser')) {
+    if (user) {
         router.replace('/home');
-    } else {
-        setIsMounted(true);
     }
-  }, [router]);
+  }, [user, router]);
+  
 
   const T = getUiText().auth;
 
@@ -188,14 +187,15 @@ export function AuthForm() {
         
         const userDoc = querySnapshot.docs[0].data();
         const loggedInUser = { ...userDoc, id: querySnapshot.docs[0].id };
-        localStorage.setItem('loggedInUser', JSON.stringify(loggedInUser));
+        login(loggedInUser);
 
         toast({ title: T.loginSuccess, description: T.loginSuccessDesc });
-        router.push('/home'); // Use router.push for client-side navigation
+        router.push('/home');
 
     } catch (error) {
         console.error("Error logging in: ", error);
         toast({ variant: 'destructive', title: T.error, description: 'An unexpected error occurred during login.' });
+    } finally {
         setIsSubmitting(false);
     }
   }
@@ -301,7 +301,7 @@ export function AuthForm() {
     </div>
   );
 
-  if (!isMounted) {
+  if (loading || user) {
     return (
         <Card className="bg-transparent border-0 shadow-none">
             <CardHeader className="text-center p-0 mb-6">
@@ -383,5 +383,3 @@ export function AuthForm() {
     </Card>
   );
 }
-
-    

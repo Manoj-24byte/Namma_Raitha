@@ -2,46 +2,24 @@
 'use client';
 
 import { ContractDashboard } from '@/components/contract-dashboard';
-import { useRouter } from 'next/navigation';
-import { useState, useEffect } from 'react';
-import { Skeleton } from '@/components/ui/skeleton';
+import { useAuth } from '@/context/auth-context';
+import { Loader2 } from 'lucide-react';
 
 export default function ContractsPage() {
-    const router = useRouter();
-    const [userType, setUserType] = useState<'farmer' | 'company'>('farmer'); // Default to farmer
-    const [isVerified, setIsVerified] = useState(false);
+    const { user, loading } = useAuth();
 
-    useEffect(() => {
-        const storedUser = localStorage.getItem('loggedInUser');
-        if (storedUser) {
-            const user = JSON.parse(storedUser);
-            setUserType(user.role || 'farmer');
-            setIsVerified(true);
-        } else {
-            router.push('/');
-        }
-    }, [router]);
-
-    if (!isVerified) {
+    if (loading || !user) {
         return (
-            <div className="flex-grow container mx-auto p-4 md:p-8">
-                <div className="space-y-4">
-                    <Skeleton className="h-12 w-1/3" />
-                    <Skeleton className="h-8 w-1/2" />
-                </div>
-                 <div className="mt-8 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-                    <Skeleton className="h-64 w-full" />
-                    <Skeleton className="h-64 w-full" />
-                    <Skeleton className="h-64 w-full" />
-                 </div>
+            <div className="flex h-full w-full items-center justify-center p-8">
+                <Loader2 className="h-8 w-8 animate-spin" />
             </div>
-        ); 
+        );
     }
-
+    
   return (
     <div className="flex flex-col flex-1">
       <main className="flex-grow container mx-auto p-4 md:p-8">
-        <ContractDashboard userType={userType} />
+        <ContractDashboard userType={user.role as 'farmer' | 'company'} />
       </main>
       <footer className="text-center p-4 text-sm text-muted-foreground">
         Namma Raitha | Contract Farming

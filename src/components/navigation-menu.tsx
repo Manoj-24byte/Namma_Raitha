@@ -20,6 +20,7 @@ import { useSidebar } from './ui/sidebar';
 import { useState, useEffect } from 'react';
 import { Button } from './ui/button';
 import { useRouter } from 'next/navigation';
+import { useAuth } from '@/context/auth-context';
 
 type UserRole = 'farmer' | 'company';
 
@@ -47,22 +48,8 @@ const navItems: Record<UserRole, { href: string; label: string; icon: React.Reac
 export function NavigationMenu() {
   const { setOpen } = useSidebar();
   const router = useRouter();
-  const [userRole, setUserRole] = useState<UserRole | null>(null);
-  const [isClient, setIsClient] = useState(false);
+  const { user, logout, loading } = useAuth();
   
-  useEffect(() => {
-    // This effect ensures this code runs only on the client, avoiding hydration mismatch.
-    setIsClient(true);
-    const storedUser = localStorage.getItem('loggedInUser');
-    if (storedUser) {
-      const user = JSON.parse(storedUser);
-      setUserRole(user.role || 'farmer');
-    } else {
-        // If no user, maybe redirect to login
-        router.push('/');
-    }
-  }, [router]);
-
   const handleLinkClick = (e: React.MouseEvent<HTMLAnchorElement>, href: string) => {
     e.preventDefault();
     router.push(href);
@@ -70,17 +57,16 @@ export function NavigationMenu() {
   };
   
   const handleLogout = () => {
-    if (typeof window !== 'undefined') {
-        localStorage.removeItem('loggedInUser');
-    }
+    logout();
     router.push('/');
     setOpen(false);
   };
 
-  if (!isClient || !userRole) {
-    return null; // Render nothing on the server and on initial client load
+  if (loading || !user) {
+    return null; // Render nothing while loading or if no user
   }
 
+  const userRole = user.role as UserRole;
   const navigationItems = navItems[userRole] || [];
 
   return (

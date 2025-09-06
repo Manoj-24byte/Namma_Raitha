@@ -20,20 +20,7 @@ import { createContractAction, updateContractStatusAction } from '@/app/actions'
 import { Textarea } from './ui/textarea';
 import { useLanguage } from '@/context/language-context';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
-
-// Mock logged-in user data. In a real app, this would come from an auth context.
-const MOCK_USERS = {
-    farmer: {
-        id: 'farmer-x',
-        name: 'Raju Kumar',
-        type: 'farmer' as 'farmer' | 'company'
-    },
-    company: {
-        id: 'company-a',
-        name: 'FreshProduce Inc.',
-        type: 'company' as 'farmer' | 'company'
-    }
-};
+import { useAuth } from '@/context/auth-context';
 
 const contractSchema = z.object({
     companyId: z.string(),
@@ -55,9 +42,8 @@ interface ContractDashboardProps {
 }
 
 export function ContractDashboard({ userType }: ContractDashboardProps) {
-  const [user, setUser] = useState(MOCK_USERS[userType]);
+  const { user } = useAuth();
   const [contracts, setContracts] = useState<Contract[]>([]);
-  const [companies, setCompanies] = useState<Company[]>([]);
   const [farmers, setFarmers] = useState<Farmer[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
@@ -76,14 +62,13 @@ export function ContractDashboard({ userType }: ContractDashboardProps) {
   });
 
   const loadDashboardData = async () => {
+    if (!user) return;
     setIsLoading(true);
-    const loggedInUser = MOCK_USERS[userType];
-    setUser(loggedInUser);
     
-    const userContracts = await fetchContractsForUser(loggedInUser.id, loggedInUser.type);
+    const userContracts = await fetchContractsForUser(user.id, user.role as 'farmer' | 'company');
     setContracts(userContracts);
     
-    if (loggedInUser.type === 'company') {
+    if (user.role === 'company') {
         const availableFarmers = await fetchFarmers();
         setFarmers(availableFarmers);
     }
@@ -92,9 +77,10 @@ export function ContractDashboard({ userType }: ContractDashboardProps) {
   
   useEffect(() => {
     loadDashboardData();
-  }, [userType]);
+  }, [user]);
 
   const handleProposeContract = () => {
+    if (!user) return;
     form.reset({
         companyId: user.id,
         companyName: user.name,
@@ -146,6 +132,10 @@ export function ContractDashboard({ userType }: ContractDashboardProps) {
     setFarmerUpdates(updates);
     setCompanyGuidelines(guidelines);
     setIsDetailsLoading(false);
+  }
+  
+  if (!user) {
+    return <div className="flex justify-center items-center p-8"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>;
   }
 
   const renderFarmerView = () => (
@@ -240,14 +230,14 @@ export function ContractDashboard({ userType }: ContractDashboardProps) {
                     <div>
                         <CardTitle className="text-2xl font-headline">{T.dashboardTitle}</CardTitle>
                         <CardDescription>
-                           {T.viewingAs(user.type)} {T.manageDesc}
+                           {T.viewingAs(user.role)} {T.manageDesc}
                         </CardDescription>
                     </div>
                 </div>
             </CardHeader>
         </Card>
       
-        {user.type === 'farmer' ? renderFarmerView() : renderCompanyView()}
+        {user.role === 'farmer' ? renderFarmerView() : renderCompanyView()}
 
 
         {/* Create/Propose Contract Dialog */}
@@ -321,7 +311,7 @@ export function ContractDashboard({ userType }: ContractDashboardProps) {
                     <DialogHeader>
                         <DialogTitle>{T.contractDetails}: {selectedContract.cropType}</DialogTitle>
                         <DialogDescription>
-                            {user.type === 'farmer' ? `${T.with} ${selectedContract.companyName}` : `${T.with} ${selectedContract.farmerName}`}
+                            {user.role === 'farmer' ? `${T.with} ${selectedContract.companyName}` : `${T.with} ${selectedContract.farmerName}`}
                         </DialogDescription>
                     </DialogHeader>
                     {isDetailsLoading ? (
@@ -357,7 +347,7 @@ export function ContractDashboard({ userType }: ContractDashboardProps) {
                                 {companyGuidelines.length === 0 && <p className="text-sm text-muted-foreground">{T.noGuidelines}</p>}
                                 </div>
                             </div>
-                            {user.type === 'company' && (
+                            {user.role === 'company' && (
                                 <Card>
                                     <CardContent className="p-4">
                                          <h4 className="font-semibold mb-2 text-base">{T.sendGuideline}</h4>
@@ -387,7 +377,7 @@ export function ContractDashboard({ userType }: ContractDashboardProps) {
                                 {farmerUpdates.length === 0 && <p className="text-sm text-muted-foreground">{T.noFarmerUpdates}</p>}
                                 </div>
                             </div>
-                            {user.type === 'farmer' && (
+                            {user.role === 'farmer' && (
                                 <Card>
                                      <CardContent className="p-4">
                                         <h4 className="font-semibold mb-2 text-base">{T.logUpdate}</h4>

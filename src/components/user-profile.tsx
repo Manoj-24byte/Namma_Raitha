@@ -19,23 +19,8 @@ import { Input } from './ui/input';
 import { useToast } from '@/hooks/use-toast';
 import { useTheme } from 'next-themes';
 import { useLanguage } from '@/context/language-context';
+import { useAuth } from '@/context/auth-context';
 
-
-interface UserData {
-    name: string;
-    email: string;
-    role: 'farmer' | 'company';
-    city?: string;
-    state?: string;
-    address?: string;
-    avatar?: string;
-    // Add all fields from register schemas to be safe
-    aadhaarNumber?: string;
-    phoneNumber?: string;
-    pincode?: string;
-    landSizeAcres?: number;
-    companyName?: string;
-}
 
 const farmerEditSchema = z.object({
     name: z.string().min(1, "Name is required"),
@@ -52,7 +37,7 @@ const companyEditSchema = z.object({
 });
 
 export function UserProfile() {
-    const [user, setUser] = useState<UserData | null>(null);
+    const { user, loading, updateUser } = useAuth();
     const [isDialogOpen, setIsDialogOpen] = useState(false);
     const { toast } = useToast();
     const { theme, setTheme } = useTheme();
@@ -64,53 +49,26 @@ export function UserProfile() {
     const form = useForm({
         resolver: zodResolver(formSchema),
     });
-
-    const loadUser = () => {
-        const storedUser = localStorage.getItem('loggedInUser');
-        if (storedUser) {
-            const parsedUser = JSON.parse(storedUser);
-            const userData = {
-                name: parsedUser.name || parsedUser.companyName,
-                email: parsedUser.email,
-                role: parsedUser.role,
-                city: parsedUser.city,
-                state: parsedUser.state,
-                address: parsedUser.address,
-                aadhaarNumber: parsedUser.aadhaarNumber,
-                phoneNumber: parsedUser.phoneNumber,
-                pincode: parsedUser.pincode,
-                landSizeAcres: parsedUser.landSizeAcres,
-                companyName: parsedUser.companyName,
-                avatar: `https://github.com/shadcn.png` // Mock avatar
-            };
-            setUser(userData);
-            form.reset(userData.role === 'farmer' ? {
-                name: userData.name,
-                phoneNumber: userData.phoneNumber,
-                address: userData.address,
-                city: userData.city,
-                state: userData.state,
-                pincode: userData.pincode
+    
+    useEffect(() => {
+        if (user) {
+             form.reset(user.role === 'farmer' ? {
+                name: user.name,
+                phoneNumber: user.phoneNumber,
+                address: user.address,
+                city: user.city,
+                state: user.state,
+                pincode: user.pincode
             } : {
-                companyName: userData.companyName,
-                email: userData.email
+                companyName: user.companyName,
+                email: user.email
             });
         }
-    }
+    }, [user, form]);
 
-    useEffect(() => {
-        loadUser();
-    }, []);
 
     const handleUpdateProfile = (data: any) => {
-        const storedUser = JSON.parse(localStorage.getItem('loggedInUser') || '{}');
-        const updatedData = { ...storedUser, ...data };
-        if (data.companyName) {
-            updatedData.name = data.companyName;
-        }
-
-        localStorage.setItem('loggedInUser', JSON.stringify(updatedData));
-        loadUser(); // Reload user data to update UI
+        updateUser(data);
         setIsDialogOpen(false);
         toast({
             title: 'Profile Updated',
@@ -118,7 +76,7 @@ export function UserProfile() {
         });
     }
 
-    if (!user) {
+    if (loading || !user) {
         return (
              <div className="space-y-8">
                 <div className="flex flex-col sm:flex-row items-center gap-6">
@@ -332,5 +290,3 @@ export function UserProfile() {
     </div>
   );
 }
-
-    

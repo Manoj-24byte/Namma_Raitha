@@ -1,8 +1,7 @@
 
-
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -13,6 +12,7 @@ import { useToast } from '@/hooks/use-toast';
 import { Loader2, Shield } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from './ui/card';
+import { useAuth } from '@/context/auth-context';
 
 const adminLoginSchema = z.object({
   email: z.string().email("Please enter a valid email."),
@@ -26,6 +26,13 @@ export function AdminLoginForm() {
   const { toast } = useToast();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const router = useRouter();
+  const { user, loading, adminLogin } = useAuth();
+  
+  useEffect(() => {
+    if (user && user.role === 'admin') {
+      router.replace('/admin/dashboard');
+    }
+  }, [user, router]);
 
   const form = useForm({
     resolver: zodResolver(adminLoginSchema),
@@ -41,9 +48,7 @@ export function AdminLoginForm() {
     // Simulate network delay
     setTimeout(() => {
         if (data.email === ADMIN_EMAIL && data.password === ADMIN_PASSWORD) {
-            if (typeof window !== 'undefined') {
-                localStorage.setItem('adminLoggedIn', 'true');
-            }
+            adminLogin();
             toast({ title: "Admin Login Successful!", description: "Redirecting to dashboard..." });
             router.push('/admin/dashboard');
         } else {
@@ -82,8 +87,8 @@ export function AdminLoginForm() {
                         </FormItem>
                     )} />
                     
-                    <Button type="submit" className="w-full mt-4" disabled={isSubmitting}>
-                        {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                    <Button type="submit" className="w-full mt-4" disabled={isSubmitting || loading}>
+                        {(isSubmitting || loading) && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                         Login
                     </Button>
                 </form>
@@ -92,4 +97,3 @@ export function AdminLoginForm() {
     </Card>
   );
 }
-

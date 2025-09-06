@@ -18,20 +18,19 @@ import {
 import { Avatar, AvatarFallback, AvatarImage } from './ui/avatar';
 import { useRouter } from 'next/navigation';
 import { SidebarTrigger } from './ui/sidebar';
-import { useEffect, useState } from 'react';
+import { useAuth } from '@/context/auth-context';
 
 export function Header() {
   const { cart, setOpen } = useCart();
   const { toggleLanguage, isTranslating, getUiText } = useLanguage();
+  const { logout } = useAuth();
   const itemCount = cart.reduce((total, item) => total + item.quantity, 0);
   const router = useRouter();
 
   const currentUiText = getUiText();
   
   const handleLogout = () => {
-    if (typeof window !== 'undefined') {
-        localStorage.removeItem('loggedInUser');
-    }
+    logout();
     router.push('/');
   };
 
@@ -94,4 +93,3 @@ export function Header() {
     </header>
   );
 }
-
