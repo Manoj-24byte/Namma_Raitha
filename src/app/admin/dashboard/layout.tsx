@@ -3,6 +3,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
+import AdminAreaLayout from '../layout';
 
 export default function DashboardLayout({
   children,
@@ -21,8 +22,6 @@ export default function DashboardLayout({
     }
   }, [router]);
   
-  // Render a loading state until verification is complete on the client.
-  // This prevents the children from rendering on the server and causing a mismatch.
   if (!isVerified) {
     return (
         <div className="flex items-center justify-center min-h-screen">
@@ -31,6 +30,5 @@ export default function DashboardLayout({
     );
   }
 
-  // Once verified, render the actual content.
-  return <>{children}</>;
+  return <AdminAreaLayout>{children}</AdminAreaLayout>;
 }

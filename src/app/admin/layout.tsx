@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Home, LogOut } from 'lucide-react';
 import React from 'react';
 
-export default function AdminLayout({
+export default function AdminAreaLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
