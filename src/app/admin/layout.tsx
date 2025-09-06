@@ -1,22 +1,12 @@
-
-'use client';
-
 import React from 'react';
-import { ProtectedRoute } from '@/components/protected-route';
-import { AdminAreaLayout } from '@/components/admin-area-layout';
 
-// This is the root layout for the protected /admin section.
-// It applies to all child routes, including the dashboard page.
+// This is the root layout for the /admin section.
+// It does NOT provide any visual layout, it just passes children through.
+// This is because /admin/login and /admin/dashboard have different layouts.
 export default function AdminSectionLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  return (
-    <ProtectedRoute allowedRoles={['admin']} loginPath="/admin/login">
-      <AdminAreaLayout>
-        {children}
-      </AdminAreaLayout>
-    </ProtectedRoute>
-  );
+  return <>{children}</>;
 }

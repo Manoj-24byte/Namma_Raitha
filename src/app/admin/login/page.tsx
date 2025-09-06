@@ -12,14 +12,14 @@ export default function AdminLoginPage() {
     const router = useRouter();
 
     useEffect(() => {
-        // If the user is already logged in, redirect them away from the login page.
-        if (!loading && user) {
-            router.replace(user.role === 'admin' ? '/admin' : '/home');
+        // If an admin is already logged in, redirect them to the dashboard.
+        if (!loading && user?.role === 'admin') {
+            router.replace('/admin/dashboard');
         }
     }, [user, loading, router]);
     
-    // While loading or if a redirect is imminent, don't render the form to prevent flashing.
-    if (loading || user) {
+    // While loading or if a redirect is imminent, show a loader.
+    if (loading || user?.role === 'admin') {
         return (
              <div className="flex h-screen w-full items-center justify-center">
                 <Loader2 className="h-8 w-8 animate-spin" />
@@ -27,7 +27,7 @@ export default function AdminLoginPage() {
         );
     }
     
-    // Only show the login form if not loading and no user is logged in.
+    // Only show the login form if not loading and not an admin.
     return (
         <div className="relative flex flex-col flex-1 items-center justify-center min-h-screen p-4 bg-gray-100">
             <main className="w-full max-w-md bg-background p-8 rounded-2xl shadow-xl">
