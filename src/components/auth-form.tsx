@@ -253,15 +253,10 @@ export function AuthForm() {
      }
   };
 
-  const onFarmerLoginSubmit = farmerLoginForm.handleSubmit(handleLogin);
-  const onCompanyLoginSubmit = companyLoginForm.handleSubmit(handleLogin);
-  const onFarmerRegisterSubmit = farmerRegisterForm.handleSubmit(handleFarmerRegistration);
-  const onCompanyRegisterSubmit = companyRegisterForm.handleSubmit(handleCompanyRegistration);
-
 
   const renderFarmerRegisterForm = () => (
     <Form {...farmerRegisterForm}>
-        <form onSubmit={onFarmerRegisterSubmit} className="space-y-4 pt-4">
+        <form onSubmit={farmerRegisterForm.handleSubmit(handleFarmerRegistration)} className="space-y-4 pt-4">
              <FormField control={farmerRegisterForm.control} name="name" render={({ field }) => (
                 <FormItem><FormLabel>{T.fullName}</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
             )} />
@@ -300,7 +295,7 @@ export function AuthForm() {
 
   const renderCompanyRegisterForm = () => (
     <Form {...companyRegisterForm}>
-        <form onSubmit={onCompanyRegisterSubmit} className="space-y-4 pt-4">
+        <form onSubmit={companyRegisterForm.handleSubmit(handleCompanyRegistration)} className="space-y-4 pt-4">
             <FormField control={companyRegisterForm.control} name="companyName" render={({ field }) => (
                 <FormItem><FormLabel>{T.companyName}</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
             )} />
@@ -320,7 +315,7 @@ export function AuthForm() {
 
   const renderFarmerLoginForm = () => (
     <Form {...farmerLoginForm}>
-        <form onSubmit={onFarmerLoginSubmit} className="space-y-4 pt-4">
+        <form onSubmit={farmerLoginForm.handleSubmit(handleLogin)} className="space-y-4 pt-4">
             <FormField control={farmerLoginForm.control} name="aadhaarNumber" render={({ field }) => (
                 <FormItem><FormLabel>{T.aadhaar}</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>
             )} />
@@ -334,7 +329,7 @@ export function AuthForm() {
 
   const renderCompanyLoginForm = () => (
     <Form {...companyLoginForm}>
-        <form onSubmit={onCompanyLoginSubmit} className="space-y-4 pt-4">
+        <form onSubmit={companyLoginForm.handleSubmit(handleLogin)} className="space-y-4 pt-4">
             <FormField control={companyLoginForm.control} name="companyName" render={({ field }) => (
                 <FormItem><FormLabel>{T.companyName}</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
             )} />
@@ -422,5 +417,3 @@ export function AuthForm() {
     </Card>
   );
 }
-
-    
