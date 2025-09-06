@@ -15,7 +15,7 @@ export default function AdminLoginPage() {
         if (!loading && user) {
             // If the user is logged in, redirect them away from the login page.
             if (user.role === 'admin') {
-                router.replace('/admin/dashboard');
+                router.replace('/admin');
             } else {
                 router.replace('/home');
             }
