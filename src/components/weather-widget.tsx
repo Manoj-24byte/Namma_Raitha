@@ -94,7 +94,7 @@ export function WeatherWidget() {
     return (
         <div className="p-1">
             <CardHeader className="p-3">
-                <CardTitle className="text-lg">Weather in {city}</CardTitle>
+                <CardTitle className="text-lg">Weather at your location</CardTitle>
                 <CardDescription>
                     {currentDateTime ? currentDateTime : 'Loading date...'}
                 </CardDescription>

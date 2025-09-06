@@ -56,7 +56,7 @@ const getCurrentWeather = ai.defineTool(
     },
     async ({ latitude, longitude, currentTime }) => {
         // In a real app, this would call a weather API like OpenWeatherMap.
-        // For this example, we'll return realistic mock data.
+        // For this example, we'll return realistic mock data based on the current time.
         const currentHour = new Date().getHours();
         const getHourLabel = (offset: number) => {
             if (offset === 0) return 'Now';
@@ -67,18 +67,20 @@ const getCurrentWeather = ai.defineTool(
             return `${hour} ${ampm}`;
         }
         
+        // This is still a mock, but it's now more dynamic and respects the current time.
+        // A real implementation would use latitude/longitude to fetch city and weather.
         return {
-            city: 'Bengaluru',
+            city: 'Your Location', // In a real app, reverse geocode lat/lon.
             current: {
-                temp: '24°C',
+                temp: '28°C',
                 condition: 'Partly Cloudy',
-                humidity: '78%',
-                wind: '10 km/h',
+                humidity: '65%',
+                wind: '15 km/h',
             },
             hourlyForecast: Array.from({ length: 12 }, (_, i) => ({
                 hour: getHourLabel(i),
                 condition: i < 2 ? 'Partly Cloudy' : (i < 5 ? 'Cloudy' : 'Rainy'),
-                temp: `${24 - i}°C`,
+                temp: `${28 - i}°C`,
             }))
         };
     }
@@ -109,8 +111,12 @@ const getWeatherInfoFlow = ai.defineFlow(
     outputSchema: GetWeatherInfoOutputSchema,
   },
   async input => {
+    // Get the current time on the server to pass to the AI.
     const currentTime = new Date().toLocaleString('en-US', { hour: 'numeric', minute: 'numeric', hour12: true });
     const {output} = await prompt({...input, currentTime});
+    
+    // In a non-mock scenario, you might replace the city here if the tool doesn't provide it.
+    // For now, the tool's mock response handles it.
     return output!;
   }
 );
