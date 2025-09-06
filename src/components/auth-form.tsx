@@ -90,80 +90,110 @@ export function AuthForm() {
     form.reset();
   }, [userType, authMode, form]);
 
-  const handleFarmerRegistration = (data: any) => {
-    const userDbString = localStorage.getItem('user_database');
-    const userDb = userDbString ? JSON.parse(userDbString) : [];
-    const userExists = userDb.some(u => u.identifier === data.aadhaarNumber && u.role === 'farmer');
-
-    if (userExists) {
-        toast({
-            variant: 'destructive',
-            title: 'Registration Failed',
-            description: 'A user with this Aadhaar number already exists.',
-        });
-        return;
-    }
-    
-    // Store pending data and show OTP view
-    setPendingFarmerData(data);
-    setShowOtpView(true);
-    form.reset({ otp: '' });
-    toast({
-      title: T.otpSent,
-      description: T.otpSentDesc,
-    });
-  };
-
-  const handleOtpVerification = (data: { otp: string }) => {
+  const handleFarmerRegistration = async (data: any) => {
     setIsSubmitting(true);
-    setTimeout(() => {
-        // Simulate OTP check. Any 6-digit number is fine for now.
-        if (data.otp && pendingFarmerData) {
-            const userDbString = localStorage.getItem('user_database');
-            const userDb = userDbString ? JSON.parse(userDbString) : [];
+    try {
+        const userDbString = localStorage.getItem('user_database');
+        const userDb = userDbString ? JSON.parse(userDbString) : [];
+        const userExists = userDb.some(u => u.identifier === data.aadhaarNumber && u.role === 'farmer');
 
-            const newUser = {
-                ...pendingFarmerData,
-                role: 'farmer',
-                identifier: pendingFarmerData.aadhaarNumber,
-                name: pendingFarmerData.name,
-            };
-            userDb.push(newUser);
-            localStorage.setItem('user_database', JSON.stringify(userDb));
-
-            toast({
-                title: T.regSuccess,
-                description: T.regSuccessDesc,
-            });
-
-            // Reset state
-            setAuthMode('login');
-            setShowOtpView(false);
-            setPendingFarmerData(null);
-            form.reset();
-
-        } else {
+        if (userExists) {
             toast({
                 variant: 'destructive',
-                title: T.error,
-                description: T.invalidOtp,
+                title: 'Registration Failed',
+                description: 'A user with this Aadhaar number already exists.',
             });
+            return;
         }
+
+        const response = await fetch('/api/send-otp', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ phoneNumber: data.phoneNumber }),
+        });
+
+        const result = await response.json();
+
+        if (!response.ok) {
+            throw new Error(result.error || 'Failed to send OTP.');
+        }
+        
+        setPendingFarmerData(data);
+        setShowOtpView(true);
+        form.reset({ otp: '' });
+        toast({
+          title: T.otpSent,
+          description: T.otpSentDesc,
+        });
+
+    } catch (error: any) {
+         toast({
+            variant: 'destructive',
+            title: 'Failed to send OTP',
+            description: error.message,
+        });
+    } finally {
         setIsSubmitting(false);
-    }, 1000);
+    }
+  };
+
+  const handleOtpVerification = async (data: { otp: string }) => {
+    setIsSubmitting(true);
+    try {
+        const response = await fetch('/api/verify-otp', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ phoneNumber: pendingFarmerData.phoneNumber, otp: data.otp }),
+        });
+
+        const result = await response.json();
+
+        if (!response.ok) {
+            throw new Error(result.error || 'OTP verification failed.');
+        }
+        
+        const userDbString = localStorage.getItem('user_database');
+        const userDb = userDbString ? JSON.parse(userDbString) : [];
+
+        const newUser = {
+            ...pendingFarmerData,
+            role: 'farmer',
+            identifier: pendingFarmerData.aadhaarNumber,
+            name: pendingFarmerData.name,
+        };
+        userDb.push(newUser);
+        localStorage.setItem('user_database', JSON.stringify(userDb));
+
+        toast({
+            title: T.regSuccess,
+            description: T.regSuccessDesc,
+        });
+
+        setAuthMode('login');
+        setShowOtpView(false);
+        setPendingFarmerData(null);
+        form.reset();
+
+    } catch (error: any) {
+        toast({
+            variant: 'destructive',
+            title: T.error,
+            description: error.message || T.invalidOtp,
+        });
+    } finally {
+        setIsSubmitting(false);
+    }
   }
 
 
   const handleAuthSubmit = (data: any) => {
-    setIsSubmitting(true);
-    
-    // Farmer registration is a multi-step process
+    // Farmer registration is handled by its own function
     if (authMode === 'register' && userType === 'farmer') {
         handleFarmerRegistration(data);
-        setIsSubmitting(false);
         return;
     }
 
+    setIsSubmitting(true);
     setTimeout(() => {
         const userDbString = localStorage.getItem('user_database');
         const userDb = userDbString ? JSON.parse(userDbString) : [];
