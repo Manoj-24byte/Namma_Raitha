@@ -70,20 +70,17 @@ export function AuthForm() {
 
   const T = getUiText().auth;
 
-  const currentLoginSchema = activeTab === 'farmer' ? farmerLoginSchema : companyLoginSchema;
-  const currentRegisterSchema = activeTab === 'farmer' ? farmerRegisterSchema : companyRegisterSchema;
-
   const loginForm = useForm({
-    resolver: zodResolver(currentLoginSchema),
+    resolver: zodResolver(activeTab === 'farmer' ? farmerLoginSchema : companyLoginSchema),
     defaultValues: {
         aadhaarNumber: '',
         email: '',
         password: '',
-    }
+    },
   });
 
   const registerForm = useForm({
-    resolver: zodResolver(currentRegisterSchema),
+    resolver: zodResolver(activeTab === 'farmer' ? farmerRegisterSchema : companyRegisterSchema),
     defaultValues: {
         name: '',
         aadhaarNumber: '',
@@ -96,7 +93,7 @@ export function AuthForm() {
         companyName: '',
         email: '',
         password: '',
-    }
+    },
   });
   
   const otpForm = useForm({
@@ -107,20 +104,8 @@ export function AuthForm() {
   });
   
   useEffect(() => {
-    loginForm.reset({ aadhaarNumber: '', email: '', password: '' });
-    registerForm.reset({
-        name: '',
-        aadhaarNumber: '',
-        phoneNumber: '',
-        address: '',
-        city: '',
-        state: '',
-        pincode: '',
-        landSizeAcres: 0,
-        companyName: '',
-        email: '',
-        password: '',
-    });
+    loginForm.reset();
+    registerForm.reset();
   }, [activeTab, authMode, loginForm, registerForm]);
 
   const handleFarmerRegistration = async (data: z.infer<typeof farmerRegisterSchema>) => {
