@@ -109,14 +109,26 @@ export function AuthForm() {
     try {
         const userDbString = localStorage.getItem('user_database');
         const userDb = userDbString ? JSON.parse(userDbString) : [];
-        const userExists = userDb.some(u => u.identifier === data.aadhaarNumber && u.role === 'farmer');
+        const aadhaarExists = userDb.some(u => u.identifier === data.aadhaarNumber && u.role === 'farmer');
+        const phoneExists = userDb.some(u => u.phoneNumber === data.phoneNumber && u.role === 'farmer');
 
-        if (userExists) {
+        if (aadhaarExists) {
             toast({
                 variant: 'destructive',
                 title: 'Registration Failed',
                 description: 'A user with this Aadhaar number already exists.',
             });
+            setIsSubmitting(false);
+            return;
+        }
+
+        if (phoneExists) {
+            toast({
+                variant: 'destructive',
+                title: 'Registration Failed',
+                description: 'This phone number is already registered.',
+            });
+            setIsSubmitting(false);
             return;
         }
 
