@@ -17,6 +17,7 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '
 import { useToast } from '@/hooks/use-toast';
 import { PlusCircle, Loader2 } from 'lucide-react';
 import { Textarea } from './ui/textarea';
+import { useAuth } from '@/context/auth-context';
 
 
 // Mock data for marketplace listings
@@ -102,6 +103,7 @@ export function MarketplaceClient() {
   const [selectedListing, setSelectedListing] = useState<Listing | null>(null);
   const { getUiText } = useLanguage();
   const { toast } = useToast();
+  const { user } = useAuth();
   const T = getUiText().marketplace;
 
   const form = useForm<ListingFormData>({
@@ -126,12 +128,16 @@ export function MarketplaceClient() {
   };
   
   const handleAddListing = (data: ListingFormData) => {
+    if (!user) {
+        toast({ variant: 'destructive', title: 'Error', description: 'You must be logged in to create a listing.'});
+        return;
+    }
     const newListing = {
         ...data,
         listingId: `listing-${Date.now()}`,
-        sellerId: 'current-farmer',
-        sellerName: 'Current Farmer',
-        contactNumber: '+919999988888',
+        sellerId: user.id,
+        sellerName: user.name,
+        contactNumber: user.phoneNumber,
         dateAdded: new Date().toISOString().split('T')[0],
         imageURL: data.imageURL || 'https://picsum.photos/seed/placeholder/600/400',
         dataAiHint: data.productName.toLowerCase(),
