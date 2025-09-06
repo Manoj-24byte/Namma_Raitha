@@ -4,6 +4,7 @@
 import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Home, LogOut } from 'lucide-react';
+import React from 'react';
 
 export default function AdminLayout({
   children,
@@ -13,7 +14,9 @@ export default function AdminLayout({
   const router = useRouter();
 
   const handleLogout = () => {
-    localStorage.removeItem('adminLoggedIn');
+    if (typeof window !== 'undefined') {
+      localStorage.removeItem('adminLoggedIn');
+    }
     router.push('/admin/login');
   }
 

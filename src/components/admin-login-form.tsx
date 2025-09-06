@@ -40,7 +40,9 @@ export function AdminLoginForm() {
     // Simulate network delay
     setTimeout(() => {
         if (data.email === ADMIN_EMAIL && data.password === ADMIN_PASSWORD) {
-            localStorage.setItem('adminLoggedIn', 'true');
+            if (typeof window !== 'undefined') {
+                localStorage.setItem('adminLoggedIn', 'true');
+            }
             toast({ title: "Admin Login Successful!", description: "Redirecting to dashboard..." });
             router.push('/admin/dashboard');
         } else {
