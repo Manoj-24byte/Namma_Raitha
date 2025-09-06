@@ -48,9 +48,11 @@ export function NavigationMenu() {
   const { setOpen } = useSidebar();
   const router = useRouter();
   const [userRole, setUserRole] = useState<UserRole | null>(null);
+  const [isClient, setIsClient] = useState(false);
   
   useEffect(() => {
-    // Safely access localStorage only on the client side
+    // This effect ensures this code runs only on the client, avoiding hydration mismatch.
+    setIsClient(true);
     const storedUser = localStorage.getItem('loggedInUser');
     if (storedUser) {
       const user = JSON.parse(storedUser);
@@ -75,8 +77,8 @@ export function NavigationMenu() {
     setOpen(false);
   };
 
-  if (!userRole) {
-    return null; // Or a loading spinner
+  if (!isClient || !userRole) {
+    return null; // Render nothing on the server and on initial client load
   }
 
   const navigationItems = navItems[userRole] || [];
