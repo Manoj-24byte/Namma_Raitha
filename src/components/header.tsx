@@ -1,7 +1,7 @@
 
 'use client';
 
-import { Leaf, ShoppingCart, Languages, Loader2, Menu, LogOut, User } from 'lucide-react';
+import { Leaf, ShoppingCart, Languages, Menu, LogOut, User, Sun } from 'lucide-react';
 import Link from 'next/link';
 import { Button } from './ui/button';
 import { useCart } from './cart-sheet';
@@ -19,11 +19,14 @@ import { Avatar, AvatarFallback, AvatarImage } from './ui/avatar';
 import { useRouter } from 'next/navigation';
 import { SidebarTrigger } from './ui/sidebar';
 import { useAuth } from '@/context/auth-context';
+import { Popover, PopoverContent, PopoverTrigger } from './ui/popover';
+import { WeatherWidget } from './weather-widget';
+
 
 export function Header() {
   const { cart, setOpen } = useCart();
   const { toggleLanguage, isTranslating, getUiText } = useLanguage();
-  const { logout } = useAuth();
+  const { user, logout } = useAuth();
   const itemCount = cart.reduce((total, item) => total + item.quantity, 0);
   const router = useRouter();
 
@@ -54,8 +57,21 @@ export function Header() {
 
 
         <nav className="flex items-center gap-2 flex-wrap">
+          {user?.role === 'farmer' && (
+            <Popover>
+              <PopoverTrigger asChild>
+                <Button variant="outline" size="icon" title="View Weather">
+                  <Sun />
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent className="w-80" align="end">
+                <WeatherWidget />
+              </PopoverContent>
+            </Popover>
+          )}
+
           <Button variant="outline" size="icon" onClick={toggleLanguage} disabled={isTranslating} title={currentUiText.languageToggle}>
-              {isTranslating ? <Loader2 className="animate-spin" /> : <Languages />}
+              {isTranslating ? <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-primary"></div> : <Languages />}
           </Button>
           <Button variant="outline" size="icon" className="relative" onClick={() => setOpen(true)}>
             <ShoppingCart className="h-5 w-5" />

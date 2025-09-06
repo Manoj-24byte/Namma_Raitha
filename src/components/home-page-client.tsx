@@ -121,12 +121,6 @@ export default function HomePageClient() {
                 </p>
             </div>
         </div>
-        
-        {userType === 'farmer' && (
-          <div className="mb-8">
-            <WeatherWidget />
-          </div>
-        )}
 
         <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
             {features.map((feature) => (

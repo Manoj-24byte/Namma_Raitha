@@ -1,15 +1,16 @@
 
 'use client';
 
-import { useEffect, useState, useMemo } from 'react';
+import { useEffect, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from './ui/card';
 import { Skeleton } from './ui/skeleton';
 import { getWeatherInfoAction } from '@/app/actions';
 import type { GetWeatherInfoOutput } from '@/ai/flows/get-weather-info';
-import { AlertCircle, Sun, Cloud, CloudRain, Droplets, Wind, Thermometer, Info } from 'lucide-react';
-import { Separator } from './ui/separator';
+import { AlertCircle, Sun, Cloud, CloudRain, Droplets, Wind, Info, CloudSun } from 'lucide-react';
+import { ScrollArea } from './ui/scroll-area';
 
-const WeatherIcon = ({ condition, className }: { condition: string; className?: string }) => {
+
+export const WeatherIcon = ({ condition, className }: { condition: string; className?: string }) => {
     switch (condition.toLowerCase()) {
         case 'sunny':
             return <Sun className={className} />;
@@ -17,6 +18,8 @@ const WeatherIcon = ({ condition, className }: { condition: string; className?: 
             return <Cloud className={className} />;
         case 'rainy':
             return <CloudRain className={className} />;
+        case 'partly cloudy':
+            return <CloudSun className={className} />;
         default:
             return <Cloud className={className} />;
     }
@@ -37,14 +40,19 @@ export function WeatherWidget() {
         navigator.geolocation.getCurrentPosition(
             async (position) => {
                 const { latitude, longitude } = position.coords;
-                const response = await getWeatherInfoAction({ latitude, longitude });
+                try {
+                    const response = await getWeatherInfoAction({ latitude, longitude });
 
-                if (response.success && response.data) {
-                    setWeatherData(response.data);
-                } else {
-                    setError(response.error || 'Failed to fetch weather data.');
+                    if (response.success && response.data) {
+                        setWeatherData(response.data);
+                    } else {
+                        setError(response.error || 'Failed to fetch weather data.');
+                    }
+                } catch(e) {
+                    setError('An unexpected error occurred.');
+                } finally {
+                     setIsLoading(false);
                 }
-                setIsLoading(false);
             },
             () => {
                 setError('Unable to retrieve your location. Please enable location services.');
@@ -53,97 +61,72 @@ export function WeatherWidget() {
         );
     }, []);
 
-    const renderLoadingState = () => (
-        <Card>
-            <CardHeader>
-                <Skeleton className="h-6 w-3/4" />
-                <Skeleton className="h-4 w-1/2" />
-            </CardHeader>
-            <CardContent className="space-y-6">
-                <div className="flex justify-between items-center">
-                    <div className="space-y-2">
-                        <Skeleton className="h-12 w-24" />
-                        <Skeleton className="h-5 w-20" />
-                    </div>
-                    <Skeleton className="h-20 w-20" />
-                </div>
-                <div className="flex justify-around">
-                    {Array.from({ length: 7 }).map((_, i) => (
-                        <div key={i} className="flex flex-col items-center gap-2">
-                            <Skeleton className="h-4 w-8" />
-                            <Skeleton className="h-8 w-8" />
-                            <Skeleton className="h-4 w-10" />
-                        </div>
-                    ))}
-                </div>
-            </CardContent>
-        </Card>
-    );
-
-    const renderErrorState = () => (
-        <Card className="border-destructive/50">
-            <CardHeader>
-                <CardTitle className="text-destructive">Weather Unavailable</CardTitle>
-                <CardDescription className="text-destructive">Could not load weather information.</CardDescription>
-            </CardHeader>
-            <CardContent className="flex items-center gap-4">
-                <AlertCircle className="h-8 w-8 text-destructive" />
-                <p>{error}</p>
-            </CardContent>
-        </Card>
-    );
-
     if (isLoading) {
-        return renderLoadingState();
+        return (
+            <div className="p-4 space-y-4">
+                <Skeleton className="h-5 w-3/4" />
+                <Skeleton className="h-4 w-1/2" />
+                <div className="flex items-center gap-4">
+                    <Skeleton className="h-12 w-12" />
+                    <Skeleton className="h-10 w-20" />
+                </div>
+                <Skeleton className="h-20 w-full" />
+            </div>
+        )
     }
 
     if (error || !weatherData) {
-        return renderErrorState();
+        return (
+            <div className="p-4 flex flex-col items-center justify-center text-center">
+                <AlertCircle className="h-8 w-8 text-destructive mb-2" />
+                <p className="font-semibold">Weather Unavailable</p>
+                <p className="text-sm text-muted-foreground">{error}</p>
+            </div>
+        );
     }
 
-    const { city, current, forecast, farmingTip } = weatherData;
+    const { city, current, hourlyForecast, farmingTip } = weatherData;
 
     return (
-        <Card className="bg-gradient-to-br from-blue-50 to-indigo-100 dark:from-blue-900/30 dark:to-indigo-950/50">
-            <CardHeader>
-                <CardTitle className="text-xl">Weather in {city}</CardTitle>
-                <CardDescription>Current conditions and 7-day forecast.</CardDescription>
+        <div className="p-1">
+            <CardHeader className="p-3">
+                <CardTitle className="text-lg">Weather in {city}</CardTitle>
+                <CardDescription>Current conditions and hourly forecast.</CardDescription>
             </CardHeader>
-            <CardContent className="space-y-6">
-                <div className="flex flex-col sm:flex-row justify-between items-center gap-6">
-                    <div className="flex items-center gap-4">
-                         <WeatherIcon condition={current.condition} className="h-20 w-20 text-yellow-500" />
-                         <div>
-                            <p className="text-5xl font-bold">{current.temp}</p>
-                            <p className="text-lg text-muted-foreground">{current.condition}</p>
-                         </div>
-                    </div>
-                    <div className="grid grid-cols-3 gap-x-6 gap-y-2 text-sm text-muted-foreground">
-                        <div className="flex items-center gap-2"><Droplets className="h-4 w-4" /> <span>{current.humidity}</span></div>
-                        <div className="flex items-center gap-2"><Wind className="h-4 w-4" /> <span>{current.wind}</span></div>
-                    </div>
+            <CardContent className="space-y-4 p-3 pt-0">
+                <div className="flex items-center gap-4">
+                     <WeatherIcon condition={current.condition} className="h-12 w-12 text-yellow-500" />
+                     <div>
+                        <p className="text-4xl font-bold">{current.temp}</p>
+                        <p className="text-md text-muted-foreground">{current.condition}</p>
+                     </div>
                 </div>
 
-                <Separator />
-
-                <div className="flex justify-around overflow-x-auto pb-2">
-                    {forecast.map((day) => (
-                        <div key={day.day} className="flex flex-col items-center gap-1.5 p-2 rounded-lg hover:bg-black/5 flex-shrink-0">
-                            <p className="font-semibold text-sm">{day.day}</p>
-                            <WeatherIcon condition={day.condition} className="h-8 w-8 text-muted-foreground" />
-                            <p className="text-sm font-medium">{day.temp}</p>
-                        </div>
-                    ))}
+                <div className="flex gap-4 text-xs text-muted-foreground">
+                    <div className="flex items-center gap-1"><Droplets className="h-3 w-3" /> <span>Humidity: {current.humidity}</span></div>
+                    <div className="flex items-center gap-1"><Wind className="h-3 w-3" /> <span>Wind: {current.wind}</span></div>
                 </div>
 
-                <div className="bg-primary/10 p-3 rounded-lg flex items-start gap-3">
-                    <Info className="h-5 w-5 text-primary flex-shrink-0 mt-1" />
+                <ScrollArea className="w-full whitespace-nowrap">
+                    <div className="flex w-max space-x-4">
+                        {hourlyForecast.map((hour) => (
+                            <div key={hour.hour} className="flex flex-col items-center gap-1.5 p-2 rounded-lg flex-shrink-0 bg-background">
+                                <p className="font-semibold text-xs">{hour.hour}</p>
+                                <WeatherIcon condition={hour.condition} className="h-6 w-6 text-muted-foreground" />
+                                <p className="text-xs font-medium">{hour.temp}</p>
+                            </div>
+                        ))}
+                    </div>
+                </ScrollArea>
+                
+                <div className="bg-primary/10 p-3 rounded-lg flex items-start gap-3 mt-2">
+                    <Info className="h-5 w-5 text-primary flex-shrink-0 mt-0.5" />
                     <div>
-                        <h4 className="font-semibold text-primary">Farming Tip</h4>
-                        <p className="text-sm text-primary/90">{farmingTip}</p>
+                        <h4 className="font-semibold text-primary text-sm">Farming Tip</h4>
+                        <p className="text-xs text-primary/90">{farmingTip}</p>
                     </div>
                 </div>
             </CardContent>
-        </Card>
+        </div>
     );
 }

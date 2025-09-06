@@ -1,3 +1,4 @@
+
 'use server';
 
 /**
@@ -17,8 +18,8 @@ const GetWeatherInfoInputSchema = z.object({
 });
 export type GetWeatherInfoInput = z.infer<typeof GetWeatherInfoInputSchema>;
 
-const DayForecastSchema = z.object({
-    day: z.string().describe("The day of the week (e.g., 'Mon', 'Tue')."),
+const HourForecastSchema = z.object({
+    hour: z.string().describe("The hour for the forecast (e.g., '3 PM', '4 PM')."),
     condition: z.string().describe("The weather condition (e.g., 'Sunny', 'Cloudy', 'Rainy')."),
     temp: z.string().describe("The temperature (e.g., '28°C')."),
 });
@@ -31,7 +32,7 @@ const GetWeatherInfoOutputSchema = z.object({
     humidity: z.string().describe("The current humidity (e.g., '45%')."),
     wind: z.string().describe("The current wind speed (e.g., '12 km/h')."),
   }),
-  forecast: z.array(DayForecastSchema).length(7).describe('A 7-day weather forecast.'),
+  hourlyForecast: z.array(HourForecastSchema).length(12).describe('A 12-hour weather forecast, starting from the current hour.'),
   farmingTip: z.string().describe('A crop-specific farming tip based on the weather.'),
 });
 export type GetWeatherInfoOutput = z.infer<typeof GetWeatherInfoOutputSchema>;
@@ -44,9 +45,9 @@ const prompt = ai.definePrompt({
   name: 'getWeatherInfoPrompt',
   input: {schema: GetWeatherInfoInputSchema},
   output: {schema: GetWeatherInfoOutputSchema},
-  prompt: `You are a helpful weather and agriculture assistant. Based on the user's coordinates (Latitude: {{{latitude}}}, Longitude: {{{longitude}}}), provide the current weather, a 7-day forecast, and a relevant, crop-specific farming tip. Determine the city for the given coordinates. Generate realistic but fictional weather data. The farming tip should be practical and related to the weather conditions.
+  prompt: `You are a helpful weather and agriculture assistant. Based on the user's coordinates (Latitude: {{{latitude}}}, Longitude: {{{longitude}}}), provide the current weather, a 12-hour forecast, and a relevant, crop-specific farming tip. Determine the city for the given coordinates. Generate realistic but fictional weather data. The farming tip should be practical and related to the weather conditions.
   
-  For the forecast, provide data for the next 7 days starting from today. Use abbreviated day names (e.g., Mon, Tue, etc.). The conditions should be one of: Sunny, Cloudy, Rainy.
+  For the forecast, provide data for the next 12 hours starting from the current hour. Use time formats like 'Now', '1 PM', '2 PM'. The conditions should be one of: Sunny, Cloudy, Rainy, Partly Cloudy.
   `,
 });
 
