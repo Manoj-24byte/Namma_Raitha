@@ -112,11 +112,6 @@ export function AuthForm() {
       otp: '',
     }
   });
-  
-  // Determine the current form based on activeTab and authMode
-  const currentForm = authMode === 'login'
-    ? (activeTab === 'farmer' ? farmerLoginForm : companyLoginForm)
-    : (activeTab === 'farmer' ? farmerRegisterForm : companyRegisterForm);
 
 
   const handleFarmerRegistration = async (data: FarmerRegisterData) => {
@@ -198,12 +193,10 @@ export function AuthForm() {
         const usersRef = collection(firestore, 'users');
         let q;
 
-        if (activeTab === 'farmer') {
-            const farmerData = data as FarmerLoginData;
-            q = query(usersRef, where("aadhaarNumber", "==", farmerData.aadhaarNumber), where("role", "==", "farmer"));
-        } else {
-            const companyData = data as CompanyLoginData;
-            q = query(usersRef, where("companyName", "==", companyData.companyName), where("email", "==", companyData.email), where("role", "==", "company"));
+        if ('aadhaarNumber' in data) { // Farmer login
+            q = query(usersRef, where("aadhaarNumber", "==", data.aadhaarNumber), where("role", "==", "farmer"));
+        } else { // Company login
+            q = query(usersRef, where("companyName", "==", data.companyName), where("email", "==", data.email), where("role", "==", "company"));
         }
 
         const querySnapshot = await getDocs(q);
@@ -260,74 +253,100 @@ export function AuthForm() {
      }
   };
 
-  const handleFormSubmit = authMode === 'login' 
-    ? currentForm.handleSubmit(handleLogin)
-    : currentForm.handleSubmit(activeTab === 'farmer' ? handleFarmerRegistration : handleCompanyRegistration);
+  const onFarmerLoginSubmit = farmerLoginForm.handleSubmit(handleLogin);
+  const onCompanyLoginSubmit = companyLoginForm.handleSubmit(handleLogin);
+  const onFarmerRegisterSubmit = farmerRegisterForm.handleSubmit(handleFarmerRegistration);
+  const onCompanyRegisterSubmit = companyRegisterForm.handleSubmit(handleCompanyRegistration);
+
 
   const renderFarmerRegisterForm = () => (
-    <div className="space-y-4">
-        <FormField control={farmerRegisterForm.control} name="name" render={({ field }) => (
-            <FormItem><FormLabel>{T.fullName}</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
-        )} />
-        <FormField control={farmerRegisterForm.control} name="aadhaarNumber" render={({ field }) => (
-            <FormItem><FormLabel>{T.aadhaar}</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>
-        )} />
-        <FormField control={farmerRegisterForm.control} name="phoneNumber" render={({ field }) => (
-            <FormItem><FormLabel>{T.phone}</FormLabel><FormControl><Input type="tel" {...field} /></FormControl><FormMessage /></FormItem>
-        )} />
-        <FormField control={farmerRegisterForm.control} name="address" render={({ field }) => (
-            <FormItem><FormLabel>{T.address}</FormLabel><FormControl><Input {...field} placeholder={T.addressPlaceholder} /></FormControl><FormMessage /></FormItem>
-        )} />
-        <div className="grid grid-cols-2 gap-4">
-            <FormField control={farmerRegisterForm.control} name="city" render={({ field }) => (
-                <FormItem><FormLabel>{T.city}</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+    <Form {...farmerRegisterForm}>
+        <form onSubmit={onFarmerRegisterSubmit} className="space-y-4 pt-4">
+             <FormField control={farmerRegisterForm.control} name="name" render={({ field }) => (
+                <FormItem><FormLabel>{T.fullName}</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
             )} />
-            <FormField control={farmerRegisterForm.control} name="state" render={({ field }) => (
-                <FormItem><FormLabel>{T.state}</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+            <FormField control={farmerRegisterForm.control} name="aadhaarNumber" render={({ field }) => (
+                <FormItem><FormLabel>{T.aadhaar}</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>
             )} />
-        </div>
-        <div className="grid grid-cols-2 gap-4">
-            <FormField control={farmerRegisterForm.control} name="pincode" render={({ field }) => (
-                <FormItem><FormLabel>{T.pincode}</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>
+            <FormField control={farmerRegisterForm.control} name="phoneNumber" render={({ field }) => (
+                <FormItem><FormLabel>{T.phone}</FormLabel><FormControl><Input type="tel" {...field} /></FormControl><FormMessage /></FormItem>
             )} />
-            <FormField control={farmerRegisterForm.control} name="landSizeAcres" render={({ field }) => (
-                <FormItem><FormLabel>{T.landSize}</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>
+            <FormField control={farmerRegisterForm.control} name="address" render={({ field }) => (
+                <FormItem><FormLabel>{T.address}</FormLabel><FormControl><Input {...field} placeholder={T.addressPlaceholder} /></FormControl><FormMessage /></FormItem>
             )} />
-        </div>
-    </div>
+            <div className="grid grid-cols-2 gap-4">
+                <FormField control={farmerRegisterForm.control} name="city" render={({ field }) => (
+                    <FormItem><FormLabel>{T.city}</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+                )} />
+                <FormField control={farmerRegisterForm.control} name="state" render={({ field }) => (
+                    <FormItem><FormLabel>{T.state}</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+                )} />
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+                <FormField control={farmerRegisterForm.control} name="pincode" render={({ field }) => (
+                    <FormItem><FormLabel>{T.pincode}</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>
+                )} />
+                <FormField control={farmerRegisterForm.control} name="landSizeAcres" render={({ field }) => (
+                    <FormItem><FormLabel>{T.landSize}</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>
+                )} />
+            </div>
+            <Button type="submit" className="w-full mt-4" disabled={isSubmitting}>
+                {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                {T.register}
+            </Button>
+        </form>
+    </Form>
   );
 
   const renderCompanyRegisterForm = () => (
-    <div className="space-y-4">
-        <FormField control={companyRegisterForm.control} name="companyName" render={({ field }) => (
-            <FormItem><FormLabel>{T.companyName}</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
-        )} />
-        <FormField control={companyRegisterForm.control} name="email" render={({ field }) => (
-            <FormItem><FormLabel>{T.email}</FormLabel><FormControl><Input type="email" {...field} /></FormControl><FormMessage /></FormItem>
-        )} />
-        <FormField control={companyRegisterForm.control} name="password" render={({ field }) => (
-            <FormItem><FormLabel>{T.password}</FormLabel><FormControl><Input type="password" {...field} /></FormControl><FormMessage /></FormItem>
-        )} />
-    </div>
+    <Form {...companyRegisterForm}>
+        <form onSubmit={onCompanyRegisterSubmit} className="space-y-4 pt-4">
+            <FormField control={companyRegisterForm.control} name="companyName" render={({ field }) => (
+                <FormItem><FormLabel>{T.companyName}</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+            )} />
+            <FormField control={companyRegisterForm.control} name="email" render={({ field }) => (
+                <FormItem><FormLabel>{T.email}</FormLabel><FormControl><Input type="email" {...field} /></FormControl><FormMessage /></FormItem>
+            )} />
+            <FormField control={companyRegisterForm.control} name="password" render={({ field }) => (
+                <FormItem><FormLabel>{T.password}</FormLabel><FormControl><Input type="password" {...field} /></FormControl><FormMessage /></FormItem>
+            )} />
+            <Button type="submit" className="w-full mt-4" disabled={isSubmitting}>
+                {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                {T.register}
+            </Button>
+        </form>
+    </Form>
   );
 
   const renderFarmerLoginForm = () => (
-    <div className="space-y-4">
-        <FormField control={farmerLoginForm.control} name="aadhaarNumber" render={({ field }) => (
-            <FormItem><FormLabel>{T.aadhaar}</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>
-        )} />
-    </div>
+    <Form {...farmerLoginForm}>
+        <form onSubmit={onFarmerLoginSubmit} className="space-y-4 pt-4">
+            <FormField control={farmerLoginForm.control} name="aadhaarNumber" render={({ field }) => (
+                <FormItem><FormLabel>{T.aadhaar}</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>
+            )} />
+            <Button type="submit" className="w-full mt-4" disabled={isSubmitting}>
+                {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                {T.login}
+            </Button>
+        </form>
+    </Form>
   );
 
   const renderCompanyLoginForm = () => (
-     <div className="space-y-4">
-        <FormField control={companyLoginForm.control} name="companyName" render={({ field }) => (
-            <FormItem><FormLabel>{T.companyName}</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
-        )} />
-        <FormField control={companyLoginForm.control} name="email" render={({ field }) => (
-            <FormItem><FormLabel>{T.email}</FormLabel><FormControl><Input type="email" {...field} /></FormControl><FormMessage /></FormItem>
-        )} />
-    </div>
+    <Form {...companyLoginForm}>
+        <form onSubmit={onCompanyLoginSubmit} className="space-y-4 pt-4">
+            <FormField control={companyLoginForm.control} name="companyName" render={({ field }) => (
+                <FormItem><FormLabel>{T.companyName}</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+            )} />
+            <FormField control={companyLoginForm.control} name="email" render={({ field }) => (
+                <FormItem><FormLabel>{T.email}</FormLabel><FormControl><Input type="email" {...field} /></FormControl><FormMessage /></FormItem>
+            )} />
+            <Button type="submit" className="w-full mt-4" disabled={isSubmitting}>
+                {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                {T.login}
+            </Button>
+        </form>
+    </Form>
   );
 
   if (loading || user) {
@@ -390,20 +409,11 @@ export function AuthForm() {
             </TabsList>
         </Tabs>
         
-        <Form {...currentForm}>
-            <form onSubmit={handleFormSubmit} className="space-y-4 pt-4">
-                {authMode === 'login' ? (
-                    activeTab === 'farmer' ? renderFarmerLoginForm() : renderCompanyLoginForm()
-                ) : (
-                    activeTab === 'farmer' ? renderFarmerRegisterForm() : renderCompanyRegisterForm()
-                )}
-                
-                <Button type="submit" className="w-full mt-4" disabled={isSubmitting}>
-                    {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                    {isSubmitting ? "Processing..." : (authMode === 'login' ? T.login : T.register)}
-                </Button>
-            </form>
-        </Form>
+        {authMode === 'login' ? (
+            activeTab === 'farmer' ? renderFarmerLoginForm() : renderCompanyLoginForm()
+        ) : (
+            activeTab === 'farmer' ? renderFarmerRegisterForm() : renderCompanyRegisterForm()
+        )}
         
         <Button variant="link" className="w-full mt-4" onClick={() => setAuthMode(authMode === 'login' ? 'register' : 'login')}>
             {authMode === 'login' ? "Don't have an account? Register" : "Already have an account? Login"}
@@ -412,3 +422,5 @@ export function AuthForm() {
     </Card>
   );
 }
+
+    
