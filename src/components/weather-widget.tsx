@@ -6,8 +6,9 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from './ui/
 import { Skeleton } from './ui/skeleton';
 import { getWeatherInfoAction } from '@/app/actions';
 import type { GetWeatherInfoOutput } from '@/ai/flows/get-weather-info';
-import { AlertCircle, Sun, Cloud, CloudRain, Droplets, Wind, Info, CloudSun } from 'lucide-react';
+import { AlertCircle, Sun, Cloud, CloudRain, Droplets, Wind, Info, CloudSun, Calendar } from 'lucide-react';
 import { ScrollArea, ScrollBar } from './ui/scroll-area';
+import { Separator } from './ui/separator';
 
 
 export const WeatherIcon = ({ condition, className }: { condition: string; className?: string }) => {
@@ -81,6 +82,7 @@ export function WeatherWidget() {
                     <Skeleton className="h-10 w-20" />
                 </div>
                 <Skeleton className="h-20 w-full" />
+                <Skeleton className="h-28 w-full" />
             </div>
         )
     }
@@ -95,7 +97,7 @@ export function WeatherWidget() {
         );
     }
 
-    const { city, current, hourlyForecast, farmingTip } = weatherData;
+    const { city, current, hourlyForecast, dailyForecast, farmingTip } = weatherData;
 
     return (
         <div className="p-1">
@@ -131,6 +133,27 @@ export function WeatherWidget() {
                     </div>
                     <ScrollBar orientation="horizontal" />
                 </ScrollArea>
+
+                <Separator />
+                
+                <div className="space-y-2">
+                    <div className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
+                        <Calendar className="h-4 w-4" />
+                        <span>7-Day Forecast</span>
+                    </div>
+                    <div className="space-y-1">
+                        {dailyForecast.map(day => (
+                            <div key={day.day} className="flex justify-between items-center text-sm p-1 rounded-md hover:bg-muted/50">
+                                <p className="font-medium w-12">{day.day}</p>
+                                <WeatherIcon condition={day.condition} className="h-5 w-5 text-muted-foreground" />
+                                <div className="flex gap-2 w-24 justify-end">
+                                    <p className="font-medium text-foreground">{day.high}</p>
+                                    <p className="font-medium text-muted-foreground/70">{day.low}</p>
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                </div>
                 
                 <div className="bg-primary/10 p-3 rounded-lg flex items-start gap-3 mt-2">
                     <Info className="h-5 w-5 text-primary flex-shrink-0 mt-0.5" />

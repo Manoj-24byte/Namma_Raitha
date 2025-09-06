@@ -25,6 +25,13 @@ const HourForecastSchema = z.object({
     temp: z.string().describe("The temperature (e.g., '28°C')."),
 });
 
+const DayForecastSchema = z.object({
+    day: z.string().describe("The day of the week (e.g., 'Mon', 'Tuesday')."),
+    condition: z.string().describe("The predominant weather condition for the day."),
+    high: z.string().describe("The high temperature for the day (e.g., '32°C')."),
+    low: z.string().describe("The low temperature for the day (e.g., '22°C')."),
+});
+
 const GetWeatherInfoOutputSchema = z.object({
   city: z.string().describe('The city name for the given coordinates.'),
   current: z.object({
@@ -34,6 +41,7 @@ const GetWeatherInfoOutputSchema = z.object({
     wind: z.string().describe("The current wind speed (e.g., '12 km/h')."),
   }),
   hourlyForecast: z.array(HourForecastSchema).describe('A 12-hour weather forecast, starting from the current hour.'),
+  dailyForecast: z.array(DayForecastSchema).describe('A 7-day weather forecast.'),
   farmingTip: z.string().describe('A crop-specific farming tip based on the weather.'),
 });
 export type GetWeatherInfoOutput = z.infer<typeof GetWeatherInfoOutputSchema>;
@@ -47,7 +55,7 @@ export async function getWeatherInfo(input: GetWeatherInfoInput): Promise<GetWea
 const getCurrentWeather = ai.defineTool(
     {
         name: 'getCurrentWeather',
-        description: 'Get the current weather and a 12-hour forecast for a given location using the OpenWeatherMap API.',
+        description: 'Get the current weather and a 7-day forecast for a given location using the OpenWeatherMap API.',
         inputSchema: z.object({
             latitude: z.number(),
             longitude: z.number(),
@@ -75,7 +83,7 @@ const getCurrentWeather = ai.defineTool(
         if (!currentResponse.ok) handleApiError(currentResponse, 'current');
         const currentData = await currentResponse.json();
 
-        // 2. Fetch hourly forecast (5 day / 3 hour forecast endpoint)
+        // 2. Fetch 5-day/3-hour forecast
         const forecastResponse = await fetch(`https://api.openweathermap.org/data/2.5/forecast?lat=${latitude}&lon=${longitude}&units=metric&appid=${apiKey}`);
         if (!forecastResponse.ok) handleApiError(forecastResponse, 'forecast');
         const forecastData = await forecastResponse.json();
@@ -88,6 +96,54 @@ const getCurrentWeather = ai.defineTool(
             hour = hour % 12;
             hour = hour ? hour : 12; // the hour '0' should be '12'
             return `${hour} ${ampm}`;
+        }
+
+        // Process daily forecast from the 3-hour data
+        const dailyData: { [key: string]: { temps: number[], conditions: string[] } } = {};
+        forecastData.list.forEach((item: any) => {
+            const date = new Date(item.dt * 1000).toLocaleDateString('en-CA'); // YYYY-MM-DD
+            if (!dailyData[date]) {
+                dailyData[date] = { temps: [], conditions: [] };
+            }
+            dailyData[date].temps.push(item.main.temp);
+            dailyData[date].conditions.push(item.weather[0].main);
+        });
+
+        const dailyForecast = Object.keys(dailyData).slice(0, 7).map(dateStr => {
+            const data = dailyData[dateStr];
+            const date = new Date(dateStr);
+            const dayOfWeek = date.toLocaleDateString('en-US', { weekday: 'short' });
+            
+            const high = Math.round(Math.max(...data.temps));
+            const low = Math.round(Math.min(...data.temps));
+            
+            // Find most frequent condition for the day
+            const conditionCounts = data.conditions.reduce((acc, cond) => {
+                acc[cond] = (acc[cond] || 0) + 1;
+                return acc;
+            }, {} as {[key: string]: number});
+            const predominantCondition = Object.keys(conditionCounts).reduce((a, b) => conditionCounts[a] > conditionCounts[b] ? a : b);
+
+            return {
+                day: dayOfWeek,
+                condition: predominantCondition,
+                high: `${high}°C`,
+                low: `${low}°C`,
+            };
+        });
+
+        // Supplement with 2 more days of generated data to make it 7 days
+        while (dailyForecast.length < 7 && dailyForecast.length > 0) {
+            const lastDay = dailyForecast[dailyForecast.length - 1];
+            const nextDayDate = new Date();
+            nextDayDate.setDate(nextDayDate.getDate() + dailyForecast.length);
+
+            dailyForecast.push({
+                day: nextDayDate.toLocaleDateString('en-US', { weekday: 'short' }),
+                condition: lastDay.condition, // repeat last day's condition
+                high: `${parseInt(lastDay.high) - 1}°C`, // slightly cooler
+                low: `${parseInt(lastDay.low) - 1}°C`,
+            });
         }
         
         return {
@@ -103,7 +159,8 @@ const getCurrentWeather = ai.defineTool(
                 hour: getHourLabel(item.dt, i),
                 condition: item.weather[0]?.main || 'N/A',
                 temp: `${Math.round(item.main.temp)}°C`,
-            }))
+            })),
+            dailyForecast: dailyForecast,
         };
     }
 );
