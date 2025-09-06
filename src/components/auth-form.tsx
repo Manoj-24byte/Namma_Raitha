@@ -285,18 +285,18 @@ export function AuthForm() {
         )} />
         <div className="grid grid-cols-2 gap-4">
             <FormField control={registerForm.control} name="city" render={({ field }) => (
-                <FormItem><FormLabel>{T.city}</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormMessage>
+                <FormItem><FormLabel>{T.city}</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
             )} />
             <FormField control={registerForm.control} name="state" render={({ field }) => (
-                <FormItem><FormLabel>{T.state}</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormMessage>
+                <FormItem><FormLabel>{T.state}</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
             )} />
         </div>
         <div className="grid grid-cols-2 gap-4">
             <FormField control={registerForm.control} name="pincode" render={({ field }) => (
-                <FormItem><FormLabel>{T.pincode}</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormMessage>
+                <FormItem><FormLabel>{T.pincode}</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>
             )} />
             <FormField control={registerForm.control} name="landSizeAcres" render={({ field }) => (
-                <FormItem><FormLabel>{T.landSize}</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormMessage>
+                <FormItem><FormLabel>{T.landSize}</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>
             )} />
         </div>
     </div>
@@ -305,7 +305,7 @@ export function AuthForm() {
   const renderCompanyRegisterForm = () => (
     <div className="space-y-4">
         <FormField control={registerForm.control} name="companyName" render={({ field }) => (
-            <FormItem><FormLabel>{T.companyName}</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormMessage>
+            <FormItem><FormLabel>{T.companyName}</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
         )} />
         <FormField control={registerForm.control} name="email" render={({ field }) => (
             <FormItem><FormLabel>{T.email}</FormLabel><FormControl><Input type="email" {...field} /></FormControl><FormMessage /></FormMessage>
@@ -319,7 +319,7 @@ export function AuthForm() {
   const renderFarmerLoginForm = () => (
     <div className="space-y-4">
         <FormField control={loginForm.control} name="aadhaarNumber" render={({ field }) => (
-            <FormItem><FormLabel>{T.aadhaar}</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormMessage>
+            <FormItem><FormLabel>{T.aadhaar}</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>
         )} />
     </div>
   );
@@ -417,3 +417,5 @@ export function AuthForm() {
     </Card>
   );
 }
+
+    
