@@ -10,26 +10,27 @@ export default function DashboardLayout({
   children: React.ReactNode;
 }>) {
   const router = useRouter();
-  const [isClient, setIsClient] = useState(false);
-  const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const [isVerified, setIsVerified] = useState(false);
   
   useEffect(() => {
-    setIsClient(true);
     const storedAdminStatus = localStorage.getItem('adminLoggedIn');
     if (storedAdminStatus === 'true') {
-        setIsLoggedIn(true);
+        setIsVerified(true);
     } else {
         router.replace('/admin/login');
     }
   }, [router]);
   
-  if (!isClient || !isLoggedIn) {
+  // Render a loading state until verification is complete on the client.
+  // This prevents the children from rendering on the server and causing a mismatch.
+  if (!isVerified) {
     return (
-        <div className="flex items-center justify-center min-h-[calc(100vh-56px)]">
+        <div className="flex items-center justify-center min-h-screen">
             <p>Loading...</p>
         </div>
     );
   }
 
+  // Once verified, render the actual content.
   return <>{children}</>;
 }
