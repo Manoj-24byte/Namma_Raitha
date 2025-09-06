@@ -196,7 +196,7 @@ export function AuthForm() {
         if ('aadhaarNumber' in data) { // Farmer login
             q = query(usersRef, where("aadhaarNumber", "==", data.aadhaarNumber), where("role", "==", "farmer"));
         } else { // Company login
-            q = query(usersRef, where("companyName", "==", data.companyName), where("email", "==", data.email), where("role", "==", "company"));
+            q = query(usersRef, where("companyName", "==", (data as CompanyLoginData).companyName), where("email", "==", (data as CompanyLoginData).email), where("role", "==", "company"));
         }
 
         const querySnapshot = await getDocs(q);
