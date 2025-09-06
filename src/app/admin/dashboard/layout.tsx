@@ -1,9 +1,10 @@
 
+
 'use client';
 
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import AdminAreaLayout from '../layout';
+import { AdminAreaLayout } from '@/components/admin-area-layout';
 
 export default function DashboardLayout({
   children,
@@ -18,7 +19,7 @@ export default function DashboardLayout({
     if (storedAdminStatus === 'true') {
         setIsVerified(true);
     } else {
-        router.replace('/admin/login');
+        router.replace('/admin');
     }
   }, [router]);
   

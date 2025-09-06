@@ -1,4 +1,5 @@
 
+
 import { AdminLoginForm } from "@/components/admin-login-form";
 import Image from "next/image";
 
@@ -14,3 +15,4 @@ export default function AdminLoginPage() {
         </div>
     );
 }
+
