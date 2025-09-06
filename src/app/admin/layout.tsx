@@ -2,14 +2,21 @@
 'use client';
 
 import React from 'react';
+import { ProtectedRoute } from '@/components/protected-route';
+import { AdminAreaLayout } from '@/components/admin-area-layout';
 
-// This is the root layout for the /admin section.
-// It applies to all child routes, including the login page.
-// We keep it minimal to avoid hydration errors on the login page.
-export default function AdminRootLayout({
+// This is the root layout for the protected /admin section.
+// It applies to all child routes, including the dashboard page.
+export default function AdminSectionLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  return <>{children}</>;
+  return (
+    <ProtectedRoute allowedRoles={['admin']}>
+      <AdminAreaLayout>
+        {children}
+      </AdminAreaLayout>
+    </ProtectedRoute>
+  );
 }

@@ -44,7 +44,7 @@ export function AdminLoginForm() {
         if (data.email === ADMIN_EMAIL && data.password === ADMIN_PASSWORD) {
             adminLogin();
             toast({ title: "Admin Login Successful!", description: "Redirecting to dashboard..." });
-            router.push('/admin');
+            router.push('/admin'); // Redirect to the main admin dashboard page
         } else {
             toast({ variant: 'destructive', title: "Login Failed", description: "Invalid admin credentials." });
         }

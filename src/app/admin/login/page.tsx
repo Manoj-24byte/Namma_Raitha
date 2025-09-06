@@ -2,7 +2,6 @@
 'use client';
 
 import { AdminLoginForm } from "@/components/admin-login-form";
-import { ProtectedRoute } from "@/components/protected-route";
 import { useAuth } from "@/context/auth-context";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
@@ -12,18 +11,13 @@ export default function AdminLoginPage() {
     const router = useRouter();
 
     useEffect(() => {
+        // If the user is already logged in, redirect them away from the login page.
         if (!loading && user) {
-            // If the user is logged in, redirect them away from the login page.
-            if (user.role === 'admin') {
-                router.replace('/admin');
-            } else {
-                router.replace('/home');
-            }
+            router.replace(user.role === 'admin' ? '/admin' : '/home');
         }
     }, [user, loading, router]);
     
-    // While loading, or if user exists (and redirect is imminent), show nothing or a loader.
-    // This prevents the login form from flashing.
+    // While loading or if a redirect is imminent, don't render the form to prevent flashing.
     if (loading || user) {
         return null; 
     }
