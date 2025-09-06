@@ -3,44 +3,27 @@
 
 import Link from 'next/link';
 import {
-  BookOpen,
-  FileText,
-  MessageSquareText,
-  Store,
-  Wheat,
-  SprayCan,
-  Wrench,
   Home,
-  Briefcase,
-  User,
+  Users,
   LogOut,
-  MessageCircle,
+  Briefcase,
+  Settings,
 } from 'lucide-react';
 import { useSidebar } from './ui/sidebar';
 import { useState, useEffect } from 'react';
 import { Button } from './ui/button';
 import { useRouter } from 'next/navigation';
 
-type UserRole = 'farmer' | 'company';
+type UserRole = 'farmer' | 'company' | 'admin';
 
 const navItems: Record<UserRole, { href: string; label: string; icon: React.ReactNode }[]> = {
-  farmer: [
-    { href: '/home', label: 'Home', icon: <Home className="h-5 w-5" /> },
-    { href: '/marketplace', label: 'Marketplace', icon: <Store className="h-5 w-5" /> },
-    { href: '/forum', label: 'Community Forum', icon: <MessageSquareText className="h-5 w-5" /> },
-    { href: '/contracts', label: 'Contract Farming', icon: <FileText className="h-5 w-5" /> },
-    { href: '/fertilizers', label: 'Fertilizers', icon: <Wheat className="h-5 w-5" /> },
-    { href: '/pesticides', label: 'Pesticides', icon: <SprayCan className="h-5 w-5" /> },
-    { href: '/tools', label: 'Farming Tools', icon: <Wrench className="h-5 w-5" /> },
-    { href: '/guidelines', label: 'Usage Guidelines', icon: <BookOpen className="h-5 w-5" /> },
-    { href: '/chats', label: 'Chats', icon: <MessageCircle className="h-5 w-5" /> },
-  ],
-  company: [
-    { href: '/home', label: 'Home', icon: <Home className="h-5 w-5" /> },
-    { href: '/marketplace', label: 'Marketplace', icon: <Store className="h-5 w-5" /> },
-    { href: '/contracts', label: 'Contract Dashboard', icon: <Briefcase className="h-5 w-5" /> },
-    { href: '/guidelines', label: 'Usage Guidelines', icon: <BookOpen className="h-5 w-5" /> },
-    { href: '/chats', label: 'Chats', icon: <MessageCircle className="h-5 w-5" /> },
+  farmer: [], // No items for farmer view anymore
+  company: [], // No items for company view anymore
+  admin: [
+    { href: '/admin/dashboard', label: 'Dashboard', icon: <Home className="h-5 w-5" /> },
+    { href: '/admin/users', label: 'User Management', icon: <Users className="h-5 w-5" /> },
+    { href: '/admin/contracts', label: 'All Contracts', icon: <Briefcase className="h-5 w-5" /> },
+    { href: '/admin/settings', label: 'Settings', icon: <Settings className="h-5 w-5" /> },
   ],
 };
 
@@ -48,16 +31,19 @@ const navItems: Record<UserRole, { href: string; label: string; icon: React.Reac
 export function NavigationMenu() {
   const { setOpen } = useSidebar();
   const router = useRouter();
-  const [userRole, setUserRole] = useState<UserRole>('farmer');
+  const [userRole, setUserRole] = useState<UserRole>('admin'); 
   
   useEffect(() => {
     // Safely access localStorage only on the client side
     const storedUser = localStorage.getItem('loggedInUser');
     if (storedUser) {
       const user = JSON.parse(storedUser);
-      setUserRole(user.role || 'farmer');
+      setUserRole(user.role || 'admin');
+    } else {
+        // If no user, maybe redirect to login
+        router.push('/');
     }
-  }, []);
+  }, [router]);
 
   const handleLinkClick = (e: React.MouseEvent<HTMLAnchorElement>, href: string) => {
     e.preventDefault();
@@ -74,11 +60,11 @@ export function NavigationMenu() {
   };
 
 
-  const navigationItems = navItems[userRole] || navItems.farmer;
+  const navigationItems = navItems[userRole] || [];
 
   return (
     <div className="flex flex-col h-full">
-      <h2 className="p-4 text-lg font-semibold border-b">Menu</h2>
+      <h2 className="p-4 text-lg font-semibold border-b">Admin Menu</h2>
       <nav className="flex-1 space-y-1 p-2">
         {navigationItems.map(({ href, label, icon }) => (
           <Link
@@ -93,14 +79,6 @@ export function NavigationMenu() {
         ))}
       </nav>
       <div className="mt-auto p-2 border-t">
-         <Link
-            href="/profile"
-            onClick={(e) => handleLinkClick(e, '/profile')}
-            className="flex items-center gap-3 rounded-lg px-3 py-2 text-muted-foreground transition-all hover:text-primary hover:bg-muted"
-          >
-            <User className="h-5 w-5"/>
-            My Profile
-          </Link>
           <Button
             variant="ghost"
             onClick={handleLogout}
@@ -113,4 +91,3 @@ export function NavigationMenu() {
     </div>
   );
 }
-
