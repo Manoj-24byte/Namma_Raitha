@@ -104,25 +104,15 @@ export function AuthForm() {
   });
   
   useEffect(() => {
-    loginForm.reset({
-        aadhaarNumber: '',
-        email: '',
-        password: '',
-    });
-    registerForm.reset({
-        name: '',
-        aadhaarNumber: '',
-        phoneNumber: '',
-        address: '',
-        city: '',
-        state: '',
-        pincode: '',
-        landSizeAcres: 0,
-        companyName: '',
-        email: '',
-        password: '',
-    });
-  }, [activeTab, authMode, loginForm, registerForm]);
+    const currentResolver = activeTab === 'farmer' ? farmerLoginSchema : companyLoginSchema;
+    loginForm.reset(undefined, { keepDefaultValues: true });
+    (loginForm as any).resolver = zodResolver(currentResolver);
+
+    const currentRegisterResolver = activeTab === 'farmer' ? farmerRegisterSchema : companyRegisterSchema;
+    registerForm.reset(undefined, { keepDefaultValues: true });
+    (registerForm as any).resolver = zodResolver(currentRegisterResolver);
+
+  }, [activeTab, loginForm, registerForm]);
 
   const handleFarmerRegistration = async (data: z.infer<typeof farmerRegisterSchema>) => {
     setIsSubmitting(true);
@@ -417,5 +407,7 @@ export function AuthForm() {
     </Card>
   );
 }
+
+    
 
     
