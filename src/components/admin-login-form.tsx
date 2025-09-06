@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -26,14 +26,8 @@ export function AdminLoginForm() {
   const { toast } = useToast();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const router = useRouter();
-  const { user, loading, adminLogin } = useAuth();
+  const { adminLogin } = useAuth();
   
-  useEffect(() => {
-    if (user && user.role === 'admin') {
-      router.replace('/admin/dashboard');
-    }
-  }, [user, router]);
-
   const form = useForm({
     resolver: zodResolver(adminLoginSchema),
     defaultValues: {
@@ -87,8 +81,8 @@ export function AdminLoginForm() {
                         </FormItem>
                     )} />
                     
-                    <Button type="submit" className="w-full mt-4" disabled={isSubmitting || loading}>
-                        {(isSubmitting || loading) && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                    <Button type="submit" className="w-full mt-4" disabled={isSubmitting}>
+                        {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                         Login
                     </Button>
                 </form>
