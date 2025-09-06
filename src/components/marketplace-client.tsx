@@ -9,6 +9,15 @@ import { Input } from './ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
 import { Badge } from './ui/badge';
 import { useLanguage } from '@/context/language-context';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogClose, DialogTrigger } from '@/components/ui/dialog';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { z } from 'zod';
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
+import { useToast } from '@/hooks/use-toast';
+import { PlusCircle, Loader2 } from 'lucide-react';
+import { Textarea } from './ui/textarea';
+
 
 // Mock data for marketplace listings
 const mockListings = [
@@ -58,12 +67,38 @@ const mockListings = [
   }
 ];
 
+const listingSchema = z.object({
+    productName: z.string().min(3, "Product name is required"),
+    productType: z.enum(['Crops', 'Seeds', 'Fertilizers', 'Equipment']),
+    quantityAvailable: z.string().min(1, "Quantity is required"),
+    unitPrice: z.string().min(1, "Price is required"),
+    description: z.string().min(10, "Description must be at least 10 characters"),
+    imageURL: z.string().optional(),
+});
+
+type ListingFormData = z.infer<typeof listingSchema>;
+
+
 export function MarketplaceClient() {
   const [listings, setListings] = useState(mockListings);
   const [searchQuery, setSearchQuery] = useState('');
   const [productType, setProductType] = useState('All');
+  const [isDialogOpen, setIsDialogOpen] = useState(false);
   const { getUiText } = useLanguage();
+  const { toast } = useToast();
   const T = getUiText().marketplace;
+
+  const form = useForm<ListingFormData>({
+    resolver: zodResolver(listingSchema),
+    defaultValues: {
+        productName: '',
+        productType: 'Crops',
+        quantityAvailable: '',
+        unitPrice: '',
+        description: '',
+        imageURL: '',
+    }
+  });
 
   const filteredListings = listings
     .filter(listing => productType === 'All' || listing.productType === productType)
@@ -73,6 +108,23 @@ export function MarketplaceClient() {
     // This would navigate to the chat page, e.g., router.push(`/chats/${sellerId}`)
     alert(`Contacting seller: ${sellerId}. Navigation to chat not implemented yet.`);
   };
+  
+  const handleAddListing = (data: ListingFormData) => {
+    const newListing = {
+        ...data,
+        listingId: `listing-${Date.now()}`,
+        sellerId: 'current-farmer', // This would be the logged in user's ID
+        imageURL: `https://picsum.photos/seed/${data.productName.split(' ')[0]}/600/400`,
+        dataAiHint: data.productName.toLowerCase(),
+    };
+    setListings(prev => [newListing, ...prev]);
+    toast({
+        title: "Listing Created!",
+        description: `${data.productName} has been successfully listed in the marketplace.`,
+    });
+    form.reset();
+    setIsDialogOpen(false);
+  }
 
   return (
     <div className="space-y-6">
@@ -100,6 +152,74 @@ export function MarketplaceClient() {
             <SelectItem value="Equipment">{T.types.equipment}</SelectItem>
           </SelectContent>
         </Select>
+        <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+            <DialogTrigger asChild>
+                <Button>
+                    <PlusCircle className="mr-2" />
+                    Sell Your Product
+                </Button>
+            </DialogTrigger>
+            <DialogContent className="sm:max-w-[425px]">
+                <DialogHeader>
+                    <DialogTitle>Create New Listing</DialogTitle>
+                    <DialogDescription>
+                        Fill out the form below to sell your product in the marketplace.
+                    </DialogDescription>
+                </DialogHeader>
+                <Form {...form}>
+                    <form onSubmit={form.handleSubmit(handleAddListing)} className="space-y-4 py-4">
+                        <FormField control={form.control} name="productName" render={({ field }) => (
+                            <FormItem><FormLabel>Product Name</FormLabel><FormControl><Input {...field} placeholder="e.g., Fresh Tomatoes" /></FormControl><FormMessage /></FormItem>
+                        )} />
+                        
+                        <FormField control={form.control} name="productType" render={({ field }) => (
+                            <FormItem>
+                                <FormLabel>Product Type</FormLabel>
+                                <Select onValueChange={field.onChange} defaultValue={field.value}>
+                                    <FormControl><SelectTrigger><SelectValue placeholder="Select a product type" /></SelectTrigger></FormControl>
+                                    <SelectContent>
+                                        <SelectItem value="Crops">Crops</SelectItem>
+                                        <SelectItem value="Seeds">Seeds</SelectItem>
+                                        <SelectItem value="Fertilizers">Fertilizers</SelectItem>
+                                        <SelectItem value="Equipment">Equipment</SelectItem>
+                                    </SelectContent>
+                                </Select>
+                                <FormMessage />
+                            </FormItem>
+                        )} />
+
+                        <div className="grid grid-cols-2 gap-4">
+                             <FormField control={form.control} name="quantityAvailable" render={({ field }) => (
+                                <FormItem><FormLabel>Quantity</FormLabel><FormControl><Input {...field} placeholder="e.g., 50 kg" /></FormControl><FormMessage /></FormItem>
+                            )} />
+                            <FormField control={form.control} name="unitPrice" render={({ field }) => (
+                                <FormItem><FormLabel>Price</FormLabel><FormControl><Input {...field} placeholder="e.g., ₹30/kg" /></FormControl><FormMessage /></FormItem>
+                            )} />
+                        </div>
+                        
+                        <FormField control={form.control} name="description" render={({ field }) => (
+                            <FormItem><FormLabel>Description</FormLabel><FormControl><Textarea {...field} placeholder="Describe your product..." /></FormControl><FormMessage /></FormItem>
+                        )} />
+
+                        {/* Note: File upload is a complex feature. This is a placeholder. */}
+                        <FormItem>
+                            <FormLabel>Product Image</FormLabel>
+                            <FormControl><Input type="file" disabled /></FormControl>
+                            <FormMessage />
+                            <p className="text-xs text-muted-foreground">Image upload is not yet implemented. A placeholder will be used.</p>
+                        </FormItem>
+                        
+                        <DialogFooter>
+                            <DialogClose asChild><Button type="button" variant="ghost">Cancel</Button></DialogClose>
+                            <Button type="submit" disabled={form.formState.isSubmitting}>
+                                {form.formState.isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                                Create Listing
+                            </Button>
+                        </DialogFooter>
+                    </form>
+                </Form>
+            </DialogContent>
+        </Dialog>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -133,6 +253,11 @@ export function MarketplaceClient() {
           </Card>
         ))}
       </div>
+       {filteredListings.length === 0 && (
+          <div className="text-center text-muted-foreground py-8 col-span-full">
+            <p>No products found matching your criteria.</p>
+          </div>
+        )}
     </div>
   );
 }
