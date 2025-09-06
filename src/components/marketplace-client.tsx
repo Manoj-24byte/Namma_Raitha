@@ -73,7 +73,7 @@ const listingSchema = z.object({
     quantityAvailable: z.string().min(1, "Quantity is required"),
     unitPrice: z.string().min(1, "Price is required"),
     description: z.string().min(10, "Description must be at least 10 characters"),
-    imageURL: z.string().optional(),
+    image: z.any().refine(file => file instanceof File, "Image is required."),
 });
 
 type ListingFormData = z.infer<typeof listingSchema>;
@@ -84,6 +84,7 @@ export function MarketplaceClient() {
   const [searchQuery, setSearchQuery] = useState('');
   const [productType, setProductType] = useState('All');
   const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [imagePreview, setImagePreview] = useState<string | null>(null);
   const { getUiText } = useLanguage();
   const { toast } = useToast();
   const T = getUiText().marketplace;
@@ -96,7 +97,6 @@ export function MarketplaceClient() {
         quantityAvailable: '',
         unitPrice: '',
         description: '',
-        imageURL: '',
     }
   });
 
@@ -110,20 +110,37 @@ export function MarketplaceClient() {
   };
   
   const handleAddListing = (data: ListingFormData) => {
-    const newListing = {
-        ...data,
-        listingId: `listing-${Date.now()}`,
-        sellerId: 'current-farmer', // This would be the logged in user's ID
-        imageURL: `https://picsum.photos/seed/${data.productName.split(' ')[0]}/600/400`,
-        dataAiHint: data.productName.toLowerCase(),
-    };
-    setListings(prev => [newListing, ...prev]);
-    toast({
-        title: "Listing Created!",
-        description: `${data.productName} has been successfully listed in the marketplace.`,
-    });
-    form.reset();
-    setIsDialogOpen(false);
+    const reader = new FileReader();
+    reader.onloadend = () => {
+        const newListing = {
+            ...data,
+            listingId: `listing-${Date.now()}`,
+            sellerId: 'current-farmer', // This would be the logged in user's ID
+            imageURL: reader.result as string,
+            dataAiHint: data.productName.toLowerCase(),
+        };
+        setListings(prev => [newListing, ...prev]);
+        toast({
+            title: "Listing Created!",
+            description: `${data.productName} has been successfully listed in the marketplace.`,
+        });
+        form.reset();
+        setImagePreview(null);
+        setIsDialogOpen(false);
+    }
+    reader.readAsDataURL(data.image);
+  }
+
+  const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+        form.setValue('image', file);
+        const reader = new FileReader();
+        reader.onloadend = () => {
+            setImagePreview(reader.result as string);
+        }
+        reader.readAsDataURL(file);
+    }
   }
 
   return (
@@ -152,7 +169,13 @@ export function MarketplaceClient() {
             <SelectItem value="Equipment">{T.types.equipment}</SelectItem>
           </SelectContent>
         </Select>
-        <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+        <Dialog open={isDialogOpen} onOpenChange={(open) => {
+            setIsDialogOpen(open);
+            if (!open) {
+                form.reset();
+                setImagePreview(null);
+            }
+        }}>
             <DialogTrigger asChild>
                 <Button>
                     <PlusCircle className="mr-2" />
@@ -200,14 +223,20 @@ export function MarketplaceClient() {
                         <FormField control={form.control} name="description" render={({ field }) => (
                             <FormItem><FormLabel>Description</FormLabel><FormControl><Textarea {...field} placeholder="Describe your product..." /></FormControl><FormMessage /></FormItem>
                         )} />
-
-                        {/* Note: File upload is a complex feature. This is a placeholder. */}
-                        <FormItem>
-                            <FormLabel>Product Image</FormLabel>
-                            <FormControl><Input type="file" disabled /></FormControl>
-                            <FormMessage />
-                            <p className="text-xs text-muted-foreground">Image upload is not yet implemented. A placeholder will be used.</p>
-                        </FormItem>
+                        
+                        <FormField control={form.control} name="image" render={({ field }) => (
+                             <FormItem>
+                                <FormLabel>Product Image</FormLabel>
+                                <FormControl><Input type="file" accept="image/*" onChange={handleImageChange} /></FormControl>
+                                <FormMessage />
+                            </FormItem>
+                        )} />
+                        
+                        {imagePreview && (
+                            <div className="w-full aspect-video relative rounded-md overflow-hidden">
+                                <Image src={imagePreview} alt="Product image preview" fill className="object-cover" />
+                            </div>
+                        )}
                         
                         <DialogFooter>
                             <DialogClose asChild><Button type="button" variant="ghost">Cancel</Button></DialogClose>
