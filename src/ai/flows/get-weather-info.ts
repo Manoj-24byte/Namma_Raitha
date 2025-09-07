@@ -81,31 +81,41 @@ const getCurrentWeather = ai.defineTool(
             return 'Cloudy';
         };
         
-        // Use a different, more reliable geocoding service
         const locationResponse = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${latitude}&lon=${longitude}`);
         const locationData = await locationResponse.json();
         const address = locationData.address;
-        const city = address.city || address.town || address.village || address.county || address.state || 'Unknown Location';
+        const city = address.town || address.village || address.city || address.county || address.state || 'Unknown Location';
+
 
         const clientDate = new Date(currentTime);
         const currentHour = clientDate.getHours();
 
+        // Find the index in the hourly time array that matches the client's current hour
+        const startIndex = data.hourly.time.findIndex(time => new Date(time).getHours() === currentHour);
+
+        if (startIndex === -1) {
+            throw new Error("Could not align forecast with current time.");
+        }
+
         // Hourly Forecast
-        const hourlyForecast: z.infer<typeof HourForecastSchema>[] = data.hourly.time.slice(currentHour, currentHour + 12).map((time: string, index: number) => {
+        const hourlyForecast: z.infer<typeof HourForecastSchema>[] = data.hourly.time.slice(startIndex, startIndex + 12).map((time: string, index: number) => {
             const date = new Date(time);
-            const hour = index === 0 ? 'Now' : date.toLocaleTimeString('en-US', { hour: 'numeric', hour12: true });
+            const hour = index === 0 ? 'Now' : date.toLocaleTimeString('en-US', { hour: 'numeric', hour12: true, timeZone: data.timezone });
             return {
                 hour,
-                condition: mapWeatherCode(data.hourly.weather_code[currentHour + index]),
-                temp: `${Math.round(data.hourly.temperature_2m[currentHour + index])}°C`,
+                condition: mapWeatherCode(data.hourly.weather_code[startIndex + index]),
+                temp: `${Math.round(data.hourly.temperature_2m[startIndex + index])}°C`,
             };
         });
 
         // Daily Forecast
         const dailyForecast: z.infer<typeof DayForecastSchema>[] = data.daily.time.slice(0, 7).map((time: string, index: number) => {
             const date = new Date(time);
+             // Make 'Today' relative to the client's date
+            const today = new Date();
+            const isToday = date.getDate() === today.getDate() && date.getMonth() === today.getMonth();
             return {
-                day: index === 0 ? 'Today' : date.toLocaleDateString('en-US', { weekday: 'short' }),
+                day: isToday ? 'Today' : date.toLocaleDateString('en-US', { weekday: 'short', timeZone: data.timezone }),
                 condition: mapWeatherCode(data.daily.weather_code[index]),
                 high: `${Math.round(data.daily.temperature_2m_max[index])}°C`,
                 low: `${Math.round(data.daily.temperature_2m_min[index])}°C`,
