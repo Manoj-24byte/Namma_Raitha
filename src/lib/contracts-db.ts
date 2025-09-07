@@ -69,80 +69,15 @@ export const mockCompanies: Company[] = [
     }
 ];
 
-export const mockFarmers: Farmer[] = [
-    { id: 'farmer-x', name: 'Raju Kumar', location: 'Mysuru'},
-    { id: 'farmer-y', name: 'Sunita Devi', location: 'Mandya'},
-    { id: 'farmer-z', name: 'Amit Singh', location: 'Hassan'},
-];
+export const mockFarmers: Farmer[] = [];
 
 
-export let mockContracts: Contract[] = [
-  {
-    id: 'contract-001',
-    companyId: 'company-a',
-    companyName: 'FreshProduce Inc.',
-    farmerId: 'farmer-x',
-    farmerName: 'Raju Kumar',
-    cropType: 'Tomato',
-    seedType: 'Hybrid Heirloom H-24',
-    startDate: '2024-07-01',
-    endDate: '2024-10-31',
-    agreedRatePerKg: 15,
-    expectedYieldKg: 5000,
-    status: 'Active',
-  },
-  {
-    id: 'contract-002',
-    companyId: 'company-b',
-    companyName: 'AgriCorp',
-    farmerId: 'farmer-x',
-    farmerName: 'Raju Kumar',
-    cropType: 'Maize',
-    seedType: 'Golden Corn G-5',
-    startDate: '2024-06-15',
-    endDate: '2024-11-15',
-    agreedRatePerKg: 8,
-    expectedYieldKg: 10000,
-    status: 'Pending',
-  },
-  {
-    id: 'contract-003',
-    companyId: 'company-a',
-    companyName: 'FreshProduce Inc.',
-    farmerId: 'farmer-y',
-    farmerName: 'Sunita Devi',
-    cropType: 'Potato',
-    seedType: 'Kufri Jyoti',
-    startDate: '2024-08-01',
-    endDate: '2024-12-31',
-    agreedRatePerKg: 12,
-    expectedYieldKg: 8000,
-    status: 'Active',
-  },
-];
+export let mockContracts: Contract[] = [];
 
 
-export const mockFarmerUpdates: FarmerUpdate[] = [
-    {
-        id: 'update-1',
-        contractId: 'contract-001',
-        timestamp: '2024-07-15T10:00:00Z',
-        fertilizerUsed: 'Urea, 25kg',
-        pesticideUsed: 'Neem Oil spray',
-        notes: 'Plants are growing well. No signs of pests.',
-        photoUrl: 'https://picsum.photos/seed/plant/600/400'
-    }
-];
+export const mockFarmerUpdates: FarmerUpdate[] = [];
 
-export const mockCompanyGuidelines: CompanyGuideline[] = [
-    {
-        id: 'guide-1',
-        contractId: 'contract-001',
-        guidelineTimestamp: '2024-07-10T09:00:00Z',
-        instructionType: 'Fertilizer Reminder',
-        message: 'Apply second dose of NPK fertilizer by July 20th.'
-    }
-];
+export const mockCompanyGuidelines: CompanyGuideline[] = [];
 
 
 // Mock API functions

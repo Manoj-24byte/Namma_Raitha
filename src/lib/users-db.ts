@@ -12,30 +12,6 @@ export interface User {
 
 export const mockDbUsers: User[] = [
     {
-        id: 'farmer-x',
-        role: 'farmer',
-        name: 'Raju Kumar',
-        phoneNumber: '9876543210',
-        aadhaarNumber: '123456789012',
-        address: '123, Main Road',
-        city: 'Mysuru',
-        state: 'Karnataka',
-        pincode: '570001',
-        landSizeAcres: 5,
-    },
-    {
-        id: 'farmer-y',
-        role: 'farmer',
-        name: 'Sunita Devi',
-        phoneNumber: '9876543211',
-        aadhaarNumber: '234567890123',
-        address: '456, Cross Road',
-        city: 'Mandya',
-        state: 'Karnataka',
-        pincode: '571401',
-        landSizeAcres: 10,
-    },
-    {
         id: 'company-a',
         role: 'company',
         companyName: 'FreshProduce Inc.',
