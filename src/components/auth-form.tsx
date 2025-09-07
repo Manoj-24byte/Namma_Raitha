@@ -343,18 +343,13 @@ export function AuthForm() {
         const result = await response.json();
 
         if (response.ok) {
-            // Verification is successful. Update the UI immediately.
+            // Verification is successful. Add user to the database.
+            await addDoc(collection(firestore, "users"), registrationData);
+
+            // Update the UI immediately.
             toast({ title: T.regSuccess, description: "You can now log in with your Aadhaar number." });
             setShowOtpForm(false);
             setAuthMode('login');
-            
-            // Add the user to the database in the background.
-            // No need to `await` this, so the UI isn't blocked.
-            addDoc(collection(firestore, "users"), registrationData).catch(dbError => {
-                console.error("Failed to save user to database:", dbError);
-                // Optionally, inform the user of the background failure if it's critical
-            });
-
             setRegistrationData(null);
         } else {
             throw new Error(result.error || "Failed to verify OTP.");
