@@ -7,7 +7,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from ".
 import { Badge } from "./ui/badge";
 import { getUsersAction } from "@/app/actions";
 import { type User } from "@/lib/users-db";
-import { Loader2, Users, Building, Wheat } from "lucide-react";
+import { Loader2, Users, Building, Wheat, Eye } from "lucide-react";
 import { Button } from "./ui/button";
 import { ArrowUpDown } from "lucide-react";
 import {
@@ -18,6 +18,8 @@ import {
     SortingState,
     useReactTable,
 } from "@tanstack/react-table";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogClose } from '@/components/ui/dialog';
+import { Contract, fetchContractsForUser } from "@/lib/contracts-db";
 
 type UserData = {
     id: string;
@@ -25,10 +27,31 @@ type UserData = {
     contact: string;
     location: string;
     role: 'farmer' | 'company';
-    details: any;
+    details: User;
 };
 
-const columns: ColumnDef<UserData>[] = [
+export function AdminDashboard() {
+  const [farmers, setFarmers] = useState<UserData[]>([]);
+  const [companies, setCompanies] = useState<UserData[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [sorting, setSorting] = useState<SortingState>([]);
+  const [companySorting, setCompanySorting] = useState<SortingState>([]);
+  
+  const [isDetailsOpen, setIsDetailsOpen] = useState(false);
+  const [selectedUser, setSelectedUser] = useState<UserData | null>(null);
+  const [userContracts, setUserContracts] = useState<Contract[]>([]);
+  const [isDetailsLoading, setIsDetailsLoading] = useState(false);
+
+  const handleViewDetails = async (user: UserData) => {
+    setSelectedUser(user);
+    setIsDetailsOpen(true);
+    setIsDetailsLoading(true);
+    const contracts = await fetchContractsForUser(user.id, user.role);
+    setUserContracts(contracts);
+    setIsDetailsLoading(false);
+  };
+  
+  const columns: ColumnDef<UserData>[] = [
     {
         accessorKey: "name",
         header: ({ column }) => {
@@ -62,15 +85,19 @@ const columns: ColumnDef<UserData>[] = [
                 {row.getValue("role")}
             </Badge>
         ),
+    },
+    {
+        id: "actions",
+        cell: ({ row }) => {
+            const user = row.original
+            return (
+                <Button variant="ghost" size="icon" onClick={() => handleViewDetails(user)}>
+                    <Eye className="h-4 w-4" />
+                </Button>
+            )
+        }
     }
-];
-
-export function AdminDashboard() {
-  const [farmers, setFarmers] = useState<UserData[]>([]);
-  const [companies, setCompanies] = useState<UserData[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [sorting, setSorting] = useState<SortingState>([]);
-  const [companySorting, setCompanySorting] = useState<SortingState>([]);
+  ];
 
   useEffect(() => {
     const loadUsers = async () => {
@@ -178,6 +205,36 @@ export function AdminDashboard() {
       </Card>
   );
 
+  const renderUserDetails = () => {
+    if (!selectedUser) return null;
+    const details = selectedUser.details;
+    
+    return (
+        <div className="space-y-4">
+            {details.role === 'farmer' ? (
+                <>
+                    <p><strong>Aadhaar:</strong> {details.aadhaarNumber}</p>
+                    <p><strong>Address:</strong> {`${details.address}, ${details.city}, ${details.state} - ${details.pincode}`}</p>
+                    <p><strong>Land Size:</strong> {details.landSizeAcres} acres</p>
+                </>
+            ) : (
+                 <p><strong>Email:</strong> {details.email}</p>
+            )}
+
+            <h3 className="font-bold mt-4">Contracts</h3>
+            {isDetailsLoading ? (
+                <Loader2 className="h-5 w-5 animate-spin" />
+            ) : userContracts.length > 0 ? (
+                <ul className="list-disc pl-5 space-y-1 text-sm">
+                    {userContracts.map(c => <li key={c.id}>{c.cropType} with {c.role === 'farmer' ? c.companyName : c.farmerName} ({c.status})</li>)}
+                </ul>
+            ) : (
+                <p className="text-sm text-muted-foreground">No contract activity found.</p>
+            )}
+        </div>
+    )
+  }
+
   if (isLoading) {
       return (
           <div className="flex h-full w-full items-center justify-center p-8">
@@ -205,6 +262,19 @@ export function AdminDashboard() {
       {renderTable(farmerTable, "Farmers", <Wheat className="h-6 w-6 text-green-600" />)}
       {renderTable(companyTable, "Companies", <Building className="h-6 w-6 text-blue-600" />)}
 
+       <Dialog open={isDetailsOpen} onOpenChange={setIsDetailsOpen}>
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle>User Details: {selectedUser?.name}</DialogTitle>
+                     <DialogDescription>
+                        Role: <Badge variant={selectedUser?.role === 'farmer' ? 'default' : 'secondary'}>{selectedUser?.role}</Badge>
+                    </DialogDescription>
+                </DialogHeader>
+                
+                {renderUserDetails()}
+
+            </DialogContent>
+        </Dialog>
     </div>
   );
 }
