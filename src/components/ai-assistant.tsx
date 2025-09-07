@@ -98,19 +98,34 @@ export function AIAssistant() {
     setTextQuery('');
     
     try {
-      const response = await getTextQueryAction({ query, userLocation: 'Bengaluru, India' });
-      if (response.success && response.data) {
+      const diagnosisResponse = await getTextQueryAction({ query, userLocation: 'Bengaluru, India' });
+      
+      if (!diagnosisResponse.success || !diagnosisResponse.data) {
+        addMessage('bot', currentUiText.diagnosisError(diagnosisResponse.error));
+        setIsLoading(false);
+        return;
+      }
+      
+      const { disease, symptoms } = diagnosisResponse.data;
+
+      const remedyResponse = await getRemediesAction({
+        diseaseName: disease,
+        symptoms: symptoms,
+        userLocation: 'Bengaluru, India'
+      });
+
+      if (remedyResponse.success && remedyResponse.data) {
         addMessage('remedy', {
-          diseaseName: response.data.disease,
-          confidence: 0.9, // Mock confidence for text queries
-          remedies: response.data.remedies,
-          prevention: response.data.prevention,
-          fertilizerRecommendation: response.data.fertilizerRecommendation,
-          pesticideRecommendation: response.data.pesticideRecommendation,
-          vendorInfo: response.data.vendorInfo,
+          diseaseName: disease,
+          confidence: 0.9, // Default confidence for text queries
+          remedies: remedyResponse.data.remedies,
+          prevention: remedyResponse.data.prevention,
+          fertilizerRecommendation: remedyResponse.data.fertilizerRecommendation,
+          pesticideRecommendation: remedyResponse.data.vendorInfo.includes('pesticide') ? remedyResponse.data.vendorInfo : "Please consult with a local expert for specific pesticide recommendations.",
+          vendorInfo: remedyResponse.data.vendorInfo,
         });
       } else {
-        addMessage('bot', currentUiText.diagnosisError(response.error));
+         addMessage('bot', currentUiText.remedyError(remedyResponse.error));
       }
     } catch (e) {
       console.error(e);
