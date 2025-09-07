@@ -78,13 +78,20 @@ export function AdminDashboard() {
         header: "Location",
     },
     {
-        accessorKey: "role",
-        header: "Role",
-        cell: ({ row }) => (
-            <Badge variant={row.getValue("role") === 'farmer' ? 'default' : 'secondary'}>
-                {row.getValue("role")}
-            </Badge>
-        ),
+        accessorKey: "details.landSizeAcres",
+        header: "Land (Acres)",
+        cell: ({ row }) => {
+            const user = row.original;
+            return user.role === 'farmer' ? user.details.landSizeAcres : 'N/A';
+        }
+    },
+     {
+        accessorKey: "details.email",
+        header: "Email",
+        cell: ({ row }) => {
+            const user = row.original;
+            return user.role === 'company' ? user.details.email : 'N/A';
+        }
     },
     {
         id: "actions",
@@ -266,9 +273,10 @@ export function AdminDashboard() {
             <DialogContent>
                 <DialogHeader>
                     <DialogTitle>User Details: {selectedUser?.name}</DialogTitle>
-                     <DialogDescription>
-                        Role: <Badge variant={selectedUser?.role === 'farmer' ? 'default' : 'secondary'}>{selectedUser?.role}</Badge>
-                    </DialogDescription>
+                     <div className="text-sm text-muted-foreground flex items-center gap-2">
+                        <span>Role:</span>
+                        <Badge variant={selectedUser?.role === 'farmer' ? 'default' : 'secondary'}>{selectedUser?.role}</Badge>
+                    </div>
                 </DialogHeader>
                 
                 {renderUserDetails()}
