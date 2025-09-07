@@ -54,10 +54,11 @@ const getCurrentWeather = ai.defineTool(
         inputSchema: z.object({
             latitude: z.number(),
             longitude: z.number(),
+            currentTime: z.string(),
         }),
         outputSchema: GetWeatherInfoOutputSchema.omit({ farmingTip: true }), // The tool provides data, AI provides the tip
     },
-    async ({ latitude, longitude }) => {
+    async ({ latitude, longitude, currentTime }) => {
         // Using a free, public weather API (Open-Meteo) that doesn't require a key.
         const apiUrl = `https://api.open-meteo.com/v1/forecast?latitude=${latitude}&longitude=${longitude}&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m&hourly=temperature_2m,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=auto`;
         
@@ -67,7 +68,7 @@ const getCurrentWeather = ai.defineTool(
         }
         const data = await response.json();
 
-        const mapWeatherCode = (code: number, isDay: number = 1): string => {
+        const mapWeatherCode = (code: number): string => {
             if (code <= 1) return 'Clear';
             if (code <= 3) return 'Partly cloudy';
             if (code <= 48) return 'Cloudy'; // Fog and depositing rime fog
@@ -79,13 +80,15 @@ const getCurrentWeather = ai.defineTool(
             if (code >= 95) return 'Thunderstorm';
             return 'Cloudy';
         };
-
-        const locationResponse = await fetch(`https://geocode.maps.co/reverse?lat=${latitude}&lon=${longitude}`);
+        
+        // Use a different, more reliable geocoding service
+        const locationResponse = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${latitude}&lon=${longitude}`);
         const locationData = await locationResponse.json();
-        const city = locationData.address?.city || locationData.address?.town || locationData.address?.village || locationData.address?.county || locationData.address?.state || 'Unknown Location';
+        const address = locationData.address;
+        const city = address.city || address.town || address.village || address.county || address.state || 'Unknown Location';
 
-
-        const currentHour = new Date().getHours();
+        const clientDate = new Date(currentTime);
+        const currentHour = clientDate.getHours();
 
         // Hourly Forecast
         const hourlyForecast: z.infer<typeof HourForecastSchema>[] = data.hourly.time.slice(currentHour, currentHour + 12).map((time: string, index: number) => {
@@ -99,10 +102,10 @@ const getCurrentWeather = ai.defineTool(
         });
 
         // Daily Forecast
-        const dailyForecast: z.infer<typeof DayForecastSchema>[] = data.daily.time.map((time: string, index: number) => {
+        const dailyForecast: z.infer<typeof DayForecastSchema>[] = data.daily.time.slice(0, 7).map((time: string, index: number) => {
             const date = new Date(time);
             return {
-                day: date.toLocaleDateString('en-US', { weekday: 'short' }),
+                day: index === 0 ? 'Today' : date.toLocaleDateString('en-US', { weekday: 'short' }),
                 condition: mapWeatherCode(data.daily.weather_code[index]),
                 high: `${Math.round(data.daily.temperature_2m_max[index])}°C`,
                 low: `${Math.round(data.daily.temperature_2m_min[index])}°C`,
@@ -136,11 +139,11 @@ const prompt = ai.definePrompt({
   output: {schema: GetWeatherInfoOutputSchema},
   prompt: `You are a helpful weather and agriculture assistant. 
   
-  First, get the weather forecast for the user's location (Latitude: {{{latitude}}}, Longitude: {{{longitude}}}) by calling the 'getCurrentWeather' tool.
+  First, get the weather forecast for the user's location (Latitude: {{{latitude}}}, Longitude: {{{longitude}}}) and current time ({{{currentTime}}}) by calling the 'getCurrentWeather' tool.
   
   Then, using the weather data returned from the tool, provide a relevant, crop-specific farming tip. For example, if it is going to rain, suggest preparing for drainage. If it is sunny, suggest irrigation schedules.
   
-  Finally, combine the weather data from the tool with your generated farming tip into a single response.
+  Finally, combine the weather data from the tool with your generated farming tip into a single response. Ensure all fields from the output schema are present.
   `,
 });
 
@@ -160,5 +163,3 @@ const getWeatherInfoFlow = ai.defineFlow(
     return output;
   }
 );
-
-    
