@@ -10,6 +10,7 @@ import { diagnoseImage, type DiagnoseImageInput } from '@/ai/flows/diagnose-imag
 import { fetchGuidelines, type Guideline } from '@/lib/guidelines-db';
 import { translateTextBatch, type TranslateTextBatchInput } from '@/ai/flows/translate-text-batch';
 import { createContract, type Contract, updateContractStatus } from '@/lib/contracts-db';
+import { fetchAllUsers, type User } from '@/lib/users-db';
 
 
 export async function getRemediesAction(input: GenerateRemediesInput) {
@@ -99,5 +100,15 @@ export async function updateContractStatusAction(contractId: string, status: Con
     } catch (error) {
         console.error('Error updating contract status:', error);
         return { success: false, error: 'Failed to update contract status.' };
+    }
+}
+
+export async function getUsersAction(): Promise<{ success: boolean; data?: User[]; error?: string; }> {
+    try {
+        const result = await fetchAllUsers();
+        return { success: true, data: result };
+    } catch (error) {
+        console.error('Error fetching users:', error);
+        return { success: false, error: 'Failed to fetch users.' };
     }
 }
