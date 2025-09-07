@@ -230,8 +230,8 @@ export function AuthForm() {
   
 
   const setupRecaptcha = useCallback(() => {
-    if (recaptchaVerifierRef.current) {
-        recaptchaVerifierRef.current.clear();
+    if (recaptchaVerifierRef.current || !document.getElementById('recaptcha-container')) {
+        return;
     }
 
     const verifier = new RecaptchaVerifier(auth, 'recaptcha-container', {
@@ -304,9 +304,7 @@ export function AuthForm() {
         const fullPhoneNumber = `+91${phoneNumber}`;
         const verifier = recaptchaVerifierRef.current;
         if (!verifier) {
-            // Attempt to set it up again if it's missing
-            setupRecaptcha();
-            throw new Error("Recaptcha verifier not ready. Please try again in a moment.");
+             throw new Error("Recaptcha verifier not initialized.");
         }
         
         const result = await signInWithPhoneNumber(auth, fullPhoneNumber, verifier);
@@ -561,3 +559,5 @@ export function AuthForm() {
     </>
   );
 }
+
+    
