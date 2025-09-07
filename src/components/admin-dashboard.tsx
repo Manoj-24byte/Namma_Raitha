@@ -76,20 +76,28 @@ export function AdminDashboard() {
         setIsLoading(true);
         const res = await getUsersAction();
         if (res.success && res.data) {
-            const farmerData = res.data.filter(u => u.role === 'farmer').map(u => ({
-                name: u.name,
-                contact: u.phoneNumber,
-                location: `${u.city}, ${u.state}`,
-                role: u.role,
-                details: u
-            }));
-            const companyData = res.data.filter(u => u.role === 'company').map(u => ({
-                name: u.companyName,
-                contact: u.email,
-                location: 'N/A',
-                role: u.role,
-                details: u
-            }));
+            const allUsers = res.data;
+            
+            const farmerData = allUsers
+                .filter(u => u.role === 'farmer')
+                .map(u => ({
+                    name: u.name || 'N/A',
+                    contact: u.phoneNumber || 'N/A',
+                    location: (u.city && u.state) ? `${u.city}, ${u.state}` : 'N/A',
+                    role: u.role,
+                    details: u
+                }));
+
+            const companyData = allUsers
+                .filter(u => u.role === 'company')
+                .map(u => ({
+                    name: u.companyName || u.name || 'N/A',
+                    contact: u.email || 'N/A',
+                    location: (u.city && u.state) ? `${u.city}, ${u.state}` : 'N/A',
+                    role: u.role,
+                    details: u
+                }));
+
             setFarmers(farmerData);
             setCompanies(companyData);
         }
