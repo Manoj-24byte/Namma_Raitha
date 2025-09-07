@@ -11,12 +11,12 @@ import { Loader2, Users, Building, Wheat } from "lucide-react";
 import { Button } from "./ui/button";
 import { ArrowUpDown } from "lucide-react";
 import {
-  ColumnDef,
-  flexRender,
-  getCoreRowModel,
-  getSortedRowModel,
-  SortingState,
-  useReactTable,
+    ColumnDef,
+    flexRender,
+    getCoreRowModel,
+    getSortedRowModel,
+    SortingState,
+    useReactTable,
 } from "@tanstack/react-table";
 
 type UserData = {
