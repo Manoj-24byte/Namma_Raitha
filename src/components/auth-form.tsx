@@ -220,6 +220,7 @@ export function AuthForm() {
   const [isRecaptchaReady, setIsRecaptchaReady] = useState(false);
   
   const recaptchaVerifierRef = useRef<RecaptchaVerifier | null>(null);
+  const recaptchaContainerRef = useRef<HTMLDivElement>(null);
   const T = getUiText().auth;
 
   useEffect(() => {
@@ -230,34 +231,37 @@ export function AuthForm() {
   
   // Setup reCAPTCHA
   useEffect(() => {
-    // Ensure this runs only on the client
-    if (typeof window !== 'undefined' && !recaptchaVerifierRef.current) {
-      try {
-        recaptchaVerifierRef.current = new RecaptchaVerifier(auth, 'recaptcha-container', {
-            'size': 'invisible',
-            'callback': () => {
-                setIsRecaptchaReady(true);
-            },
-            'expired-callback': () => {
-                setIsRecaptchaReady(false);
-                 toast({
-                    variant: 'destructive',
-                    title: 'reCAPTCHA Expired',
-                    description: 'Please try sending the OTP again.',
-                });
-            }
-        });
-        recaptchaVerifierRef.current.render().then(() => setIsRecaptchaReady(true));
-      } catch (error: any) {
-        console.error("reCAPTCHA Error: ", error);
-        toast({
-            variant: 'destructive',
-            title: 'Could not initialize reCAPTCHA',
-            description: error.message || 'Please refresh the page and try again.',
-        });
-      }
+    // We only want to run this when the form is visible (not loading)
+    // and the container div is available.
+    if (!loading && !user && recaptchaContainerRef.current && !recaptchaVerifierRef.current) {
+        try {
+            const verifier = new RecaptchaVerifier(auth, recaptchaContainerRef.current, {
+                'size': 'invisible',
+                'callback': () => {
+                    setIsRecaptchaReady(true);
+                },
+                'expired-callback': () => {
+                    setIsRecaptchaReady(false);
+                    recaptchaVerifierRef.current?.clear();
+                    toast({
+                        variant: 'destructive',
+                        title: 'reCAPTCHA Expired',
+                        description: 'Please try sending the OTP again.',
+                    });
+                }
+            });
+            verifier.render().then(() => setIsRecaptchaReady(true));
+            recaptchaVerifierRef.current = verifier;
+        } catch (error: any) {
+            console.error("reCAPTCHA Error: ", error);
+            toast({
+                variant: 'destructive',
+                title: 'Could not initialize security check',
+                description: error.message || 'Please refresh the page and try again.',
+            });
+        }
     }
-  }, [toast, auth]);
+  }, [loading, user, toast, auth]);
 
 
   const startResendCooldown = useCallback(() => {
@@ -407,7 +411,8 @@ export function AuthForm() {
         }
         
         // Phone number is registered, now send OTP
-        setLoginData({ ...userSnapshot.docs[0].data(), id: userSnapshot.docs[0].id });
+        const userData = { ...userSnapshot.docs[0].data(), id: userSnapshot.docs[0].id };
+        setLoginData(userData);
         await sendOtp(data.phoneNumber);
 
     } catch (error: any) {
@@ -430,13 +435,16 @@ export function AuthForm() {
         
         // If registrationData exists, it's a new registration
         if (registrationData) {
-            await addDoc(collection(firestore, "users"), registrationData);
-            toast({ title: T.regSuccess, description: "You can now log in." });
+            const userRef = await addDoc(collection(firestore, "users"), registrationData);
+            const newUser = { ...registrationData, id: userRef.id };
+            login(newUser as any);
+            toast({ title: T.regSuccess, description: T.loginSuccessDesc });
+
         } else if (loginData) { // If loginData exists, it's a login attempt
              login(loginData as any);
              toast({ title: T.loginSuccess, description: T.loginSuccessDesc });
-             router.push('/home');
         }
+        router.push('/home');
 
         // Reset state
         setShowOtpForm(false);
@@ -503,7 +511,7 @@ export function AuthForm() {
   return (
     <>
     {/* This div is essential for the invisible reCAPTCHA to work */}
-    <div id="recaptcha-container"></div>
+    <div ref={recaptchaContainerRef} id="recaptcha-container"></div>
     <Card className="bg-transparent border-0 shadow-none">
       <CardHeader className="text-center p-0 mb-6">
         <CardTitle className="text-3xl font-bold text-card-foreground">Namma Raitha</CardTitle>
@@ -537,7 +545,3 @@ export function AuthForm() {
     </>
   );
 }
-
-    
-
-    

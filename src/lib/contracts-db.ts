@@ -160,8 +160,10 @@ export const fetchContractsForUser = async (userId: string, userType: 'farmer' |
   await new Promise(resolve => setTimeout(resolve, 500));
   if (userType === 'farmer') {
     return mockContracts.filter(c => c.farmerId === userId);
+  } else if (userType === 'company') {
+    return mockContracts.filter(c => c.companyId === userId);
   }
-  return mockContracts.filter(c => c.companyId === userId);
+  return [];
 };
 
 export const fetchFarmerUpdates = async (contractId: string): Promise<FarmerUpdate[]> => {

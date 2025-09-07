@@ -13,7 +13,7 @@ interface User {
 interface AuthContextType {
   user: User | null;
   loading: boolean;
-  login: (userData: Omit<User, 'role'> & { role: 'farmer' | 'company' }) => void;
+  login: (userData: User) => void;
   adminLogin: () => void;
   logout: () => void;
   updateUser: (newUserData: Partial<User>) => void;
@@ -48,7 +48,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  const login = useCallback((userData: Omit<User, 'role'> & { role: 'farmer' | 'company' }) => {
+  const login = useCallback((userData: User) => {
     localStorage.setItem('loggedInUser', JSON.stringify(userData));
     setUser(userData);
   }, []);
