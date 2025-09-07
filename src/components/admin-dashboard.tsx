@@ -128,7 +128,7 @@ export function AdminDashboard() {
                 .filter(u => u.role === 'company')
                 .map(u => ({
                     id: u.id,
-                    name: u.companyName || u.name || 'N/A',
+                    name: u.companyName || u.name || 'NA',
                     contact: u.email || 'N/A',
                     location: (u.city && u.state) ? `${u.city}, ${u.state}` : (u.location || 'N/A'),
                     role: u.role,
@@ -217,26 +217,33 @@ export function AdminDashboard() {
     const details = selectedUser.details;
     
     return (
-        <div className="space-y-4">
+        <div className="space-y-4 text-sm">
             {details.role === 'farmer' ? (
                 <>
+                    <p><strong>Phone:</strong> {details.phoneNumber}</p>
                     <p><strong>Aadhaar:</strong> {details.aadhaarNumber}</p>
                     <p><strong>Address:</strong> {`${details.address}, ${details.city}, ${details.state} - ${details.pincode}`}</p>
                     <p><strong>Land Size:</strong> {details.landSizeAcres} acres</p>
                 </>
             ) : (
+                <>
                  <p><strong>Email:</strong> {details.email}</p>
+                 <p><strong>Location:</strong> {`${details.city}, ${details.state}`}</p>
+                </>
             )}
 
-            <h3 className="font-bold mt-4">Contracts</h3>
+            <h3 className="font-bold mt-4 pt-2 border-t">Contract Activity</h3>
             {isDetailsLoading ? (
-                <Loader2 className="h-5 w-5 animate-spin" />
+                <div className="flex items-center gap-2 text-muted-foreground">
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    <span>Loading contracts...</span>
+                </div>
             ) : userContracts.length > 0 ? (
-                <ul className="list-disc pl-5 space-y-1 text-sm">
-                    {userContracts.map(c => <li key={c.id}>{c.cropType} with {c.role === 'farmer' ? c.companyName : c.farmerName} ({c.status})</li>)}
+                <ul className="list-disc pl-5 space-y-1">
+                    {userContracts.map(c => <li key={c.id}>{c.cropType} with {c.role === 'farmer' ? c.companyName : c.farmerName} (<Badge variant={c.status === 'Active' ? 'default' : (c.status === 'Rejected' ? 'destructive' : 'secondary')} className="text-xs">{c.status}</Badge>)</li>)}
                 </ul>
             ) : (
-                <p className="text-sm text-muted-foreground">No contract activity found.</p>
+                <p className="text-muted-foreground">No contract activity found.</p>
             )}
         </div>
     )
@@ -273,8 +280,7 @@ export function AdminDashboard() {
             <DialogContent>
                 <DialogHeader>
                     <DialogTitle>User Details: {selectedUser?.name}</DialogTitle>
-                     <div className="text-sm text-muted-foreground flex items-center gap-2">
-                        <span>Role:</span>
+                     <div className="text-sm text-muted-foreground pt-1">
                         <Badge variant={selectedUser?.role === 'farmer' ? 'default' : 'secondary'}>{selectedUser?.role}</Badge>
                     </div>
                 </DialogHeader>
