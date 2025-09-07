@@ -222,10 +222,6 @@ export function AuthForm() {
   const { user, loading, login } = useAuth();
   
   const [confirmationResult, setConfirmationResult] = useState<ConfirmationResult | null>(null);
-  const recaptchaVerifierRef = useRef<RecaptchaVerifier | null>(null);
-  const recaptchaContainerRef = useRef<HTMLDivElement>(null);
-
-
   const [resendCooldown, setResendCooldown] = useState(false);
   const [timer, setTimer] = useState(60);
 
@@ -237,21 +233,6 @@ export function AuthForm() {
     }
   }, [user, router]);
   
-  useEffect(() => {
-    if (recaptchaContainerRef.current && !recaptchaVerifierRef.current) {
-      const verifier = new RecaptchaVerifier(auth, recaptchaContainerRef.current, {
-        'size': 'invisible',
-        'callback': () => {
-          // reCAPTCHA solved
-        },
-        'expired-callback': () => {
-          // Response expired. Ask user to solve reCAPTCHA again.
-        }
-      });
-      recaptchaVerifierRef.current = verifier;
-    }
-  }, []);
-
 
   const startResendCooldown = useCallback(() => {
     setResendCooldown(true);
@@ -273,11 +254,30 @@ export function AuthForm() {
      setIsSubmitting(true);
      try {
         const fullPhoneNumber = `+91${phoneNumber}`;
-        const verifier = recaptchaVerifierRef.current;
-        if (!verifier) {
-            throw new Error("Recaptcha verifier not initialized.");
+
+        // Ensure the container exists and is empty
+        const recaptchaContainer = document.getElementById('recaptcha-container');
+        if (!recaptchaContainer) {
+            throw new Error("reCAPTCHA container not found in the DOM.");
         }
+        
+        // Always create a new verifier
+        const verifier = new RecaptchaVerifier(auth, recaptchaContainer, {
+          'size': 'invisible',
+          'callback': (response: any) => {
+            // reCAPTCHA solved
+          },
+          'expired-callback': () => {
+            toast({
+                variant: 'destructive',
+                title: 'reCAPTCHA Expired',
+                description: 'Please try sending the OTP again.',
+            });
+          }
+        });
+        
         const result = await signInWithPhoneNumber(auth, fullPhoneNumber, verifier);
+
         setConfirmationResult(result);
         setRegistrationData({ ...registrationData, phoneNumber });
         toast({ title: T.otpSent, description: T.otpSentDesc });
@@ -470,7 +470,7 @@ export function AuthForm() {
 
   return (
     <>
-    <div ref={recaptchaContainerRef}></div>
+    <div id="recaptcha-container"></div>
     <Card className="bg-transparent border-0 shadow-none">
       <CardHeader className="text-center p-0 mb-6">
         <CardTitle className="text-3xl font-bold text-card-foreground">Namma Raitha</CardTitle>
@@ -504,3 +504,5 @@ export function AuthForm() {
     </>
   );
 }
+
+    
