@@ -1,45 +1,25 @@
 
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Avatar, AvatarFallback, AvatarImage } from './ui/avatar';
 import { Input } from './ui/input';
 import { Button } from './ui/button';
-import { Send } from 'lucide-react';
+import { Send, Loader2, User as UserIcon, Building } from 'lucide-react';
 import { Card } from './ui/card';
 import { ScrollArea } from './ui/scroll-area';
 import { useLanguage } from '@/context/language-context';
-
-const mockChats = [
-  {
-    channelId: 'chat-1',
-    participants: [
-      { uid: 'user-1', name: 'Ramesh', avatar: 'https://github.com/ramesh.png' },
-      { uid: 'user-2', name: 'You', avatar: 'https://github.com/you.png' },
-    ],
-    lastMessage: 'Sure, I can give you a good price.',
-    lastMessageTimestamp: new Date(Date.now() - 3600000), // 1 hour ago
-  },
-  {
-    channelId: 'chat-2',
-    participants: [
-      { uid: 'user-3', name: 'Sita', avatar: 'https://github.com/sita.png' },
-      { uid: 'user-2', name: 'You', avatar: 'https://github.com/you.png' },
-    ],
-    lastMessage: 'Is the sprayer still available?',
-    lastMessageTimestamp: new Date(Date.now() - 86400000 * 2), // 2 days ago
-  },
-];
+import { getUsersAction } from '@/app/actions';
+import { useAuth } from '@/context/auth-context';
+import type { User } from '@/lib/users-db';
+import { Badge } from './ui/badge';
 
 const mockMessages = {
-  'chat-1': [
+  'user-1': [
     { senderId: 'user-1', content: 'Hi, I am interested in your tomatoes.', timestamp: new Date(Date.now() - 7200000) },
     { senderId: 'user-2', content: 'Hello! I have 50kg available.', timestamp: new Date(Date.now() - 7100000) },
-    { senderId: 'user-1', content: 'Great, what is the best price you can offer?', timestamp: new Date(Date.now() - 7000000) },
-    { senderId: 'user-2', content: 'I can do ₹28/kg if you take the whole lot.', timestamp: new Date(Date.now() - 6900000) },
-    { senderId: 'user-1', content: 'Sure, I can give you a good price.', timestamp: new Date(Date.now() - 3600000) },
   ],
-  'chat-2': [
+  'user-3': [
      { senderId: 'user-2', content: 'Is the sprayer still available?', timestamp: new Date(Date.now() - 86400000 * 2) },
   ]
 };
@@ -51,24 +31,45 @@ type Message = {
 }
 
 export function ChatClient() {
-  const [selectedChat, setSelectedChat] = useState(mockChats[0]);
-  const [messages, setMessages] = useState<Message[]>(mockMessages[selectedChat.channelId]);
+  const [users, setUsers] = useState<User[]>([]);
+  const [selectedUser, setSelectedUser] = useState<User | null>(null);
+  const [messages, setMessages] = useState<Message[]>([]);
   const [newMessage, setNewMessage] = useState('');
-  const currentUserId = 'user-2';
+  const [isLoading, setIsLoading] = useState(true);
+  const { user: currentUser } = useAuth();
   const { getUiText } = useLanguage();
   const T = getUiText();
 
-  const handleSelectChat = (chat) => {
-    setSelectedChat(chat);
-    setMessages(mockMessages[chat.channelId]);
+  useEffect(() => {
+    const fetchUsers = async () => {
+        setIsLoading(true);
+        const res = await getUsersAction();
+        if (res.success && res.data) {
+            const otherUsers = res.data.filter(u => u.id !== currentUser?.id);
+            setUsers(otherUsers);
+            if (otherUsers.length > 0) {
+                handleSelectChat(otherUsers[0]);
+            }
+        }
+        setIsLoading(false);
+    }
+    if (currentUser) {
+        fetchUsers();
+    }
+  }, [currentUser]);
+
+  const handleSelectChat = (user: User) => {
+    setSelectedUser(user);
+    // Use mock messages for now, or fetch real messages if implemented
+    setMessages(mockMessages[user.id] || []);
   };
 
   const handleSendMessage = (e) => {
     e.preventDefault();
-    if (newMessage.trim() === '') return;
+    if (newMessage.trim() === '' || !currentUser) return;
 
     const message: Message = {
-        senderId: currentUserId,
+        senderId: currentUser.id,
         content: newMessage,
         timestamp: new Date()
     };
@@ -77,56 +78,62 @@ export function ChatClient() {
     setNewMessage('');
   };
 
-  const otherParticipant = selectedChat.participants.find(p => p.uid !== currentUserId);
-
   return (
     <div className="grid grid-cols-1 md:grid-cols-3 h-full border rounded-lg">
-      {/* Chat List */}
+      {/* User List */}
       <div className="col-span-1 border-r flex flex-col">
         <div className="p-4 border-b">
           <h2 className="text-xl font-bold">{T.chat.myChats}</h2>
         </div>
         <ScrollArea className="flex-1">
-          {mockChats.map((chat) => (
+          {isLoading ? (
+             <div className="flex justify-center items-center h-full p-8">
+                <Loader2 className="h-6 w-6 animate-spin" />
+             </div>
+          ) : (
+            users.map((user) => (
             <div
-              key={chat.channelId}
-              className={`p-4 border-b cursor-pointer flex items-center gap-4 ${selectedChat.channelId === chat.channelId ? 'bg-muted' : 'hover:bg-muted/50'}`}
-              onClick={() => handleSelectChat(chat)}
+              key={user.id}
+              className={`p-4 border-b cursor-pointer flex items-center gap-4 ${selectedUser?.id === user.id ? 'bg-muted' : 'hover:bg-muted/50'}`}
+              onClick={() => handleSelectChat(user)}
             >
               <Avatar>
-                <AvatarImage src={chat.participants.find(p => p.uid !== currentUserId)?.avatar} />
-                <AvatarFallback>{chat.participants.find(p => p.uid !== currentUserId)?.name.charAt(0)}</AvatarFallback>
+                <AvatarImage src={user.avatarUrl} />
+                <AvatarFallback>{(user.name || user.companyName || 'U').charAt(0)}</AvatarFallback>
               </Avatar>
               <div className="flex-1 overflow-hidden">
-                <p className="font-semibold truncate">{chat.participants.find(p => p.uid !== currentUserId)?.name}</p>
-                <p className="text-sm text-muted-foreground truncate">{chat.lastMessage}</p>
+                <p className="font-semibold truncate">{user.name || user.companyName}</p>
+                <Badge variant="outline" className="capitalize mt-1 text-xs">
+                    {user.role === 'farmer' ? <UserIcon className="mr-1 h-3 w-3" /> : <Building className="mr-1 h-3 w-3" />}
+                    {user.role}
+                </Badge>
               </div>
             </div>
-          ))}
+          )))}
         </ScrollArea>
       </div>
 
       {/* Message View */}
       <div className="col-span-2 flex flex-col h-full">
-        {selectedChat && otherParticipant ? (
+        {selectedUser && currentUser ? (
           <>
             <div className="p-4 border-b flex items-center gap-4">
               <Avatar>
-                <AvatarImage src={otherParticipant.avatar} />
-                <AvatarFallback>{otherParticipant.name.charAt(0)}</AvatarFallback>
+                <AvatarImage src={selectedUser.avatarUrl} />
+                <AvatarFallback>{(selectedUser.name || selectedUser.companyName || 'U').charAt(0)}</AvatarFallback>
               </Avatar>
-              <h3 className="text-lg font-semibold">{otherParticipant.name}</h3>
+              <h3 className="text-lg font-semibold">{selectedUser.name || selectedUser.companyName}</h3>
             </div>
             <ScrollArea className="flex-1 bg-gray-50/20">
                 <div className="p-4 space-y-4">
                     {messages.map((msg, index) => (
                     <div
                         key={index}
-                        className={`flex ${msg.senderId === currentUserId ? 'justify-end' : 'justify-start'}`}
+                        className={`flex ${msg.senderId === currentUser.id ? 'justify-end' : 'justify-start'}`}
                     >
                         <div
                         className={`rounded-lg px-4 py-2 max-w-[80%] break-words ${
-                            msg.senderId === currentUserId
+                            msg.senderId === currentUser.id
                             ? 'bg-primary text-primary-foreground'
                             : 'bg-muted'
                         }`}
@@ -152,7 +159,7 @@ export function ChatClient() {
           </>
         ) : (
           <div className="flex-1 flex items-center justify-center text-muted-foreground">
-            <p>{T.chat.select}</p>
+            {isLoading ? <Loader2 className="h-6 w-6 animate-spin" /> : <p>{T.chat.select}</p>}
           </div>
         )}
       </div>
