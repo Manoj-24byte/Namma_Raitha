@@ -2,7 +2,7 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
-import { useForm, FormProvider, useFormContext, Controller } from 'react-hook-form';
+import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -15,7 +15,8 @@ import { useToast } from '@/hooks/use-toast';
 import { Loader2 } from 'lucide-react';
 import { Skeleton } from './ui/skeleton';
 import { collection, query, where, getDocs, addDoc } from 'firebase/firestore';
-import { firestore } from '@/lib/firebase';
+import { firestore, auth } from '@/lib/firebase';
+import { RecaptchaVerifier, signInWithPhoneNumber, type ConfirmationResult } from 'firebase/auth';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/context/auth-context';
 
@@ -55,6 +56,13 @@ type CompanyLoginData = z.infer<typeof companyLoginSchema>;
 type FarmerRegisterData = z.infer<typeof farmerRegisterSchema>;
 type CompanyRegisterData = z.infer<typeof companyRegisterSchema>;
 type OtpData = z.infer<typeof otpSchema>;
+
+declare global {
+    interface Window {
+        recaptchaVerifier: RecaptchaVerifier;
+        confirmationResult: ConfirmationResult;
+    }
+}
 
 const FarmerLoginForm = ({ onSubmit, isSubmitting, T }) => {
     const form = useForm<FarmerLoginData>({
@@ -230,6 +238,18 @@ export function AuthForm() {
     }
   }, [user, router]);
   
+  const setupRecaptcha = () => {
+    if (!window.recaptchaVerifier) {
+        window.recaptchaVerifier = new RecaptchaVerifier(auth, 'recaptcha-container', {
+            'size': 'invisible',
+            'callback': (response: any) => {
+                // reCAPTCHA solved, allow signInWithPhoneNumber.
+            }
+        });
+    }
+    return window.recaptchaVerifier;
+  }
+
   const startResendCooldown = useCallback(() => {
     setResendCooldown(true);
     setTimer(60);
@@ -248,24 +268,28 @@ export function AuthForm() {
 
   const sendOtp = async (phoneNumber: string) => {
      try {
-        const response = await fetch('/api/send-otp', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ phoneNumber: `+91${phoneNumber}` }),
-        });
-        const result = await response.json();
-        if (response.ok) {
-            toast({ title: T.otpSent, description: T.otpSentDesc });
-            return true;
-        } else {
-            throw new Error(result.error || 'Failed to send OTP.');
-        }
+        const fullPhoneNumber = `+91${phoneNumber}`;
+        const appVerifier = setupRecaptcha();
+        const confirmationResult = await signInWithPhoneNumber(auth, fullPhoneNumber, appVerifier);
+        window.confirmationResult = confirmationResult;
+
+        toast({ title: T.otpSent, description: T.otpSentDesc });
+        return true;
+        
      } catch(error: any) {
+        console.error("Firebase OTP Error: ", error);
         toast({
           variant: 'destructive',
           title: T.error,
-          description: error.message || 'An unexpected error occurred.',
+          description: error.message || 'Failed to send OTP. Please try again.',
         });
+        // Reset reCAPTCHA
+        if (window.recaptchaVerifier) {
+            window.recaptchaVerifier.render().then(widgetId => {
+                // @ts-ignore
+                grecaptcha.reset(widgetId);
+            });
+        }
         return false;
      }
   }
@@ -380,27 +404,21 @@ export function AuthForm() {
   const handleOtpSubmit = async (data: OtpData) => {
      setIsSubmitting(true);
      try {
-        const response = await fetch('/api/verify-otp', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ phoneNumber: `+91${registrationData.phoneNumber}`, otp: data.otp }),
-        });
+        if (window.confirmationResult) {
+            const result = await window.confirmationResult.confirm(data.otp);
+            if (result.user) {
+                 await addDoc(collection(firestore, "users"), registrationData);
 
-        const result = await response.json();
-
-        if (response.ok) {
-            // Verification is successful. Add user to the database.
-            await addDoc(collection(firestore, "users"), registrationData);
-
-            // Update the UI immediately.
-            toast({ title: T.regSuccess, description: "You can now log in with your Aadhaar number." });
-            setShowOtpForm(false);
-            setAuthMode('login');
-            setRegistrationData(null);
+                toast({ title: T.regSuccess, description: "You can now log in with your Aadhaar number." });
+                setShowOtpForm(false);
+                setAuthMode('login');
+                setRegistrationData(null);
+            }
         } else {
-            throw new Error(result.error || "Failed to verify OTP.");
+            throw new Error("Confirmation result not found. Please try again.");
         }
      } catch(error: any) {
+        console.error("OTP verification error:", error);
         toast({
           variant: 'destructive',
           title: T.error,
@@ -412,14 +430,13 @@ export function AuthForm() {
   };
 
   const handleResendOtp = async () => {
-    if (!registrationData?.phoneNumber) return;
-    setResendCooldown(true);
+    if (!registrationData?.phoneNumber || resendCooldown) return;
+    setIsSubmitting(true);
     const otpSent = await sendOtp(registrationData.phoneNumber);
     if (otpSent) {
       startResendCooldown();
-    } else {
-      setResendCooldown(false);
     }
+    setIsSubmitting(false);
   };
 
   if (loading || user) {
@@ -460,6 +477,8 @@ export function AuthForm() {
   }
 
   return (
+    <>
+    <div id="recaptcha-container"></div>
     <Card className="bg-transparent border-0 shadow-none">
       <CardHeader className="text-center p-0 mb-6">
         <CardTitle className="text-3xl font-bold text-card-foreground">Namma Raitha</CardTitle>
@@ -490,5 +509,6 @@ export function AuthForm() {
         </Button>
       </CardContent>
     </Card>
+    </>
   );
 }
