@@ -231,33 +231,34 @@ export function AuthForm() {
   
   // Setup reCAPTCHA
   useEffect(() => {
-    if (loading || user || recaptchaVerifierRef.current || !recaptchaContainerRef.current) {
-        return;
-    }
-    try {
-        const verifier = new RecaptchaVerifier(auth, recaptchaContainerRef.current, {
-            'size': 'invisible',
-            'callback': () => {
-                setIsRecaptchaReady(true);
-            },
-            'expired-callback': () => {
-                setIsRecaptchaReady(false);
-                toast({
-                    variant: 'destructive',
-                    title: 'reCAPTCHA Expired',
-                    description: 'Please try sending the OTP again.',
-                });
-            }
-        });
-        verifier.render().then(() => setIsRecaptchaReady(true));
-        recaptchaVerifierRef.current = verifier;
-    } catch (error: any) {
-        console.error("reCAPTCHA Error: ", error);
-        toast({
-            variant: 'destructive',
-            title: 'Could not initialize security check',
-            description: error.message || 'Please refresh the page and try again.',
-        });
+    // Only run on client, when not loading, and if the container ref exists
+    if (!loading && !user && recaptchaContainerRef.current && !recaptchaVerifierRef.current) {
+        try {
+            const verifier = new RecaptchaVerifier(auth, recaptchaContainerRef.current, {
+                'size': 'invisible',
+                'callback': () => {
+                    setIsRecaptchaReady(true);
+                },
+                'expired-callback': () => {
+                    setIsRecaptchaReady(false);
+                    recaptchaVerifierRef.current?.clear();
+                    toast({
+                        variant: 'destructive',
+                        title: 'reCAPTCHA Expired',
+                        description: 'Please try sending the OTP again.',
+                    });
+                }
+            });
+            verifier.render().then(() => setIsRecaptchaReady(true));
+            recaptchaVerifierRef.current = verifier;
+        } catch (error: any) {
+            console.error("reCAPTCHA Error: ", error);
+            toast({
+                variant: 'destructive',
+                title: 'Could not initialize security check',
+                description: error.message || 'Please refresh the page and try again.',
+            });
+        }
     }
   }, [loading, user, toast, auth]);
 
@@ -329,7 +330,10 @@ export function AuthForm() {
       
       // Store registration data and proceed to OTP verification
       setRegistrationData({...data, role: 'farmer'});
-      await sendOtp(data.phoneNumber);
+      const otpSent = await sendOtp(data.phoneNumber);
+      if(!otpSent){
+         setRegistrationData(null); // Clear registration data if OTP fails
+      }
 
     } catch (error: any) {
        toast({
@@ -399,6 +403,8 @@ export function AuthForm() {
   }
 
   const handleFarmerLogin = async (data: FarmerLoginData) => {
+    // For login, we don't know if user exists yet, so we don't pass registration data.
+    setRegistrationData(null); 
     await sendOtp(data.phoneNumber);
   };
   
