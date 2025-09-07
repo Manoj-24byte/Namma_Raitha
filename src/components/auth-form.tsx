@@ -237,47 +237,50 @@ export function AuthForm() {
   
 
   useEffect(() => {
-    if (typeof window !== 'undefined' && authMode === 'register' && activeTab === 'farmer' && !recaptchaVerifierRef.current) {
+    // Only setup reCAPTCHA if we are in the farmer registration mode
+    if (authMode === 'register' && activeTab === 'farmer') {
+      if (!recaptchaVerifierRef.current) {
         const verifier = new RecaptchaVerifier(auth, 'recaptcha-container', {
-            'size': 'invisible',
-            'callback': (response: any) => {
-                setIsRecaptchaReady(true);
-            },
-            'expired-callback': () => {
-                toast({
-                    variant: 'destructive',
-                    title: 'reCAPTCHA Expired',
-                    description: 'Please refresh the page and try again.',
-                });
-                setIsRecaptchaReady(false);
-                if (recaptchaVerifierRef.current) {
-                    recaptchaVerifierRef.current.clear();
-                    recaptchaVerifierRef.current = null;
-                }
-            }
-        });
-        recaptchaVerifierRef.current = verifier;
-        verifier.render().then(() => {
+          'size': 'invisible',
+          'callback': () => {
             setIsRecaptchaReady(true);
-        }).catch(error => {
-            console.error("reCAPTCHA render error:", error);
-            toast({
-                variant: 'destructive',
-                title: 'reCAPTCHA Error',
-                description: 'Could not load reCAPTCHA. Please check your network or refresh the page.',
-            });
+          },
+          'expired-callback': () => {
             setIsRecaptchaReady(false);
+            toast({
+              variant: 'destructive',
+              title: 'reCAPTCHA Expired',
+              description: 'Please try registering again.',
+            });
+          }
         });
+
+        recaptchaVerifierRef.current = verifier;
+
+        // Render the verifier
+        verifier.render().then(() => {
+          setIsRecaptchaReady(true);
+        }).catch((error) => {
+          console.error("reCAPTCHA render error:", error);
+          toast({
+              variant: 'destructive',
+              title: 'reCAPTCHA Error',
+              description: 'Could not load reCAPTCHA. Please refresh the page.',
+          });
+          setIsRecaptchaReady(false);
+        });
+      }
     }
 
+    // Cleanup function to run when the dependencies change or component unmounts
     return () => {
-        if (recaptchaVerifierRef.current) {
-            recaptchaVerifierRef.current.clear();
-            recaptchaVerifierRef.current = null;
-        }
-        setIsRecaptchaReady(false);
+      if (recaptchaVerifierRef.current) {
+        recaptchaVerifierRef.current.clear(); // Destroy the instance
+        recaptchaVerifierRef.current = null;
+      }
+      setIsRecaptchaReady(false);
     };
-  }, [auth, authMode, activeTab, toast]);
+  }, [authMode, activeTab, auth, toast]);
 
 
   const startResendCooldown = useCallback(() => {
@@ -499,6 +502,7 @@ export function AuthForm() {
 
   return (
     <>
+    {/* This div is essential for the invisible reCAPTCHA to work */}
     <div id="recaptcha-container"></div>
     <Card className="bg-transparent border-0 shadow-none">
       <CardHeader className="text-center p-0 mb-6">
@@ -533,5 +537,7 @@ export function AuthForm() {
     </>
   );
 }
+
+    
 
     
