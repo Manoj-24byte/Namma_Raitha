@@ -15,8 +15,7 @@ import { useToast } from '@/hooks/use-toast';
 import { Loader2 } from 'lucide-react';
 import { Skeleton } from './ui/skeleton';
 import { collection, query, where, getDocs, addDoc } from 'firebase/firestore';
-import { firestore, auth } from '@/lib/firebase';
-import { RecaptchaVerifier, signInWithPhoneNumber, type ConfirmationResult } from 'firebase/auth';
+import { firestore } from '@/lib/firebase';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/context/auth-context';
 
@@ -57,12 +56,6 @@ type FarmerRegisterData = z.infer<typeof farmerRegisterSchema>;
 type CompanyRegisterData = z.infer<typeof companyRegisterSchema>;
 type OtpData = z.infer<typeof otpSchema>;
 
-declare global {
-    interface Window {
-        recaptchaVerifier: RecaptchaVerifier;
-        confirmationResult: ConfirmationResult;
-    }
-}
 
 const FarmerLoginForm = ({ onSubmit, isSubmitting, T }) => {
     const form = useForm<FarmerLoginData>({
@@ -238,18 +231,6 @@ export function AuthForm() {
     }
   }, [user, router]);
   
-  const setupRecaptcha = () => {
-    if (!window.recaptchaVerifier) {
-        window.recaptchaVerifier = new RecaptchaVerifier(auth, 'recaptcha-container', {
-            'size': 'invisible',
-            'callback': (response: any) => {
-                // reCAPTCHA solved, allow signInWithPhoneNumber.
-            }
-        });
-    }
-    return window.recaptchaVerifier;
-  }
-
   const startResendCooldown = useCallback(() => {
     setResendCooldown(true);
     setTimer(60);
@@ -268,28 +249,27 @@ export function AuthForm() {
 
   const sendOtp = async (phoneNumber: string) => {
      try {
-        const fullPhoneNumber = `+91${phoneNumber}`;
-        const appVerifier = setupRecaptcha();
-        const confirmationResult = await signInWithPhoneNumber(auth, fullPhoneNumber, appVerifier);
-        window.confirmationResult = confirmationResult;
+        const response = await fetch('/api/send-otp', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ phoneNumber }),
+        });
 
+        const result = await response.json();
+
+        if (!response.ok) {
+            throw new Error(result.error || 'Failed to send OTP.');
+        }
+        
         toast({ title: T.otpSent, description: T.otpSentDesc });
         return true;
         
      } catch(error: any) {
-        console.error("Firebase OTP Error: ", error);
         toast({
           variant: 'destructive',
           title: T.error,
           description: error.message || 'Failed to send OTP. Please try again.',
         });
-        // Reset reCAPTCHA
-        if (window.recaptchaVerifier) {
-            window.recaptchaVerifier.render().then(widgetId => {
-                // @ts-ignore
-                grecaptcha.reset(widgetId);
-            });
-        }
         return false;
      }
   }
@@ -364,9 +344,6 @@ export function AuthForm() {
 
   const handleLogin = async (data: FarmerLoginData | CompanyLoginData) => {
     setIsSubmitting(true);
-    // Optimistic UI: Navigate immediately, authentication happens in background.
-    router.push('/home');
-    toast({ title: T.loginSuccess, description: T.loginSuccessDesc });
 
     try {
         const usersRef = collection(firestore, 'users');
@@ -381,20 +358,19 @@ export function AuthForm() {
         const querySnapshot = await getDocs(q);
 
         if (querySnapshot.empty) {
-            // Since we've already navigated, we need to bring the user back and show an error.
-            router.replace('/'); 
             toast({ variant: 'destructive', title: "Login Failed", description: "Invalid credentials. Please try again." });
+            setIsSubmitting(false);
             return;
         }
         
         const userDoc = querySnapshot.docs[0].data();
         const loggedInUser = { ...userDoc, id: querySnapshot.docs[0].id };
         login(loggedInUser as any);
-        // No need to navigate again here. Auth context will update and protect routes.
+        toast({ title: T.loginSuccess, description: T.loginSuccessDesc });
+        router.push('/home');
 
     } catch (error) {
         console.error("Error logging in: ", error);
-        router.replace('/');
         toast({ variant: 'destructive', title: T.error, description: 'An unexpected error occurred during login.' });
     } finally {
         setIsSubmitting(false);
@@ -404,21 +380,26 @@ export function AuthForm() {
   const handleOtpSubmit = async (data: OtpData) => {
      setIsSubmitting(true);
      try {
-        if (window.confirmationResult) {
-            const result = await window.confirmationResult.confirm(data.otp);
-            if (result.user) {
-                 await addDoc(collection(firestore, "users"), registrationData);
+        const response = await fetch('/api/verify-otp', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ phoneNumber: registrationData.phoneNumber, otp: data.otp }),
+        });
 
-                toast({ title: T.regSuccess, description: "You can now log in with your Aadhaar number." });
-                setShowOtpForm(false);
-                setAuthMode('login');
-                setRegistrationData(null);
-            }
-        } else {
-            throw new Error("Confirmation result not found. Please try again.");
+        const result = await response.json();
+
+        if (!response.ok) {
+            throw new Error(result.error || 'OTP verification failed.');
         }
+        
+        await addDoc(collection(firestore, "users"), registrationData);
+
+        toast({ title: T.regSuccess, description: "You can now log in with your Aadhaar number." });
+        setShowOtpForm(false);
+        setAuthMode('login');
+        setRegistrationData(null);
+
      } catch(error: any) {
-        console.error("OTP verification error:", error);
         toast({
           variant: 'destructive',
           title: T.error,
@@ -478,7 +459,6 @@ export function AuthForm() {
 
   return (
     <>
-    <div id="recaptcha-container"></div>
     <Card className="bg-transparent border-0 shadow-none">
       <CardHeader className="text-center p-0 mb-6">
         <CardTitle className="text-3xl font-bold text-card-foreground">Namma Raitha</CardTitle>
@@ -512,3 +492,5 @@ export function AuthForm() {
     </>
   );
 }
+
+    
