@@ -230,16 +230,16 @@ export function AuthForm() {
   
   // Setup reCAPTCHA
   useEffect(() => {
-    if (!recaptchaVerifierRef.current) {
+    // Ensure this runs only on the client
+    if (typeof window !== 'undefined' && !recaptchaVerifierRef.current) {
       try {
-        const verifier = new RecaptchaVerifier(auth, 'recaptcha-container', {
+        recaptchaVerifierRef.current = new RecaptchaVerifier(auth, 'recaptcha-container', {
             'size': 'invisible',
             'callback': () => {
                 setIsRecaptchaReady(true);
             },
             'expired-callback': () => {
                 setIsRecaptchaReady(false);
-                recaptchaVerifierRef.current?.clear();
                  toast({
                     variant: 'destructive',
                     title: 'reCAPTCHA Expired',
@@ -247,9 +247,9 @@ export function AuthForm() {
                 });
             }
         });
-        recaptchaVerifierRef.current = verifier;
-        verifier.render().then(() => setIsRecaptchaReady(true));
+        recaptchaVerifierRef.current.render().then(() => setIsRecaptchaReady(true));
       } catch (error: any) {
+        console.error("reCAPTCHA Error: ", error);
         toast({
             variant: 'destructive',
             title: 'Could not initialize reCAPTCHA',
@@ -257,7 +257,7 @@ export function AuthForm() {
         });
       }
     }
-  }, [toast]);
+  }, [toast, auth]);
 
 
   const startResendCooldown = useCallback(() => {
@@ -537,5 +537,7 @@ export function AuthForm() {
     </>
   );
 }
+
+    
 
     
