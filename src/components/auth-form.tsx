@@ -223,6 +223,8 @@ export function AuthForm() {
   
   const [confirmationResult, setConfirmationResult] = useState<ConfirmationResult | null>(null);
   const recaptchaVerifierRef = useRef<RecaptchaVerifier | null>(null);
+  const recaptchaContainerRef = useRef<HTMLDivElement>(null);
+
 
   const [resendCooldown, setResendCooldown] = useState(false);
   const [timer, setTimer] = useState(60);
@@ -236,16 +238,21 @@ export function AuthForm() {
   }, [user, router]);
   
   const setupRecaptcha = useCallback(() => {
-    if (!recaptchaVerifierRef.current) {
-        const verifier = new RecaptchaVerifier(auth, 'recaptcha-container', {
-            'size': 'invisible',
-            'callback': (response: any) => {
-                // reCAPTCHA solved, allow signInWithPhoneNumber.
-            },
-        });
-        recaptchaVerifierRef.current = verifier;
-    }
-    return recaptchaVerifierRef.current;
+      if (!recaptchaContainerRef.current) return;
+      if (recaptchaVerifierRef.current) {
+          // If it already exists, make sure it's rendered.
+          recaptchaVerifierRef.current.render().catch(err => console.error("Recaptcha re-render error", err));
+          return recaptchaVerifierRef.current;
+      }
+      
+      const verifier = new RecaptchaVerifier(auth, recaptchaContainerRef.current, {
+          'size': 'invisible',
+          'callback': (response: any) => {
+              // reCAPTCHA solved, allow signInWithPhoneNumber.
+          },
+      });
+      recaptchaVerifierRef.current = verifier;
+      return verifier;
   }, []);
 
   useEffect(() => {
@@ -253,9 +260,12 @@ export function AuthForm() {
     // and is visible (not in OTP mode).
     if (!showOtpForm) {
       const verifier = setupRecaptcha();
-      verifier.render().catch(err => console.error("Recaptcha render error", err));
+      if(verifier) {
+        verifier.render().catch(err => console.error("Recaptcha render error", err));
+      }
     }
   }, [showOtpForm, setupRecaptcha]);
+
 
   const startResendCooldown = useCallback(() => {
     setResendCooldown(true);
@@ -277,7 +287,10 @@ export function AuthForm() {
      setIsSubmitting(true);
      try {
         const fullPhoneNumber = `+91${phoneNumber}`;
-        const verifier = setupRecaptcha();
+        const verifier = recaptchaVerifierRef.current;
+        if (!verifier) {
+            throw new Error("Recaptcha verifier not initialized.");
+        }
         const result = await signInWithPhoneNumber(auth, fullPhoneNumber, verifier);
         setConfirmationResult(result);
         setRegistrationData({ ...registrationData, phoneNumber });
@@ -471,7 +484,7 @@ export function AuthForm() {
 
   return (
     <>
-    <div id="recaptcha-container"></div>
+    <div ref={recaptchaContainerRef}></div>
     <Card className="bg-transparent border-0 shadow-none">
       <CardHeader className="text-center p-0 mb-6">
         <CardTitle className="text-3xl font-bold text-card-foreground">Namma Raitha</CardTitle>
@@ -505,5 +518,3 @@ export function AuthForm() {
     </>
   );
 }
-
-    
