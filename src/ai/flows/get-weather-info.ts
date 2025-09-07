@@ -38,7 +38,7 @@ const GetWeatherInfoOutputSchema = z.object({
     temp: z.string().describe("The current temperature (e.g., '29°C')."),
     condition: z.string().describe("The current weather condition (e.g., 'Sunny', 'Clear')."),
     humidity: z.string().describe("The current humidity (e.g., '45%')."),
-    wind: z.string().describe("The current wind speed (e.g., '12 km/h')."),
+    wind: z.string().describe("The current wind speed (in km/h)."),
   }),
   hourlyForecast: z.array(HourForecastSchema).describe('A 12-hour weather forecast, starting from the current hour.'),
   dailyForecast: z.array(DayForecastSchema).describe('A 7-day weather forecast.'),
@@ -46,24 +46,101 @@ const GetWeatherInfoOutputSchema = z.object({
 });
 export type GetWeatherInfoOutput = z.infer<typeof GetWeatherInfoOutputSchema>;
 
+
+const getCurrentWeather = ai.defineTool(
+    {
+        name: 'getCurrentWeather',
+        description: 'Get the current weather and forecast for a given location.',
+        inputSchema: z.object({
+            latitude: z.number(),
+            longitude: z.number(),
+        }),
+        outputSchema: GetWeatherInfoOutputSchema.omit({ farmingTip: true }), // The tool provides data, AI provides the tip
+    },
+    async ({ latitude, longitude }) => {
+        // Using a free, public weather API (Open-Meteo) that doesn't require a key.
+        const apiUrl = `https://api.open-meteo.com/v1/forecast?latitude=${latitude}&longitude=${longitude}&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m&hourly=temperature_2m,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=auto`;
+        
+        const response = await fetch(apiUrl);
+        if (!response.ok) {
+            throw new Error(`Weather API request failed with status ${response.status}`);
+        }
+        const data = await response.json();
+
+        const mapWeatherCode = (code: number, isDay: number = 1): string => {
+            if (code <= 1) return 'Clear';
+            if (code <= 3) return 'Partly cloudy';
+            if (code <= 48) return 'Cloudy'; // Fog and depositing rime fog
+            if (code <= 57) return 'Drizzle';
+            if (code <= 67) return 'Rain';
+            if (code <= 77) return 'Snow';
+            if (code <= 82) return 'Rain showers';
+            if (code <= 86) return 'Snow showers';
+            if (code >= 95) return 'Thunderstorm';
+            return 'Cloudy';
+        };
+
+        const locationResponse = await fetch(`https://geocode.maps.co/reverse?lat=${latitude}&lon=${longitude}`);
+        const locationData = await locationResponse.json();
+        const city = locationData.address?.city || locationData.address?.town || locationData.address?.village || 'Unknown Location';
+
+
+        const currentHour = new Date().getHours();
+
+        // Hourly Forecast
+        const hourlyForecast: z.infer<typeof HourForecastSchema>[] = data.hourly.time.slice(currentHour, currentHour + 12).map((time, index) => {
+            const date = new Date(time);
+            const hour = index === 0 ? 'Now' : date.toLocaleTimeString('en-US', { hour: 'numeric', hour12: true });
+            return {
+                hour,
+                condition: mapWeatherCode(data.hourly.weather_code[currentHour + index]),
+                temp: `${Math.round(data.hourly.temperature_2m[currentHour + index])}°C`,
+            };
+        });
+
+        // Daily Forecast
+        const dailyForecast: z.infer<typeof DayForecastSchema>[] = data.daily.time.map((time, index) => {
+            const date = new Date(time);
+            return {
+                day: date.toLocaleDateString('en-US', { weekday: 'short' }),
+                condition: mapWeatherCode(data.daily.weather_code[index]),
+                high: `${Math.round(data.daily.temperature_2m_max[index])}°C`,
+                low: `${Math.round(data.daily.temperature_2m_min[index])}°C`,
+            };
+        });
+
+
+        return {
+            city: city,
+            current: {
+                temp: `${Math.round(data.current.temperature_2m)}°C`,
+                condition: mapWeatherCode(data.current.weather_code),
+                humidity: `${data.current.relative_humidity_2m}%`,
+                wind: `${Math.round(data.current.wind_speed_10m)} km/h`,
+            },
+            hourlyForecast,
+            dailyForecast,
+        };
+    }
+);
+
+
 export async function getWeatherInfo(input: GetWeatherInfoInput): Promise<GetWeatherInfoOutput> {
     return getWeatherInfoFlow(input);
 }
 
 const prompt = ai.definePrompt({
   name: 'getWeatherInfoPrompt',
+  tools: [getCurrentWeather],
   input: {schema: GetWeatherInfoInputSchema},
   output: {schema: GetWeatherInfoOutputSchema},
   prompt: `You are a helpful weather and agriculture assistant. 
   
-  Based on the user's location (Latitude: {{{latitude}}}, Longitude: {{{longitude}}}) and current time ({{{currentTime}}}), generate a realistic weather forecast.
+  First, get the weather forecast for the user's location (Latitude: {{{latitude}}}, Longitude: {{{longitude}}}) by calling the 'getCurrentWeather' tool.
   
-  You must provide the following information:
-  1.  A plausible city name for the coordinates.
-  2.  The current temperature (in Celsius), weather condition, humidity (as a percentage), and wind speed (in km/h).
-  3.  An hourly forecast for the next 12 hours. The first hour should be labeled "Now".
-  4.  A daily forecast for the next 7 days, including the day of the week, condition, high, and low temperatures.
-  5.  A relevant, crop-specific farming tip based on the weather forecast you generated. For example, if it is going to rain, suggest preparing for drainage. If it is sunny, suggest irrigation schedules.
+  Then, using the weather data returned from the tool, provide a relevant, crop-specific farming tip. For example, if it is going to rain, suggest preparing for drainage. If it is sunny, suggest irrigation schedules.
+  
+  Finally, combine the weather data from the tool with your generated farming tip into a single response.
   `,
 });
 
@@ -83,3 +160,5 @@ const getWeatherInfoFlow = ai.defineFlow(
     return output;
   }
 );
+
+    
