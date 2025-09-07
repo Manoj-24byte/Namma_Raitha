@@ -43,7 +43,6 @@ const farmerLoginSchema = z.object({
 });
 
 const companyLoginSchema = z.object({
-  companyName: z.string().min(1, "Company name is required."),
   email: z.string().email("Please enter a valid email."),
 });
 
@@ -81,14 +80,11 @@ const FarmerLoginForm = ({ onSubmit, isSubmitting, T }) => {
 const CompanyLoginForm = ({ onSubmit, isSubmitting, T }) => {
     const form = useForm<CompanyLoginData>({
         resolver: zodResolver(companyLoginSchema),
-        defaultValues: { companyName: '', email: '' },
+        defaultValues: { email: '' },
     });
     return (
         <Form {...form}>
             <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4 pt-4">
-                <FormField control={form.control} name="companyName" render={({ field }) => (
-                    <FormItem><FormLabel>{T.companyName}</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
-                )} />
                 <FormField control={form.control} name="email" render={({ field }) => (
                     <FormItem><FormLabel>{T.email}</FormLabel><FormControl><Input type="email" {...field} /></FormControl><FormMessage /></FormItem>
                 )} />
@@ -402,7 +398,7 @@ export function AuthForm() {
         if ('aadhaarNumber' in data) { // Farmer login
             q = query(usersRef, where("aadhaarNumber", "==", data.aadhaarNumber), where("role", "==", "farmer"));
         } else { // Company login
-            q = query(usersRef, where("companyName", "==", (data as CompanyLoginData).companyName), where("email", "==", (data as CompanyLoginData).email), where("role", "==", "company"));
+            q = query(usersRef, where("email", "==", (data as CompanyLoginData).email), where("role", "==", "company"));
         }
 
         const querySnapshot = await getDocs(q);
@@ -537,7 +533,3 @@ export function AuthForm() {
     </>
   );
 }
-
-    
-
-    
