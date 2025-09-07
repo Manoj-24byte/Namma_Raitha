@@ -74,8 +74,11 @@ export const uiText = {
             otpDescription: 'An OTP has been sent to your phone. Please enter it below.',
             otpInput: 'Enter OTP',
             sendOtp: 'Send OTP',
+            sendingOtp: 'Sending OTP...',
             verify: 'Verify & Login',
             verifying: 'Verifying...',
+            submitting: 'Submitting...',
+            pleaseWait: 'Please wait...',
             loginSuccess: 'Login Successful!',
             loginSuccessDesc: 'Redirecting to your dashboard...',
             regSuccess: 'Registration Successful!',
@@ -249,8 +252,11 @@ export const uiText = {
             otpDescription: 'ನಿಮ್ಮ ಫೋನ್‌ಗೆ ಒಟಿಪಿ ಕಳುಹಿಸಲಾಗಿದೆ. ದಯವಿಟ್ಟು ಅದನ್ನು ಕೆಳಗೆ ನಮೂದಿಸಿ.',
             otpInput: 'ಒಟಿಪಿ ನಮೂದಿಸಿ',
             sendOtp: 'ಒಟಿಪಿ ಕಳುಹಿಸಿ',
+            sendingOtp: 'ಒಟಿಪಿ ಕಳುಹಿಸಲಾಗುತ್ತಿದೆ...',
             verify: 'ಪರಿಶೀಲಿಸಿ ಮತ್ತು ಲಾಗಿನ್ ಮಾಡಿ',
             verifying: 'ಪರಿಶೀಲಿಸಲಾಗುತ್ತಿದೆ...',
+            submitting: 'ಸಲ್ಲಿಸಲಾಗುತ್ತಿದೆ...',
+            pleaseWait: 'ದಯವಿಟ್ಟು ಕಾಯಿರಿ...',
             loginSuccess: 'ಲಾಗಿನ್ ಯಶಸ್ವಿಯಾಗಿದೆ!',
             loginSuccessDesc: 'ನಿಮ್ಮ ಡ್ಯಾಶ್‌ಬೋರ್ಡ್‌ಗೆ ಮರುನಿರ್ದೇಶಿಸಲಾಗುತ್ತಿದೆ...',
             regSuccess: 'ನೋಂದಣಿ ಯಶಸ್ವಿಯಾಗಿದೆ!',
@@ -477,3 +483,5 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
         </LanguageContext.Provider>
     );
 }
+
+    

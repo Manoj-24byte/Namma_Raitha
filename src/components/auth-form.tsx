@@ -69,7 +69,7 @@ const FarmerLoginForm = ({ onSubmit, isSubmitting, T, isReady }) => {
                 )} />
                 <Button type="submit" className="w-full mt-4" disabled={isSubmitting || !isReady}>
                     {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-                    {!isReady ? "Please wait..." : isSubmitting ? "Sending OTP..." : T.sendOtp}
+                    {!isReady ? T.pleaseWait : isSubmitting ? T.sendingOtp : T.sendOtp}
                 </Button>
             </form>
         </Form>
@@ -136,7 +136,7 @@ const FarmerRegisterForm = ({ onSubmit, isSubmitting, T, isReady }) => {
                </div>
                 <Button type="submit" className="w-full mt-4" disabled={isSubmitting || !isReady}>
                     {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-                    {!isReady ? "Please wait..." : isSubmitting ? "Submitting..." : T.register}
+                    {!isReady ? T.pleaseWait : isSubmitting ? T.submitting : T.register}
                 </Button>
             </form>
         </Form>
@@ -214,12 +214,48 @@ export function AuthForm() {
   const router = useRouter();
   const { user, loading, login } = useAuth();
   
+  const [isRecaptchaReady, setIsRecaptchaReady] = useState(false);
+  const recaptchaVerifierRef = useRef<RecaptchaVerifier | null>(null);
+
   const [confirmationResult, setConfirmationResult] = useState<ConfirmationResult | null>(null);
   const [resendCooldown, setResendCooldown] = useState(false);
   const [timer, setTimer] = useState(60);
   
-  const recaptchaVerifierRef = useRef<RecaptchaVerifier | null>(null);
   const T = getUiText().auth;
+
+  const recaptchaContainerRef = useCallback((node: HTMLDivElement) => {
+    if (node !== null && !recaptchaVerifierRef.current) {
+        // Render the verifier only once
+        try {
+            const verifier = new RecaptchaVerifier(auth, node, {
+                size: 'invisible',
+                callback: () => {
+                    // reCAPTCHA solved, allow sign-in
+                },
+                'expired-callback': () => {
+                    // Response expired. Ask user to solve reCAPTCHA again.
+                    toast({
+                        variant: 'destructive',
+                        title: 'reCAPTCHA Expired',
+                        description: 'Please try submitting the form again.',
+                    });
+                    setIsRecaptchaReady(false);
+                },
+            });
+            recaptchaVerifierRef.current = verifier;
+            setIsRecaptchaReady(true);
+        } catch (error) {
+            console.error("reCAPTCHA Error: ", error);
+            toast({
+                variant: 'destructive',
+                title: 'Could not initialize security check',
+                description: 'Please refresh the page and try again.',
+            });
+            setIsRecaptchaReady(false);
+        }
+    }
+  }, [auth, toast]);
+
 
   useEffect(() => {
     if (user) {
@@ -227,36 +263,6 @@ export function AuthForm() {
     }
   }, [user, router]);
   
-  // Setup reCAPTCHA
-  useEffect(() => {
-    // Do not initialize reCAPTCHA if we are in a loading state, as the container might not exist.
-    if (loading || user) {
-        return;
-    }
-
-    if (recaptchaVerifierRef.current) {
-        // If it already exists, don't re-initialize.
-        return;
-    }
-
-    try {
-        const verifier = new RecaptchaVerifier(auth, 'recaptcha-container', {
-            'size': 'invisible',
-            'callback': () => {},
-            'expired-callback': () => {}
-        });
-        recaptchaVerifierRef.current = verifier;
-    } catch (error) {
-        console.error("reCAPTCHA Error: ", error);
-        toast({
-            variant: 'destructive',
-            title: 'Could not initialize security check',
-            description: 'Please refresh the page and try again.',
-        });
-    }
-  }, [auth, toast, loading, user]);
-
-
   const startResendCooldown = useCallback(() => {
     setResendCooldown(true);
     setTimer(60);
@@ -502,7 +508,7 @@ export function AuthForm() {
 
   return (
     <>
-    <div id="recaptcha-container"></div>
+    <div ref={recaptchaContainerRef}></div>
     <Card className="bg-transparent border-0 shadow-none">
       <CardHeader className="text-center p-0 mb-6">
         <CardTitle className="text-3xl font-bold text-card-foreground">Namma Raitha</CardTitle>
@@ -520,11 +526,11 @@ export function AuthForm() {
         
         {authMode === 'login' ? (
             activeTab === 'farmer' 
-                ? <FarmerLoginForm onSubmit={handleFarmerLogin} isSubmitting={isSubmitting} T={T} isReady={!!recaptchaVerifierRef.current} /> 
+                ? <FarmerLoginForm onSubmit={handleFarmerLogin} isSubmitting={isSubmitting} T={T} isReady={isRecaptchaReady} /> 
                 : <CompanyLoginForm onSubmit={handleCompanyLogin} isSubmitting={isSubmitting} T={T} />
         ) : (
             activeTab === 'farmer' 
-                ? <FarmerRegisterForm onSubmit={handleFarmerRegistration} isSubmitting={isSubmitting} T={T} isReady={!!recaptchaVerifierRef.current} />
+                ? <FarmerRegisterForm onSubmit={handleFarmerRegistration} isSubmitting={isSubmitting} T={T} isReady={isRecaptchaReady} />
                 : <CompanyRegisterForm onSubmit={handleCompanyRegistration} isSubmitting={isSubmitting} T={T} />
         )}
         
