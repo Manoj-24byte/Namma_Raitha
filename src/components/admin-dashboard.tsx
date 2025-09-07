@@ -20,6 +20,7 @@ import {
 } from "@tanstack/react-table";
 
 type UserData = {
+    id: string;
     name: string;
     contact: string;
     location: string;
@@ -81,9 +82,10 @@ export function AdminDashboard() {
             const farmerData = allUsers
                 .filter(u => u.role === 'farmer')
                 .map(u => ({
+                    id: u.id,
                     name: u.name || 'N/A',
                     contact: u.phoneNumber || 'N/A',
-                    location: (u.city && u.state) ? `${u.city}, ${u.state}` : 'N/A',
+                    location: (u.city && u.state) ? `${u.city}, ${u.state}` : (u.location || 'N/A'),
                     role: u.role,
                     details: u
                 }));
@@ -91,9 +93,10 @@ export function AdminDashboard() {
             const companyData = allUsers
                 .filter(u => u.role === 'company')
                 .map(u => ({
+                    id: u.id,
                     name: u.companyName || u.name || 'N/A',
                     contact: u.email || 'N/A',
-                    location: (u.city && u.state) ? `${u.city}, ${u.state}` : 'N/A',
+                    location: (u.city && u.state) ? `${u.city}, ${u.state}` : (u.location || 'N/A'),
                     role: u.role,
                     details: u
                 }));

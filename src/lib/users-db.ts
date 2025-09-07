@@ -9,17 +9,22 @@ export interface User {
 }
 
 export const fetchAllUsers = async (): Promise<User[]> => {
-    const usersCollection = collection(firestore, 'users');
-    const snapshot = await getDocs(usersCollection);
-    
-    if (snapshot.empty) {
-        return [];
-    }
-    
-    const users: User[] = snapshot.docs.map(doc => ({
-        id: doc.id,
-        ...doc.data()
-    } as User));
+    try {
+        const usersCollection = collection(firestore, 'users');
+        const snapshot = await getDocs(usersCollection);
+        
+        if (snapshot.empty) {
+            return [];
+        }
+        
+        const users: User[] = snapshot.docs.map(doc => ({
+            id: doc.id,
+            ...doc.data()
+        } as User));
 
-    return users;
+        return users;
+    } catch (error) {
+        console.error("Error fetching users from Firestore:", error);
+        return []; // Return empty array on error
+    }
 }
