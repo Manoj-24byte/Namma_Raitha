@@ -21,13 +21,14 @@ import { useState, useEffect } from 'react';
 import { Button } from './ui/button';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/context/auth-context';
+import { useAIAssistant } from '@/context/ai-assistant-context';
 
 type UserRole = 'farmer' | 'company';
 
-const navItems: Record<UserRole, { href: string; label: string; icon: React.ReactNode }[]> = {
+const navItems: Record<UserRole, { href?: string; label: string; icon: React.ReactNode; action?: () => void; }[]> = {
   farmer: [
     { href: '/home', label: 'Home', icon: <Home className="h-5 w-5" /> },
-    { href: '/chats', label: 'AI Assistant', icon: <Bot className="h-5 w-5" /> },
+    { label: 'AI Assistant', icon: <Bot className="h-5 w-5" />, action: 'toggleAIAssistant' },
     { href: '/marketplace', label: 'Marketplace', icon: <Store className="h-5 w-5" /> },
     { href: '/forum', label: 'Community Forum', icon: <MessageSquareText className="h-5 w-5" /> },
     { href: '/contracts', label: 'Contracts', icon: <FileText className="h-5 w-5" /> },
@@ -46,21 +47,29 @@ const navItems: Record<UserRole, { href: string; label: string; icon: React.Reac
 
 
 export function NavigationMenu() {
-  const { setOpen } = useSidebar();
+  const { setOpen: setSidebarOpen } = useSidebar();
+  const { setOpen: setAIAssistantOpen } = useAIAssistant();
   const router = useRouter();
   const { user, logout, loading } = useAuth();
   
-  const handleLinkClick = (e: React.MouseEvent<HTMLAnchorElement>, href: string) => {
+  const handleLinkClick = (e: React.MouseEvent, href: string) => {
     e.preventDefault();
     router.push(href);
-    setOpen(false);
+    setSidebarOpen(false);
   };
   
   const handleLogout = () => {
     logout();
     router.push('/');
-    setOpen(false);
+    setSidebarOpen(false);
   };
+  
+  const handleAction = (actionName: string) => {
+    if (actionName === 'toggleAIAssistant') {
+        setAIAssistantOpen(true);
+        setSidebarOpen(false);
+    }
+  }
 
   if (loading || !user) {
     return null; // Render nothing while loading or if no user
@@ -72,16 +81,28 @@ export function NavigationMenu() {
   return (
     <div className="flex flex-col h-full">
       <nav className="flex-1 space-y-1 p-2">
-        {navigationItems.map(({ href, label, icon }) => (
+        {navigationItems.map(({ href, label, icon, action }) => (
+          action ? (
+             <Button
+                key={label}
+                variant="ghost"
+                onClick={() => handleAction(action as string)}
+                className="w-full justify-start flex items-center gap-3 rounded-lg px-3 py-2 text-muted-foreground transition-all hover:text-primary hover:bg-muted"
+            >
+              {icon}
+              {label}
+            </Button>
+          ) : (
           <Link
             key={label}
-            href={href}
-            onClick={(e) => handleLinkClick(e, href)}
+            href={href!}
+            onClick={(e) => handleLinkClick(e, href!)}
             className="flex items-center gap-3 rounded-lg px-3 py-2 text-muted-foreground transition-all hover:text-primary hover:bg-muted"
           >
             {icon}
             {label}
           </Link>
+          )
         ))}
       </nav>
       <div className="mt-auto p-2 border-t">

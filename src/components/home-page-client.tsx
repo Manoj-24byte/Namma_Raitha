@@ -9,12 +9,14 @@ import { BookOpen, FileText, MessageSquareText, Store, Wheat, SprayCan, Wrench, 
 import { Skeleton } from '@/components/ui/skeleton';
 import { useAuth } from '@/context/auth-context';
 import { WeatherWidget } from './weather-widget';
+import { useAIAssistant } from '@/context/ai-assistant-context';
 
 type UserType = 'farmer' | 'company';
 
 export default function HomePageClient() {
   const router = useRouter();
   const { user, loading } = useAuth();
+  const { setOpen: openAIAssistant } = useAIAssistant();
   
   const userType = user?.role as UserType;
 
@@ -144,19 +146,6 @@ export default function HomePageClient() {
         </div>
       </main>
       
-       {userType === 'farmer' && (
-        <div className="fixed bottom-6 right-6 z-50">
-            <Button
-                size="lg"
-                className="rounded-full h-16 w-16 shadow-lg"
-                onClick={() => handleNavigate('/chats')}
-            >
-                <Bot className="h-8 w-8" />
-                <span className="sr-only">AI Assistant</span>
-            </Button>
-        </div>
-      )}
-
       <footer className="text-center p-4 text-sm text-muted-foreground mt-auto">
         Namma Raitha | Built with Next.js for modern farming.
       </footer>
