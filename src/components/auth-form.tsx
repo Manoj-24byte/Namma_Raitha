@@ -237,13 +237,11 @@ export function AuthForm() {
   
 
   useEffect(() => {
-    // Only initialize reCAPTCHA on the client-side, and only when the farmer registration tab is active
     if (typeof window !== 'undefined' && authMode === 'register' && activeTab === 'farmer' && !recaptchaVerifierRef.current) {
         const verifier = new RecaptchaVerifier(auth, 'recaptcha-container', {
             'size': 'invisible',
             'callback': (response: any) => {
-                // reCAPTCHA solved.
-                 setIsRecaptchaReady(true);
+                setIsRecaptchaReady(true);
             },
             'expired-callback': () => {
                 toast({
@@ -252,7 +250,10 @@ export function AuthForm() {
                     description: 'Please refresh the page and try again.',
                 });
                 setIsRecaptchaReady(false);
-                recaptchaVerifierRef.current = null; // Reset verifier
+                if (recaptchaVerifierRef.current) {
+                    recaptchaVerifierRef.current.clear();
+                    recaptchaVerifierRef.current = null;
+                }
             }
         });
         recaptchaVerifierRef.current = verifier;
@@ -269,13 +270,12 @@ export function AuthForm() {
         });
     }
 
-    // Cleanup function to clear the verifier when the component unmounts or mode changes
     return () => {
         if (recaptchaVerifierRef.current) {
             recaptchaVerifierRef.current.clear();
             recaptchaVerifierRef.current = null;
-            setIsRecaptchaReady(false);
         }
+        setIsRecaptchaReady(false);
     };
   }, [auth, authMode, activeTab, toast]);
 
@@ -533,7 +533,5 @@ export function AuthForm() {
     </>
   );
 }
-
-    
 
     
