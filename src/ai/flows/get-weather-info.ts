@@ -82,13 +82,13 @@ const getCurrentWeather = ai.defineTool(
 
         const locationResponse = await fetch(`https://geocode.maps.co/reverse?lat=${latitude}&lon=${longitude}`);
         const locationData = await locationResponse.json();
-        const city = locationData.address?.city || locationData.address?.town || locationData.address?.village || 'Unknown Location';
+        const city = locationData.address?.city || locationData.address?.town || locationData.address?.village || locationData.address?.county || locationData.address?.state || 'Unknown Location';
 
 
         const currentHour = new Date().getHours();
 
         // Hourly Forecast
-        const hourlyForecast: z.infer<typeof HourForecastSchema>[] = data.hourly.time.slice(currentHour, currentHour + 12).map((time, index) => {
+        const hourlyForecast: z.infer<typeof HourForecastSchema>[] = data.hourly.time.slice(currentHour, currentHour + 12).map((time: string, index: number) => {
             const date = new Date(time);
             const hour = index === 0 ? 'Now' : date.toLocaleTimeString('en-US', { hour: 'numeric', hour12: true });
             return {
@@ -99,7 +99,7 @@ const getCurrentWeather = ai.defineTool(
         });
 
         // Daily Forecast
-        const dailyForecast: z.infer<typeof DayForecastSchema>[] = data.daily.time.map((time, index) => {
+        const dailyForecast: z.infer<typeof DayForecastSchema>[] = data.daily.time.map((time: string, index: number) => {
             const date = new Date(time);
             return {
                 day: date.toLocaleDateString('en-US', { weekday: 'short' }),
