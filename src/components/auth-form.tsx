@@ -101,7 +101,7 @@ const CompanyLoginForm = ({ onSubmit, isSubmitting, T }) => {
     );
 };
 
-const FarmerRegisterForm = ({ onSubmit, isSubmitting, T }) => {
+const FarmerRegisterForm = ({ onSubmit, isSubmitting, T, isRecaptchaReady }) => {
     const form = useForm<FarmerRegisterData>({
         resolver: zodResolver(farmerRegisterSchema),
         defaultValues: {
@@ -139,9 +139,9 @@ const FarmerRegisterForm = ({ onSubmit, isSubmitting, T }) => {
                        <FormItem><FormLabel>{T.landSize}</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>
                    )} />
                </div>
-                <Button type="submit" className="w-full mt-4" disabled={isSubmitting}>
+                <Button type="submit" className="w-full mt-4" disabled={isSubmitting || !isRecaptchaReady}>
                     {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                    {T.register}
+                    {!isRecaptchaReady ? "Please wait..." : isSubmitting ? "Submitting..." : T.register}
                 </Button>
             </form>
         </Form>
@@ -224,7 +224,9 @@ export function AuthForm() {
   const [confirmationResult, setConfirmationResult] = useState<ConfirmationResult | null>(null);
   const [resendCooldown, setResendCooldown] = useState(false);
   const [timer, setTimer] = useState(60);
-
+  const [isRecaptchaReady, setIsRecaptchaReady] = useState(false);
+  
+  const recaptchaVerifierRef = useRef<RecaptchaVerifier | null>(null);
   const T = getUiText().auth;
 
   useEffect(() => {
@@ -233,6 +235,50 @@ export function AuthForm() {
     }
   }, [user, router]);
   
+
+  useEffect(() => {
+    // Only initialize reCAPTCHA on the client-side, and only when the farmer registration tab is active
+    if (typeof window !== 'undefined' && authMode === 'register' && activeTab === 'farmer' && !recaptchaVerifierRef.current) {
+        const verifier = new RecaptchaVerifier(auth, 'recaptcha-container', {
+            'size': 'invisible',
+            'callback': (response: any) => {
+                // reCAPTCHA solved.
+                 setIsRecaptchaReady(true);
+            },
+            'expired-callback': () => {
+                toast({
+                    variant: 'destructive',
+                    title: 'reCAPTCHA Expired',
+                    description: 'Please refresh the page and try again.',
+                });
+                setIsRecaptchaReady(false);
+                recaptchaVerifierRef.current = null; // Reset verifier
+            }
+        });
+        recaptchaVerifierRef.current = verifier;
+        verifier.render().then(() => {
+            setIsRecaptchaReady(true);
+        }).catch(error => {
+            console.error("reCAPTCHA render error:", error);
+            toast({
+                variant: 'destructive',
+                title: 'reCAPTCHA Error',
+                description: 'Could not load reCAPTCHA. Please check your network or refresh the page.',
+            });
+            setIsRecaptchaReady(false);
+        });
+    }
+
+    // Cleanup function to clear the verifier when the component unmounts or mode changes
+    return () => {
+        if (recaptchaVerifierRef.current) {
+            recaptchaVerifierRef.current.clear();
+            recaptchaVerifierRef.current = null;
+            setIsRecaptchaReady(false);
+        }
+    };
+  }, [auth, authMode, activeTab, toast]);
+
 
   const startResendCooldown = useCallback(() => {
     setResendCooldown(true);
@@ -254,27 +300,10 @@ export function AuthForm() {
      setIsSubmitting(true);
      try {
         const fullPhoneNumber = `+91${phoneNumber}`;
-
-        // Ensure the container exists and is empty
-        const recaptchaContainer = document.getElementById('recaptcha-container');
-        if (!recaptchaContainer) {
-            throw new Error("reCAPTCHA container not found in the DOM.");
+        const verifier = recaptchaVerifierRef.current;
+        if (!verifier) {
+            throw new Error("Recaptcha verifier not initialized.");
         }
-        
-        // Always create a new verifier
-        const verifier = new RecaptchaVerifier(auth, recaptchaContainer, {
-          'size': 'invisible',
-          'callback': (response: any) => {
-            // reCAPTCHA solved
-          },
-          'expired-callback': () => {
-            toast({
-                variant: 'destructive',
-                title: 'reCAPTCHA Expired',
-                description: 'Please try sending the OTP again.',
-            });
-          }
-        });
         
         const result = await signInWithPhoneNumber(auth, fullPhoneNumber, verifier);
 
@@ -492,7 +521,7 @@ export function AuthForm() {
                 : <CompanyLoginForm onSubmit={handleLogin} isSubmitting={isSubmitting} T={T} />
         ) : (
             activeTab === 'farmer' 
-                ? <FarmerRegisterForm onSubmit={handleFarmerRegistration} isSubmitting={isSubmitting} T={T} />
+                ? <FarmerRegisterForm onSubmit={handleFarmerRegistration} isSubmitting={isSubmitting} T={T} isRecaptchaReady={isRecaptchaReady} />
                 : <CompanyRegisterForm onSubmit={handleCompanyRegistration} isSubmitting={isSubmitting} T={T} />
         )}
         
@@ -504,5 +533,7 @@ export function AuthForm() {
     </>
   );
 }
+
+    
 
     
