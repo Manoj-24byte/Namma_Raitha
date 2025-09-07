@@ -39,7 +39,7 @@ const companyRegisterSchema = z.object({
 });
 
 const farmerLoginSchema = z.object({
-  aadhaarNumber: z.string().length(12, "Aadhaar must be 12 digits."),
+  phoneNumber: z.string().min(10, "A valid phone number is required.").refine(val => val.length > 0 && /^\d{10}$/.test(val), { message: "Phone number must be 10 digits." }),
 });
 
 const companyLoginSchema = z.object({
@@ -60,13 +60,13 @@ type OtpData = z.infer<typeof otpSchema>;
 const FarmerLoginForm = ({ onSubmit, isSubmitting, T }) => {
     const form = useForm<FarmerLoginData>({
         resolver: zodResolver(farmerLoginSchema),
-        defaultValues: { aadhaarNumber: '' },
+        defaultValues: { phoneNumber: '' },
     });
     return (
         <Form {...form}>
             <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4 pt-4">
-                <FormField control={form.control} name="aadhaarNumber" render={({ field }) => (
-                    <FormItem><FormLabel>{T.aadhaar}</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>
+                <FormField control={form.control} name="phoneNumber" render={({ field }) => (
+                    <FormItem><FormLabel>{T.phone}</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>
                 )} />
                 <Button type="submit" className="w-full mt-4" disabled={isSubmitting}>
                     {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
@@ -395,8 +395,8 @@ export function AuthForm() {
         const usersRef = collection(firestore, 'users');
         let q;
 
-        if ('aadhaarNumber' in data) { // Farmer login
-            q = query(usersRef, where("aadhaarNumber", "==", data.aadhaarNumber), where("role", "==", "farmer"));
+        if ('phoneNumber' in data) { // Farmer login
+            q = query(usersRef, where("phoneNumber", "==", data.phoneNumber), where("role", "==", "farmer"));
         } else { // Company login
             q = query(usersRef, where("email", "==", (data as CompanyLoginData).email), where("role", "==", "company"));
         }
@@ -436,7 +436,7 @@ export function AuthForm() {
         // User is now signed in with Firebase Auth, now create user doc in Firestore
         await addDoc(collection(firestore, "users"), registrationData);
 
-        toast({ title: T.regSuccess, description: "You can now log in with your Aadhaar number." });
+        toast({ title: T.regSuccess, description: "You can now log in with your phone number." });
         setShowOtpForm(false);
         setAuthMode('login');
         setRegistrationData(null);
@@ -533,3 +533,5 @@ export function AuthForm() {
     </>
   );
 }
+
+    
