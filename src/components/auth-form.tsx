@@ -18,7 +18,7 @@ import { collection, query, where, getDocs, addDoc } from 'firebase/firestore';
 import { firestore, auth } from '@/lib/firebase';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/context/auth-context';
-import { signInWithPhoneNumber, type ConfirmationResult, RecaptchaVerifier } from 'firebase/auth';
+import { signInWithPhoneNumber, type ConfirmationResult } from 'firebase/auth';
 
 
 const farmerRegisterSchema = z.object({
@@ -52,11 +52,11 @@ const otpSchema = z.object({
 type FarmerLoginData = z.infer<typeof farmerLoginSchema>;
 type CompanyLoginData = z.infer<typeof companyLoginSchema>;
 type FarmerRegisterData = z.infer<typeof farmerRegisterSchema>;
-type CompanyRegisterData = z.infer<typeof companyRegisterSchema>;
+type CompanyRegisterData = z.infer<typeof companyLoginSchema>;
 type OtpData = z.infer<typeof otpSchema>;
 
 
-const FarmerLoginForm = ({ onSubmit, isSubmitting, T, isReady }) => {
+const FarmerLoginForm = ({ onSubmit, isSubmitting, T }) => {
     const form = useForm<FarmerLoginData>({
         resolver: zodResolver(farmerLoginSchema),
         defaultValues: { phoneNumber: '' },
@@ -67,9 +67,9 @@ const FarmerLoginForm = ({ onSubmit, isSubmitting, T, isReady }) => {
                 <FormField control={form.control} name="phoneNumber" render={({ field }) => (
                     <FormItem><FormLabel>{T.phone}</FormLabel><FormControl><Input type="tel" {...field} /></FormControl><FormMessage /></FormItem>
                 )} />
-                <Button type="submit" className="w-full mt-4" disabled={isSubmitting || !isReady}>
-                    {isSubmitting || !isReady ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-                    {isSubmitting ? T.sendingOtp : (!isReady ? T.pleaseWait : T.sendOtp)}
+                <Button type="submit" className="w-full mt-4" disabled={isSubmitting}>
+                    {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                    {isSubmitting ? T.sendingOtp : T.sendOtp}
                 </Button>
             </form>
         </Form>
@@ -96,7 +96,7 @@ const CompanyLoginForm = ({ onSubmit, isSubmitting, T }) => {
     );
 };
 
-const FarmerRegisterForm = ({ onSubmit, isSubmitting, T, isReady }) => {
+const FarmerRegisterForm = ({ onSubmit, isSubmitting, T }) => {
     const form = useForm<FarmerRegisterData>({
         resolver: zodResolver(farmerRegisterSchema),
         defaultValues: {
@@ -113,30 +113,30 @@ const FarmerRegisterForm = ({ onSubmit, isSubmitting, T, isReady }) => {
                    <FormItem><FormLabel>{T.aadhaar}</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>
                )} />
                <FormField control={form.control} name="phoneNumber" render={({ field }) => (
-                   <FormItem><FormLabel>{T.phone}</FormLabel><FormControl><Input type="tel" {...field} /></FormControl><FormMessage /></FormItem>
+                   <FormItem><FormLabel>{T.phone}</FormLabel><FormControl><Input type="tel" {...field} /></FormControl><FormMessage /></FormMessage>
                )} />
                <FormField control={form.control} name="address" render={({ field }) => (
-                   <FormItem><FormLabel>{T.address}</FormLabel><FormControl><Input {...field} placeholder={T.addressPlaceholder} /></FormControl><FormMessage /></FormItem>
+                   <FormItem><FormLabel>{T.address}</FormLabel><FormControl><Input {...field} placeholder={T.addressPlaceholder} /></FormControl><FormMessage /></FormMessage>
                )} />
                <div className="grid grid-cols-2 gap-4">
                    <FormField control={form.control} name="city" render={({ field }) => (
-                       <FormItem><FormLabel>{T.city}</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+                       <FormItem><FormLabel>{T.city}</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormMessage>
                    )} />
                    <FormField control={form.control} name="state" render={({ field }) => (
-                       <FormItem><FormLabel>{T.state}</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+                       <FormItem><FormLabel>{T.state}</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormMessage>
                    )} />
                </div>
                <div className="grid grid-cols-2 gap-4">
                    <FormField control={form.control} name="pincode" render={({ field }) => (
-                       <FormItem><FormLabel>{T.pincode}</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>
+                       <FormItem><FormLabel>{T.pincode}</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormMessage>
                    )} />
                    <FormField control={form.control} name="landSizeAcres" render={({ field }) => (
-                       <FormItem><FormLabel>{T.landSize}</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>
+                       <FormItem><FormLabel>{T.landSize}</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormMessage>
                    )} />
                </div>
-                <Button type="submit" className="w-full mt-4" disabled={isSubmitting || !isReady}>
-                    {isSubmitting || !isReady ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-                    {isSubmitting ? T.submitting : (!isReady ? T.pleaseWait : T.register) }
+                <Button type="submit" className="w-full mt-4" disabled={isSubmitting}>
+                    {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                    {isSubmitting ? T.submitting : T.register}
                 </Button>
             </form>
         </Form>
@@ -152,10 +152,10 @@ const CompanyRegisterForm = ({ onSubmit, isSubmitting, T }) => {
         <Form {...form}>
             <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4 pt-4">
                 <FormField control={form.control} name="companyName" render={({ field }) => (
-                    <FormItem><FormLabel>{T.companyName}</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+                    <FormItem><FormLabel>{T.companyName}</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormMessage>
                 )} />
                 <FormField control={form.control} name="email" render={({ field }) => (
-                    <FormItem><FormLabel>{T.email}</FormLabel><FormControl><Input type="email" {...field} /></FormControl><FormMessage /></FormItem>
+                    <FormItem><FormLabel>{T.email}</FormLabel><FormControl><Input type="email" {...field} /></FormControl><FormMessage /></FormMessage>
                 )} />
                 <Button type="submit" className="w-full mt-4" disabled={isSubmitting}>
                     {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
@@ -218,9 +218,6 @@ export function AuthForm() {
   const [resendCooldown, setResendCooldown] = useState(false);
   const [timer, setTimer] = useState(60);
   
-  const recaptchaVerifierRef = useRef<RecaptchaVerifier | null>(null);
-  const [isReady, setIsReady] = useState(false);
-  
   const T = getUiText().auth;
 
   useEffect(() => {
@@ -245,40 +242,12 @@ export function AuthForm() {
     return () => clearInterval(interval);
   }, []);
 
-  useEffect(() => {
-    // Prevent initialization if already initialized, during auth loading, or if user is logged in.
-    if (recaptchaVerifierRef.current || loading || user) return;
-
-    try {
-        const verifier = new RecaptchaVerifier(auth, 'recaptcha-container', {
-            'size': 'invisible',
-            'callback': () => {
-                setIsReady(true);
-            },
-            'expired-callback': () => {
-                setIsReady(false);
-                toast({ variant: 'destructive', title: T.error, description: 'reCAPTCHA expired. Please try again.' });
-            }
-        });
-        recaptchaVerifierRef.current = verifier;
-        verifier.render().then(() => setIsReady(true));
-    } catch (error) {
-        console.error("reCAPTCHA setup error", error);
-        toast({ variant: 'destructive', title: T.error, description: 'Could not set up authentication.'});
-    }
-  }, [loading, user, T.error, toast]);
-
-
   const sendOtp = async (phoneNumber: string) => {
      setIsSubmitting(true);
      try {
         const fullPhoneNumber = `+91${phoneNumber}`;
-        const verifier = recaptchaVerifierRef.current;
-        if (!verifier) {
-            throw new Error("Recaptcha not initialized");
-        }
         
-        const result = await signInWithPhoneNumber(auth, fullPhoneNumber, verifier);
+        const result = await signInWithPhoneNumber(auth, fullPhoneNumber);
 
         setConfirmationResult(result);
         setPhoneToVerify(phoneNumber);
@@ -509,7 +478,6 @@ export function AuthForm() {
 
   return (
     <Card className="bg-transparent border-0 shadow-none">
-      <div id="recaptcha-container"></div>
       <CardHeader className="text-center p-0 mb-6">
         <CardTitle className="text-3xl font-bold text-card-foreground">Namma Raitha</CardTitle>
         <CardDescription>
@@ -526,11 +494,11 @@ export function AuthForm() {
         
         {authMode === 'login' ? (
             activeTab === 'farmer' 
-                ? <FarmerLoginForm onSubmit={handleFarmerLogin} isSubmitting={isSubmitting} T={T} isReady={isReady}/> 
+                ? <FarmerLoginForm onSubmit={handleFarmerLogin} isSubmitting={isSubmitting} T={T}/> 
                 : <CompanyLoginForm onSubmit={handleCompanyLogin} isSubmitting={isSubmitting} T={T} />
         ) : (
             activeTab === 'farmer' 
-                ? <FarmerRegisterForm onSubmit={handleFarmerRegistration} isSubmitting={isSubmitting} T={T} isReady={isReady}/>
+                ? <FarmerRegisterForm onSubmit={handleFarmerRegistration} isSubmitting={isSubmitting} T={T}/>
                 : <CompanyRegisterForm onSubmit={handleCompanyRegistration} isSubmitting={isSubmitting} T={T} />
         )}
         
