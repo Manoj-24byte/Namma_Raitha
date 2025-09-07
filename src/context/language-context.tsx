@@ -73,7 +73,8 @@ export const uiText = {
             otpTitle: 'Verify OTP',
             otpDescription: 'An OTP has been sent to your phone. Please enter it below.',
             otpInput: 'Enter OTP',
-            verify: 'Verify',
+            sendOtp: 'Send OTP',
+            verify: 'Verify & Login',
             verifying: 'Verifying...',
             loginSuccess: 'Login Successful!',
             loginSuccessDesc: 'Redirecting to your dashboard...',
@@ -83,6 +84,8 @@ export const uiText = {
             otpSentDesc: 'An OTP has been sent to your phone.',
             error: 'Error',
             invalidOtp: 'Invalid OTP. Please try again.',
+            noAccount: "Don't have an account? Register",
+            hasAccount: "Already have an account? Login",
         },
         cart: {
             title: 'Your Cart',
@@ -245,7 +248,8 @@ export const uiText = {
             otpTitle: 'ಒಟಿಪಿ ಪರಿಶೀಲಿಸಿ',
             otpDescription: 'ನಿಮ್ಮ ಫೋನ್‌ಗೆ ಒಟಿಪಿ ಕಳುಹಿಸಲಾಗಿದೆ. ದಯವಿಟ್ಟು ಅದನ್ನು ಕೆಳಗೆ ನಮೂದಿಸಿ.',
             otpInput: 'ಒಟಿಪಿ ನಮೂದಿಸಿ',
-            verify: 'ಪರಿಶೀಲಿಸು',
+            sendOtp: 'ಒಟಿಪಿ ಕಳುಹಿಸಿ',
+            verify: 'ಪರಿಶೀಲಿಸಿ ಮತ್ತು ಲಾಗಿನ್ ಮಾಡಿ',
             verifying: 'ಪರಿಶೀಲಿಸಲಾಗುತ್ತಿದೆ...',
             loginSuccess: 'ಲಾಗಿನ್ ಯಶಸ್ವಿಯಾಗಿದೆ!',
             loginSuccessDesc: 'ನಿಮ್ಮ ಡ್ಯಾಶ್‌ಬೋರ್ಡ್‌ಗೆ ಮರುನಿರ್ದೇಶಿಸಲಾಗುತ್ತಿದೆ...',
@@ -255,6 +259,8 @@ export const uiText = {
             otpSentDesc: 'ನಿಮ್ಮ ಫೋನ್‌ಗೆ ಒಟಿಪಿ ಕಳುಹಿಸಲಾಗಿದೆ.',
             error: 'ದೋಷ',
             invalidOtp: 'ಅಮಾನ್ಯ ಒಟಿಪಿ. ದಯವಿಟ್ಟು ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.',
+            noAccount: "ಖಾತೆ ಇಲ್ಲವೇ? ನೋಂದಾಯಿಸಿ",
+            hasAccount: "ಈಗಾಗಲೇ ಖಾತೆ ಇದೆಯೇ? ಲಾಗಿನ್ ಮಾಡಿ",
         },
         cart: {
             title: 'ನಿಮ್ಮ ಕಾರ್ಟ್',
@@ -471,5 +477,3 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
         </LanguageContext.Provider>
     );
 }
-
-    

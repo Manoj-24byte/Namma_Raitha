@@ -56,7 +56,7 @@ type CompanyRegisterData = z.infer<typeof companyRegisterSchema>;
 type OtpData = z.infer<typeof otpSchema>;
 
 
-const FarmerLoginForm = ({ onSubmit, isSubmitting, T }) => {
+const FarmerLoginForm = ({ onSubmit, isSubmitting, T, isRecaptchaReady }) => {
     const form = useForm<FarmerLoginData>({
         resolver: zodResolver(farmerLoginSchema),
         defaultValues: { phoneNumber: '' },
@@ -67,9 +67,9 @@ const FarmerLoginForm = ({ onSubmit, isSubmitting, T }) => {
                 <FormField control={form.control} name="phoneNumber" render={({ field }) => (
                     <FormItem><FormLabel>{T.phone}</FormLabel><FormControl><Input type="tel" {...field} /></FormControl><FormMessage /></FormItem>
                 )} />
-                <Button type="submit" className="w-full mt-4" disabled={isSubmitting}>
+                <Button type="submit" className="w-full mt-4" disabled={isSubmitting || !isRecaptchaReady}>
                     {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                    {T.login}
+                    {!isRecaptchaReady ? "Please wait..." : isSubmitting ? "Sending OTP..." : T.sendOtp}
                 </Button>
             </form>
         </Form>
@@ -209,6 +209,7 @@ export function AuthForm() {
   const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showOtpForm, setShowOtpForm] = useState(false);
+  const [loginData, setLoginData] = useState<any>(null);
   const [registrationData, setRegistrationData] = useState<any>(null);
   const router = useRouter();
   const { user, loading, login } = useAuth();
@@ -228,49 +229,57 @@ export function AuthForm() {
   }, [user, router]);
   
 
-  useEffect(() => {
-    // Only setup reCAPTCHA if we are in the farmer registration mode
-    if (authMode === 'register' && activeTab === 'farmer' && !recaptchaVerifierRef.current) {
-        const verifier = new RecaptchaVerifier(auth, 'recaptcha-container', {
-          'size': 'invisible',
-          'callback': () => {
-            setIsRecaptchaReady(true);
-          },
-          'expired-callback': () => {
-            setIsRecaptchaReady(false);
-            toast({
-              variant: 'destructive',
-              title: 'reCAPTCHA Expired',
-              description: 'Please try registering again.',
-            });
-          }
-        });
-
-        recaptchaVerifierRef.current = verifier;
-
-        // Render the verifier
-        verifier.render().then(() => {
-          setIsRecaptchaReady(true);
-        }).catch((error) => {
-          console.error("reCAPTCHA render error:", error);
-          toast({
-              variant: 'destructive',
-              title: 'reCAPTCHA Error',
-              description: 'Could not load reCAPTCHA. Please refresh the page.',
-          });
-          setIsRecaptchaReady(false);
-        });
+  const setupRecaptcha = useCallback(() => {
+    if (recaptchaVerifierRef.current) {
+        recaptchaVerifierRef.current.clear();
     }
 
-    // Cleanup function to run when the dependencies change or component unmounts
-    return () => {
-      if (recaptchaVerifierRef.current) {
-        recaptchaVerifierRef.current.clear(); // Destroy the instance
-        recaptchaVerifierRef.current = null;
+    const verifier = new RecaptchaVerifier(auth, 'recaptcha-container', {
+      'size': 'invisible',
+      'callback': () => {
+        setIsRecaptchaReady(true);
+      },
+      'expired-callback': () => {
+        setIsRecaptchaReady(false);
+        toast({
+          variant: 'destructive',
+          title: 'reCAPTCHA Expired',
+          description: 'Please try again.',
+        });
       }
+    });
+
+    recaptchaVerifierRef.current = verifier;
+
+    verifier.render().then(() => {
+      setIsRecaptchaReady(true);
+    }).catch((error) => {
+      console.error("reCAPTCHA render error:", error);
+      toast({
+          variant: 'destructive',
+          title: 'reCAPTCHA Error',
+          description: 'Could not load security check. Please refresh the page.',
+      });
       setIsRecaptchaReady(false);
-    };
-  }, [authMode, activeTab, auth, toast]);
+    });
+  }, [auth, toast]);
+
+
+  useEffect(() => {
+    const isRelevantMode = (authMode === 'register' && activeTab === 'farmer') || (authMode === 'login' && activeTab === 'farmer');
+    
+    if (isRelevantMode && !recaptchaVerifierRef.current) {
+      setupRecaptcha();
+    }
+    
+    return () => {
+        if (recaptchaVerifierRef.current) {
+            recaptchaVerifierRef.current.clear();
+            recaptchaVerifierRef.current = null;
+        }
+        setIsRecaptchaReady(false);
+    }
+  }, [authMode, activeTab, setupRecaptcha]);
 
 
   const startResendCooldown = useCallback(() => {
@@ -295,22 +304,24 @@ export function AuthForm() {
         const fullPhoneNumber = `+91${phoneNumber}`;
         const verifier = recaptchaVerifierRef.current;
         if (!verifier) {
-            throw new Error("Recaptcha verifier not initialized.");
+            // Attempt to set it up again if it's missing
+            setupRecaptcha();
+            throw new Error("Recaptcha verifier not ready. Please try again in a moment.");
         }
         
         const result = await signInWithPhoneNumber(auth, fullPhoneNumber, verifier);
 
         setConfirmationResult(result);
-        setRegistrationData({ ...registrationData, phoneNumber });
         toast({ title: T.otpSent, description: T.otpSentDesc });
         startResendCooldown();
+        setShowOtpForm(true);
         return true;
      } catch(error: any) {
         console.error("Firebase Auth Error: ", error);
         toast({
           variant: 'destructive',
           title: T.error,
-          description: error.message || 'Failed to send OTP. Please try again.',
+          description: error.message || 'Failed to send OTP. Please check the phone number and try again.',
         });
         return false;
      } finally {
@@ -338,10 +349,7 @@ export function AuthForm() {
         }
       
       setRegistrationData({...data, role: 'farmer'});
-      const otpSent = await sendOtp(data.phoneNumber);
-      if (otpSent) {
-        setShowOtpForm(true);
-      }
+      await sendOtp(data.phoneNumber);
 
     } catch (error: any) {
        toast({
@@ -357,7 +365,6 @@ export function AuthForm() {
   const handleCompanyRegistration = async (data: CompanyRegisterData) => {
     setIsSubmitting(true);
     toast({ title: "Registration in progress...", description: "Please wait while we create your account." });
-    setAuthMode('login');
 
     try {
         const usersRef = collection(firestore, "users");
@@ -366,46 +373,34 @@ export function AuthForm() {
         
         if (!querySnapshot.empty) {
             toast({ variant: 'destructive', title: T.error, description: 'A company with this email already exists.' });
-            setAuthMode('register'); // Go back to register screen on failure
             return;
         }
 
         await addDoc(usersRef, { ...data, role: 'company' });
-        toast({ title: "Registration Successful!", description: "Please log in with your new credentials." });
+        toast({ title: "Registration Successful!", description: "Please log in with your email." });
+        setAuthMode('login');
 
     } catch (error) {
         console.error("Error adding document: ", error);
         toast({ variant: 'destructive', title: T.error, description: 'Could not complete registration.' });
-        setAuthMode('register'); // Go back to register screen on failure
     } finally {
         setIsSubmitting(false);
     }
   }
 
-  const handleLogin = async (data: FarmerLoginData | CompanyLoginData) => {
-    setIsSubmitting(true);
-
+  const handleCompanyLogin = async (data: CompanyLoginData) => {
+     setIsSubmitting(true);
     try {
         const usersRef = collection(firestore, 'users');
-        let q;
-
-        if ('phoneNumber' in data) { // Farmer login
-            q = query(usersRef, 
-                where("phoneNumber", "==", data.phoneNumber), 
-                where("role", "==", "farmer")
-            );
-        } else { // Company login
-            q = query(usersRef, 
-                where("email", "==", data.email),
-                where("role", "==", "company")
-            );
-        }
+        const q = query(usersRef, 
+            where("email", "==", data.email),
+            where("role", "==", "company")
+        );
 
         const querySnapshot = await getDocs(q);
 
         if (querySnapshot.empty) {
             toast({ variant: 'destructive', title: "Login Failed", description: "Invalid credentials. Please try again." });
-            setIsSubmitting(false);
             return;
         }
         
@@ -422,6 +417,29 @@ export function AuthForm() {
         setIsSubmitting(false);
     }
   }
+
+  const handleFarmerLogin = async (data: FarmerLoginData) => {
+    setIsSubmitting(true);
+    try {
+        const usersRef = collection(firestore, 'users');
+        const q = query(usersRef, where("phoneNumber", "==", data.phoneNumber), where("role", "==", "farmer"));
+        const userSnapshot = await getDocs(q);
+
+        if (userSnapshot.empty) {
+            toast({ variant: 'destructive', title: 'Login Failed', description: 'This phone number is not registered as a farmer.' });
+            return;
+        }
+        
+        // Phone number is registered, now send OTP
+        setLoginData({ ...userSnapshot.docs[0].data(), id: userSnapshot.docs[0].id });
+        await sendOtp(data.phoneNumber);
+
+    } catch (error: any) {
+        toast({ variant: 'destructive', title: T.error, description: error.message || 'An error occurred.' });
+    } finally {
+        setIsSubmitting(false);
+    }
+  };
   
   const handleOtpSubmit = async (data: OtpData) => {
      setIsSubmitting(true);
@@ -433,13 +451,22 @@ export function AuthForm() {
 
      try {
         await confirmationResult.confirm(data.otp);
-        // User is now signed in with Firebase Auth, now create user doc in Firestore
-        await addDoc(collection(firestore, "users"), registrationData);
+        
+        // If registrationData exists, it's a new registration
+        if (registrationData) {
+            await addDoc(collection(firestore, "users"), registrationData);
+            toast({ title: T.regSuccess, description: "You can now log in." });
+        } else if (loginData) { // If loginData exists, it's a login attempt
+             login(loginData as any);
+             toast({ title: T.loginSuccess, description: T.loginSuccessDesc });
+             router.push('/home');
+        }
 
-        toast({ title: T.regSuccess, description: "You can now log in with your phone number." });
+        // Reset state
         setShowOtpForm(false);
         setAuthMode('login');
         setRegistrationData(null);
+        setLoginData(null);
         setConfirmationResult(null);
 
      } catch(error: any) {
@@ -455,8 +482,9 @@ export function AuthForm() {
   };
 
   const handleResendOtp = async () => {
-    if (!registrationData?.phoneNumber || resendCooldown) return;
-    await sendOtp(registrationData.phoneNumber);
+    const phoneToResend = registrationData?.phoneNumber || loginData?.phoneNumber;
+    if (!phoneToResend || resendCooldown) return;
+    await sendOtp(phoneToResend);
   };
 
   if (loading || user) {
@@ -517,8 +545,8 @@ export function AuthForm() {
         
         {authMode === 'login' ? (
             activeTab === 'farmer' 
-                ? <FarmerLoginForm onSubmit={handleLogin} isSubmitting={isSubmitting} T={T} /> 
-                : <CompanyLoginForm onSubmit={handleLogin} isSubmitting={isSubmitting} T={T} />
+                ? <FarmerLoginForm onSubmit={handleFarmerLogin} isSubmitting={isSubmitting} T={T} isRecaptchaReady={isRecaptchaReady} /> 
+                : <CompanyLoginForm onSubmit={handleCompanyLogin} isSubmitting={isSubmitting} T={T} />
         ) : (
             activeTab === 'farmer' 
                 ? <FarmerRegisterForm onSubmit={handleFarmerRegistration} isSubmitting={isSubmitting} T={T} isRecaptchaReady={isRecaptchaReady} />
@@ -526,12 +554,10 @@ export function AuthForm() {
         )}
         
         <Button variant="link" className="w-full mt-4" onClick={() => setAuthMode(authMode === 'login' ? 'register' : 'login')}>
-            {authMode === 'login' ? "Don't have an account? Register" : "Already have an account? Login"}
+            {authMode === 'login' ? T.noAccount : T.hasAccount}
         </Button>
       </CardContent>
     </Card>
     </>
   );
 }
-
-    
