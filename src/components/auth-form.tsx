@@ -56,7 +56,7 @@ type CompanyRegisterData = z.infer<typeof companyRegisterSchema>;
 type OtpData = z.infer<typeof otpSchema>;
 
 
-const FarmerLoginForm = ({ onSubmit, isSubmitting, T, isRecaptchaReady }) => {
+const FarmerLoginForm = ({ onSubmit, isSubmitting, T, isReady }) => {
     const form = useForm<FarmerLoginData>({
         resolver: zodResolver(farmerLoginSchema),
         defaultValues: { phoneNumber: '' },
@@ -67,9 +67,9 @@ const FarmerLoginForm = ({ onSubmit, isSubmitting, T, isRecaptchaReady }) => {
                 <FormField control={form.control} name="phoneNumber" render={({ field }) => (
                     <FormItem><FormLabel>{T.phone}</FormLabel><FormControl><Input type="tel" {...field} /></FormControl><FormMessage /></FormItem>
                 )} />
-                <Button type="submit" className="w-full mt-4" disabled={isSubmitting || !isRecaptchaReady}>
+                <Button type="submit" className="w-full mt-4" disabled={isSubmitting || !isReady}>
                     {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                    {!isRecaptchaReady ? "Please wait..." : isSubmitting ? "Sending OTP..." : T.sendOtp}
+                    {!isReady ? "Please wait..." : isSubmitting ? "Sending OTP..." : T.sendOtp}
                 </Button>
             </form>
         </Form>
@@ -96,7 +96,7 @@ const CompanyLoginForm = ({ onSubmit, isSubmitting, T }) => {
     );
 };
 
-const FarmerRegisterForm = ({ onSubmit, isSubmitting, T, isRecaptchaReady }) => {
+const FarmerRegisterForm = ({ onSubmit, isSubmitting, T, isReady }) => {
     const form = useForm<FarmerRegisterData>({
         resolver: zodResolver(farmerRegisterSchema),
         defaultValues: {
@@ -134,9 +134,9 @@ const FarmerRegisterForm = ({ onSubmit, isSubmitting, T, isRecaptchaReady }) => 
                        <FormItem><FormLabel>{T.landSize}</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>
                    )} />
                </div>
-                <Button type="submit" className="w-full mt-4" disabled={isSubmitting || !isRecaptchaReady}>
+                <Button type="submit" className="w-full mt-4" disabled={isSubmitting || !isReady}>
                     {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                    {!isRecaptchaReady ? "Please wait..." : isSubmitting ? "Submitting..." : T.register}
+                    {!isReady ? "Please wait..." : isSubmitting ? "Submitting..." : T.register}
                 </Button>
             </form>
         </Form>
@@ -217,7 +217,6 @@ export function AuthForm() {
   const [confirmationResult, setConfirmationResult] = useState<ConfirmationResult | null>(null);
   const [resendCooldown, setResendCooldown] = useState(false);
   const [timer, setTimer] = useState(60);
-  const [isRecaptchaReady, setIsRecaptchaReady] = useState(false);
   
   const recaptchaVerifierRef = useRef<RecaptchaVerifier | null>(null);
   const recaptchaContainerRef = useRef<HTMLDivElement | null>(null);
@@ -231,34 +230,23 @@ export function AuthForm() {
   
   // Setup reCAPTCHA
   useEffect(() => {
-    // Only run on client, when not loading, and if the container ref exists
-    if (!loading && !user && recaptchaContainerRef.current && !recaptchaVerifierRef.current) {
-        try {
-            const verifier = new RecaptchaVerifier(auth, recaptchaContainerRef.current, {
-                'size': 'invisible',
-                'callback': () => {
-                    setIsRecaptchaReady(true);
-                },
-                'expired-callback': () => {
-                    setIsRecaptchaReady(false);
-                    recaptchaVerifierRef.current?.clear();
-                    toast({
-                        variant: 'destructive',
-                        title: 'reCAPTCHA Expired',
-                        description: 'Please try sending the OTP again.',
-                    });
-                }
-            });
-            verifier.render().then(() => setIsRecaptchaReady(true));
-            recaptchaVerifierRef.current = verifier;
-        } catch (error: any) {
-            console.error("reCAPTCHA Error: ", error);
-            toast({
-                variant: 'destructive',
-                title: 'Could not initialize security check',
-                description: error.message || 'Please refresh the page and try again.',
-            });
-        }
+    if (loading || user || recaptchaVerifierRef.current || !recaptchaContainerRef.current) {
+      return;
+    }
+    try {
+      const verifier = new RecaptchaVerifier(auth, recaptchaContainerRef.current, {
+        'size': 'invisible',
+        'callback': (response) => {},
+        'expired-callback': () => {}
+      });
+      recaptchaVerifierRef.current = verifier;
+    } catch (error) {
+      console.error("reCAPTCHA Error: ", error);
+      toast({
+        variant: 'destructive',
+        title: 'Could not initialize security check',
+        description: 'Please refresh the page and try again.',
+      });
     }
   }, [loading, user, toast, auth]);
 
@@ -531,11 +519,11 @@ export function AuthForm() {
         
         {authMode === 'login' ? (
             activeTab === 'farmer' 
-                ? <FarmerLoginForm onSubmit={handleFarmerLogin} isSubmitting={isSubmitting} T={T} isRecaptchaReady={isRecaptchaReady} /> 
+                ? <FarmerLoginForm onSubmit={handleFarmerLogin} isSubmitting={isSubmitting} T={T} isReady={!!recaptchaVerifierRef.current} /> 
                 : <CompanyLoginForm onSubmit={handleCompanyLogin} isSubmitting={isSubmitting} T={T} />
         ) : (
             activeTab === 'farmer' 
-                ? <FarmerRegisterForm onSubmit={handleFarmerRegistration} isSubmitting={isSubmitting} T={T} isRecaptchaReady={isRecaptchaReady} />
+                ? <FarmerRegisterForm onSubmit={handleFarmerRegistration} isSubmitting={isSubmitting} T={T} isReady={!!recaptchaVerifierRef.current} />
                 : <CompanyRegisterForm onSubmit={handleCompanyRegistration} isSubmitting={isSubmitting} T={T} />
         )}
         
