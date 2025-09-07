@@ -246,10 +246,11 @@ export function AuthForm() {
   }, []);
 
   useEffect(() => {
-    if (loading) return; // Don't run setup while auth state is loading
+    // Prevent initialization if already initialized, during auth loading, or if user is logged in.
+    if (recaptchaVerifierRef.current || loading || user) return;
 
     try {
-        recaptchaVerifierRef.current = new RecaptchaVerifier(auth, 'recaptcha-container', {
+        const verifier = new RecaptchaVerifier(auth, 'recaptcha-container', {
             'size': 'invisible',
             'callback': () => {
                 setIsReady(true);
@@ -259,18 +260,13 @@ export function AuthForm() {
                 toast({ variant: 'destructive', title: T.error, description: 'reCAPTCHA expired. Please try again.' });
             }
         });
-        recaptchaVerifierRef.current.render().then(() => {
-            setIsReady(true);
-        }).catch(err => {
-            console.error("reCAPTCHA render error", err);
-            toast({ variant: 'destructive', title: T.error, description: 'Failed to initialize reCAPTCHA.'});
-            setIsReady(false);
-        });
+        recaptchaVerifierRef.current = verifier;
+        verifier.render().then(() => setIsReady(true));
     } catch (error) {
         console.error("reCAPTCHA setup error", error);
         toast({ variant: 'destructive', title: T.error, description: 'Could not set up authentication.'});
     }
-  }, [loading, T.error, toast]);
+  }, [loading, user, T.error, toast]);
 
 
   const sendOtp = async (phoneNumber: string) => {
@@ -297,8 +293,6 @@ export function AuthForm() {
           title: T.error,
           description: error.message || 'Failed to send OTP. Please check the phone number and try again.',
         });
-        // Reset reCAPTCHA on error
-        recaptchaVerifierRef.current?.clear();
         return false;
      } finally {
         setIsSubmitting(false);
@@ -514,9 +508,8 @@ export function AuthForm() {
   }
 
   return (
-    <>
-    <div id="recaptcha-container"></div>
     <Card className="bg-transparent border-0 shadow-none">
+      <div id="recaptcha-container"></div>
       <CardHeader className="text-center p-0 mb-6">
         <CardTitle className="text-3xl font-bold text-card-foreground">Namma Raitha</CardTitle>
         <CardDescription>
@@ -546,6 +539,5 @@ export function AuthForm() {
         </Button>
       </CardContent>
     </Card>
-    </>
   );
 }
