@@ -220,6 +220,7 @@ export function AuthForm() {
   const [isRecaptchaReady, setIsRecaptchaReady] = useState(false);
   
   const recaptchaVerifierRef = useRef<RecaptchaVerifier | null>(null);
+  const recaptchaContainerRef = useRef<HTMLDivElement>(null);
   const T = getUiText().auth;
 
   useEffect(() => {
@@ -228,58 +229,27 @@ export function AuthForm() {
     }
   }, [user, router]);
   
-
-  const setupRecaptcha = useCallback(() => {
-    if (recaptchaVerifierRef.current || !document.getElementById('recaptcha-container')) {
-        return;
-    }
-
-    const verifier = new RecaptchaVerifier(auth, 'recaptcha-container', {
-      'size': 'invisible',
-      'callback': () => {
-        setIsRecaptchaReady(true);
-      },
-      'expired-callback': () => {
-        setIsRecaptchaReady(false);
-        toast({
-          variant: 'destructive',
-          title: 'reCAPTCHA Expired',
-          description: 'Please try again.',
-        });
-      }
-    });
-
-    recaptchaVerifierRef.current = verifier;
-
-    verifier.render().then(() => {
-      setIsRecaptchaReady(true);
-    }).catch((error) => {
-      console.error("reCAPTCHA render error:", error);
-      toast({
-          variant: 'destructive',
-          title: 'reCAPTCHA Error',
-          description: 'Could not load security check. Please refresh the page.',
-      });
-      setIsRecaptchaReady(false);
-    });
-  }, [auth, toast]);
-
-
+  // Setup reCAPTCHA
   useEffect(() => {
-    const isRelevantMode = (authMode === 'register' && activeTab === 'farmer') || (authMode === 'login' && activeTab === 'farmer');
-    
-    if (isRelevantMode && !recaptchaVerifierRef.current) {
-      setupRecaptcha();
-    }
-    
-    return () => {
-        if (recaptchaVerifierRef.current) {
-            recaptchaVerifierRef.current.clear();
-            recaptchaVerifierRef.current = null;
+    if (recaptchaContainerRef.current && !recaptchaVerifierRef.current) {
+      const verifier = new RecaptchaVerifier(auth, recaptchaContainerRef.current, {
+        'size': 'invisible',
+        'callback': () => {
+          setIsRecaptchaReady(true);
+        },
+        'expired-callback': () => {
+          setIsRecaptchaReady(false);
+          toast({
+            variant: 'destructive',
+            title: 'reCAPTCHA Expired',
+            description: 'Please try sending the OTP again.',
+          });
         }
-        setIsRecaptchaReady(false);
+      });
+      recaptchaVerifierRef.current = verifier;
+      verifier.render().then(() => setIsRecaptchaReady(true));
     }
-  }, [authMode, activeTab, setupRecaptcha]);
+  }, []);
 
 
   const startResendCooldown = useCallback(() => {
@@ -304,7 +274,7 @@ export function AuthForm() {
         const fullPhoneNumber = `+91${phoneNumber}`;
         const verifier = recaptchaVerifierRef.current;
         if (!verifier) {
-             throw new Error("Recaptcha verifier not initialized.");
+             throw new Error("Recaptcha verifier not initialized. Please wait a moment and try again.");
         }
         
         const result = await signInWithPhoneNumber(auth, fullPhoneNumber, verifier);
@@ -525,7 +495,7 @@ export function AuthForm() {
   return (
     <>
     {/* This div is essential for the invisible reCAPTCHA to work */}
-    <div id="recaptcha-container"></div>
+    <div ref={recaptchaContainerRef}></div>
     <Card className="bg-transparent border-0 shadow-none">
       <CardHeader className="text-center p-0 mb-6">
         <CardTitle className="text-3xl font-bold text-card-foreground">Namma Raitha</CardTitle>
