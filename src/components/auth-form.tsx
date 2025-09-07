@@ -18,7 +18,7 @@ import { collection, query, where, getDocs, addDoc } from 'firebase/firestore';
 import { firestore, auth } from '@/lib/firebase';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/context/auth-context';
-import { RecaptchaVerifier, signInWithPhoneNumber, type ConfirmationResult } from 'firebase/auth';
+import { signInWithPhoneNumber, type ConfirmationResult } from 'firebase/auth';
 
 
 const farmerRegisterSchema = z.object({
@@ -214,49 +214,11 @@ export function AuthForm() {
   const router = useRouter();
   const { user, loading, login } = useAuth();
   
-  const recaptchaVerifierRef = useRef<RecaptchaVerifier | null>(null);
-
   const [confirmationResult, setConfirmationResult] = useState<ConfirmationResult | null>(null);
   const [resendCooldown, setResendCooldown] = useState(false);
   const [timer, setTimer] = useState(60);
   
   const T = getUiText().auth;
-
-  const setupRecaptcha = useCallback(() => {
-    if (recaptchaVerifierRef.current) {
-        recaptchaVerifierRef.current.clear();
-    }
-    
-    try {
-        recaptchaVerifierRef.current = new RecaptchaVerifier(auth, 'recaptcha-container', {
-            'size': 'invisible',
-            'callback': () => {
-                // reCAPTCHA solved
-            },
-            'expired-callback': () => {
-                // Response expired.
-                 toast({
-                    variant: 'destructive',
-                    title: 'reCAPTCHA Expired',
-                    description: 'Please try submitting the form again.',
-                });
-            },
-        });
-    } catch (error) {
-        console.error("reCAPTCHA Error: ", error);
-        toast({
-            variant: 'destructive',
-            title: 'Could not initialize security check',
-            description: 'Please refresh the page and try again.',
-        });
-    }
-  }, [auth, toast]);
-
-  useEffect(() => {
-    if (!loading && !user && activeTab === 'farmer') {
-      setupRecaptcha();
-    }
-  }, [loading, user, activeTab, setupRecaptcha]);
 
 
   useEffect(() => {
@@ -285,12 +247,8 @@ export function AuthForm() {
      setIsSubmitting(true);
      try {
         const fullPhoneNumber = `+91${phoneNumber}`;
-        const verifier = recaptchaVerifierRef.current;
-        if (!verifier) {
-             throw new Error("Recaptcha verifier not initialized. Please wait a moment and try again.");
-        }
         
-        const result = await signInWithPhoneNumber(auth, fullPhoneNumber, verifier);
+        const result = await signInWithPhoneNumber(auth, fullPhoneNumber);
 
         setConfirmationResult(result);
         setPhoneToVerify(phoneNumber);
@@ -521,7 +479,7 @@ export function AuthForm() {
 
   return (
     <>
-    <div id="recaptcha-container"></div>
+    <div id="recaptcha-container" className="hidden"></div>
     <Card className="bg-transparent border-0 shadow-none">
       <CardHeader className="text-center p-0 mb-6">
         <CardTitle className="text-3xl font-bold text-card-foreground">Namma Raitha</CardTitle>
@@ -555,7 +513,3 @@ export function AuthForm() {
     </>
   );
 }
-
-    
-
-      

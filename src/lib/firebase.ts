@@ -9,6 +9,11 @@ import { firebaseConfig } from "./firebase-config";
 // Initialize Firebase
 const app = !getApps().length ? initializeApp(firebaseConfig) : getApp();
 
-
 export const firestore = getFirestore(app);
 export const auth = getAuth(app);
+
+// This is a workaround for a Firebase SDK issue to ensure `auth.settings.appVerificationDisabledForTesting` is available in all environments.
+if (typeof window !== "undefined") {
+    // @ts-ignore
+    window.FIREBASE_APPCHECK_DEBUG_TOKEN = true;
+}
