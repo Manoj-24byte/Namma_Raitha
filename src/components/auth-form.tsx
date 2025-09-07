@@ -220,7 +220,6 @@ export function AuthForm() {
   const [isRecaptchaReady, setIsRecaptchaReady] = useState(false);
   
   const recaptchaVerifierRef = useRef<RecaptchaVerifier | null>(null);
-  const recaptchaContainerRef = useRef<HTMLDivElement>(null);
   const T = getUiText().auth;
 
   useEffect(() => {
@@ -231,25 +230,34 @@ export function AuthForm() {
   
   // Setup reCAPTCHA
   useEffect(() => {
-    if (recaptchaContainerRef.current && !recaptchaVerifierRef.current) {
-      const verifier = new RecaptchaVerifier(auth, recaptchaContainerRef.current, {
-        'size': 'invisible',
-        'callback': () => {
-          setIsRecaptchaReady(true);
-        },
-        'expired-callback': () => {
-          setIsRecaptchaReady(false);
-          toast({
+    if (!recaptchaVerifierRef.current) {
+      try {
+        const verifier = new RecaptchaVerifier(auth, 'recaptcha-container', {
+            'size': 'invisible',
+            'callback': () => {
+                setIsRecaptchaReady(true);
+            },
+            'expired-callback': () => {
+                setIsRecaptchaReady(false);
+                recaptchaVerifierRef.current?.clear();
+                 toast({
+                    variant: 'destructive',
+                    title: 'reCAPTCHA Expired',
+                    description: 'Please try sending the OTP again.',
+                });
+            }
+        });
+        recaptchaVerifierRef.current = verifier;
+        verifier.render().then(() => setIsRecaptchaReady(true));
+      } catch (error: any) {
+        toast({
             variant: 'destructive',
-            title: 'reCAPTCHA Expired',
-            description: 'Please try sending the OTP again.',
-          });
-        }
-      });
-      recaptchaVerifierRef.current = verifier;
-      verifier.render().then(() => setIsRecaptchaReady(true));
+            title: 'Could not initialize reCAPTCHA',
+            description: error.message || 'Please refresh the page and try again.',
+        });
+      }
     }
-  }, []);
+  }, [toast]);
 
 
   const startResendCooldown = useCallback(() => {
@@ -495,7 +503,7 @@ export function AuthForm() {
   return (
     <>
     {/* This div is essential for the invisible reCAPTCHA to work */}
-    <div ref={recaptchaContainerRef}></div>
+    <div id="recaptcha-container"></div>
     <Card className="bg-transparent border-0 shadow-none">
       <CardHeader className="text-center p-0 mb-6">
         <CardTitle className="text-3xl font-bold text-card-foreground">Namma Raitha</CardTitle>
