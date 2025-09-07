@@ -56,7 +56,7 @@ type CompanyRegisterData = z.infer<typeof companyRegisterSchema>;
 type OtpData = z.infer<typeof otpSchema>;
 
 
-const FarmerLoginForm = ({ onSubmit, isSubmitting, T, isReady }) => {
+const FarmerLoginForm = ({ onSubmit, isSubmitting, T }) => {
     const form = useForm<FarmerLoginData>({
         resolver: zodResolver(farmerLoginSchema),
         defaultValues: { phoneNumber: '' },
@@ -67,9 +67,9 @@ const FarmerLoginForm = ({ onSubmit, isSubmitting, T, isReady }) => {
                 <FormField control={form.control} name="phoneNumber" render={({ field }) => (
                     <FormItem><FormLabel>{T.phone}</FormLabel><FormControl><Input type="tel" {...field} /></FormControl><FormMessage /></FormItem>
                 )} />
-                <Button type="submit" className="w-full mt-4" disabled={isSubmitting || !isReady}>
+                <Button type="submit" className="w-full mt-4" disabled={isSubmitting}>
                     {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-                    {!isReady ? T.pleaseWait : isSubmitting ? T.sendingOtp : T.sendOtp}
+                    {isSubmitting ? T.sendingOtp : T.sendOtp}
                 </Button>
             </form>
         </Form>
@@ -96,7 +96,7 @@ const CompanyLoginForm = ({ onSubmit, isSubmitting, T }) => {
     );
 };
 
-const FarmerRegisterForm = ({ onSubmit, isSubmitting, T, isReady }) => {
+const FarmerRegisterForm = ({ onSubmit, isSubmitting, T }) => {
     const form = useForm<FarmerRegisterData>({
         resolver: zodResolver(farmerRegisterSchema),
         defaultValues: {
@@ -134,9 +134,9 @@ const FarmerRegisterForm = ({ onSubmit, isSubmitting, T, isReady }) => {
                        <FormItem><FormLabel>{T.landSize}</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>
                    )} />
                </div>
-                <Button type="submit" className="w-full mt-4" disabled={isSubmitting || !isReady}>
+                <Button type="submit" className="w-full mt-4" disabled={isSubmitting}>
                     {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-                    {!isReady ? T.pleaseWait : isSubmitting ? T.submitting : T.register}
+                    {isSubmitting ? T.submitting : T.register}
                 </Button>
             </form>
         </Form>
@@ -214,7 +214,6 @@ export function AuthForm() {
   const router = useRouter();
   const { user, loading, login } = useAuth();
   
-  const [isRecaptchaReady, setIsRecaptchaReady] = useState(false);
   const recaptchaVerifierRef = useRef<RecaptchaVerifier | null>(null);
 
   const [confirmationResult, setConfirmationResult] = useState<ConfirmationResult | null>(null);
@@ -223,38 +222,41 @@ export function AuthForm() {
   
   const T = getUiText().auth;
 
-  const recaptchaContainerRef = useCallback((node: HTMLDivElement) => {
-    if (node !== null && !recaptchaVerifierRef.current) {
-        // Render the verifier only once
-        try {
-            const verifier = new RecaptchaVerifier(auth, node, {
-                size: 'invisible',
-                callback: () => {
-                    // reCAPTCHA solved, allow sign-in
-                },
-                'expired-callback': () => {
-                    // Response expired. Ask user to solve reCAPTCHA again.
-                    toast({
-                        variant: 'destructive',
-                        title: 'reCAPTCHA Expired',
-                        description: 'Please try submitting the form again.',
-                    });
-                    setIsRecaptchaReady(false);
-                },
-            });
-            recaptchaVerifierRef.current = verifier;
-            setIsRecaptchaReady(true);
-        } catch (error) {
-            console.error("reCAPTCHA Error: ", error);
-            toast({
-                variant: 'destructive',
-                title: 'Could not initialize security check',
-                description: 'Please refresh the page and try again.',
-            });
-            setIsRecaptchaReady(false);
-        }
+  const setupRecaptcha = useCallback(() => {
+    if (recaptchaVerifierRef.current) {
+        recaptchaVerifierRef.current.clear();
+    }
+    
+    try {
+        recaptchaVerifierRef.current = new RecaptchaVerifier(auth, 'recaptcha-container', {
+            'size': 'invisible',
+            'callback': () => {
+                // reCAPTCHA solved
+            },
+            'expired-callback': () => {
+                // Response expired.
+                 toast({
+                    variant: 'destructive',
+                    title: 'reCAPTCHA Expired',
+                    description: 'Please try submitting the form again.',
+                });
+            },
+        });
+    } catch (error) {
+        console.error("reCAPTCHA Error: ", error);
+        toast({
+            variant: 'destructive',
+            title: 'Could not initialize security check',
+            description: 'Please refresh the page and try again.',
+        });
     }
   }, [auth, toast]);
+
+  useEffect(() => {
+    if (!loading && !user && activeTab === 'farmer') {
+      setupRecaptcha();
+    }
+  }, [loading, user, activeTab, setupRecaptcha]);
 
 
   useEffect(() => {
@@ -318,6 +320,7 @@ export function AuthForm() {
         const aadhaarSnapshot = await getDocs(qAadhaar);
         if (!aadhaarSnapshot.empty) {
             toast({ variant: 'destructive', title: T.error, description: "A user with this Aadhaar number already exists." });
+            setIsSubmitting(false);
             return;
         }
 
@@ -325,10 +328,11 @@ export function AuthForm() {
         const phoneSnapshot = await getDocs(qPhone);
         if (!phoneSnapshot.empty) {
             toast({ variant: 'destructive', title: T.error, description: "This phone number is already registered." });
+            setIsSubmitting(false);
             return;
         }
       
-      setRegistrationData({ ...data, role: 'farmer' });
+      setRegistrationData({ ...data, role: 'farmer' } as any);
       const otpSent = await sendOtp(data.phoneNumber);
       if(!otpSent){
          setRegistrationData(null);
@@ -340,8 +344,7 @@ export function AuthForm() {
           title: T.error,
           description: error.message || 'An unexpected error occurred.',
         });
-    } finally {
-        setIsSubmitting(false);
+       setIsSubmitting(false);
     }
   }
 
@@ -423,14 +426,24 @@ export function AuthForm() {
 
         let userToLogin;
 
-        if (!userSnapshot.empty) {
+        if (registrationData && registrationData.phoneNumber === phoneToVerify) {
+             if (userSnapshot.empty) {
+                const userRef = await addDoc(collection(firestore, "users"), registrationData);
+                userToLogin = { ...registrationData, id: userRef.id };
+                toast({ title: T.regSuccess, description: T.loginSuccessDesc });
+             } else {
+                 toast({ variant: 'destructive', title: 'Registration Failed', description: 'This phone number is already registered. Please log in.' });
+                 setShowOtpForm(false);
+                 setAuthMode('login');
+                 setPhoneToVerify(null);
+                 setRegistrationData(null);
+                 setIsSubmitting(false);
+                 return;
+             }
+        } else if (!userSnapshot.empty) {
             const userDoc = userSnapshot.docs[0];
             userToLogin = { ...userDoc.data(), id: userDoc.id };
             toast({ title: T.loginSuccess, description: T.loginSuccessDesc });
-        } else if (registrationData && registrationData.phoneNumber === phoneToVerify) {
-            const userRef = await addDoc(collection(firestore, "users"), registrationData);
-            userToLogin = { ...registrationData, id: userRef.id };
-            toast({ title: T.regSuccess, description: T.loginSuccessDesc });
         } else {
             toast({ variant: 'destructive', title: 'Login Failed', description: 'This phone number is not registered. Please register first.' });
             setShowOtpForm(false);
@@ -508,7 +521,7 @@ export function AuthForm() {
 
   return (
     <>
-    <div ref={recaptchaContainerRef}></div>
+    <div id="recaptcha-container"></div>
     <Card className="bg-transparent border-0 shadow-none">
       <CardHeader className="text-center p-0 mb-6">
         <CardTitle className="text-3xl font-bold text-card-foreground">Namma Raitha</CardTitle>
@@ -526,11 +539,11 @@ export function AuthForm() {
         
         {authMode === 'login' ? (
             activeTab === 'farmer' 
-                ? <FarmerLoginForm onSubmit={handleFarmerLogin} isSubmitting={isSubmitting} T={T} isReady={isRecaptchaReady} /> 
+                ? <FarmerLoginForm onSubmit={handleFarmerLogin} isSubmitting={isSubmitting} T={T} /> 
                 : <CompanyLoginForm onSubmit={handleCompanyLogin} isSubmitting={isSubmitting} T={T} />
         ) : (
             activeTab === 'farmer' 
-                ? <FarmerRegisterForm onSubmit={handleFarmerRegistration} isSubmitting={isSubmitting} T={T} isReady={isRecaptchaReady} />
+                ? <FarmerRegisterForm onSubmit={handleFarmerRegistration} isSubmitting={isSubmitting} T={T} />
                 : <CompanyRegisterForm onSubmit={handleCompanyRegistration} isSubmitting={isSubmitting} T={T} />
         )}
         
@@ -544,3 +557,5 @@ export function AuthForm() {
 }
 
     
+
+      
