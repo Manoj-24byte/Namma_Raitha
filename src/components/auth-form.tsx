@@ -237,34 +237,20 @@ export function AuthForm() {
     }
   }, [user, router]);
   
-  const setupRecaptcha = useCallback(() => {
-      if (!recaptchaContainerRef.current) return;
-      if (recaptchaVerifierRef.current) {
-          // If it already exists, make sure it's rendered.
-          recaptchaVerifierRef.current.render().catch(err => console.error("Recaptcha re-render error", err));
-          return recaptchaVerifierRef.current;
-      }
-      
+  useEffect(() => {
+    if (recaptchaContainerRef.current && !recaptchaVerifierRef.current) {
       const verifier = new RecaptchaVerifier(auth, recaptchaContainerRef.current, {
-          'size': 'invisible',
-          'callback': (response: any) => {
-              // reCAPTCHA solved, allow signInWithPhoneNumber.
-          },
+        'size': 'invisible',
+        'callback': () => {
+          // reCAPTCHA solved
+        },
+        'expired-callback': () => {
+          // Response expired. Ask user to solve reCAPTCHA again.
+        }
       });
       recaptchaVerifierRef.current = verifier;
-      return verifier;
-  }, []);
-
-  useEffect(() => {
-    // This effect ensures the reCAPTCHA is rendered when the component mounts
-    // and is visible (not in OTP mode).
-    if (!showOtpForm) {
-      const verifier = setupRecaptcha();
-      if(verifier) {
-        verifier.render().catch(err => console.error("Recaptcha render error", err));
-      }
     }
-  }, [showOtpForm, setupRecaptcha]);
+  }, []);
 
 
   const startResendCooldown = useCallback(() => {
