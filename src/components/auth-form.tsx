@@ -229,7 +229,15 @@ export function AuthForm() {
   
   // Setup reCAPTCHA
   useEffect(() => {
-    if (recaptchaVerifierRef.current) return;
+    // Do not initialize reCAPTCHA if we are in a loading state, as the container might not exist.
+    if (loading || user) {
+        return;
+    }
+
+    if (recaptchaVerifierRef.current) {
+        // If it already exists, don't re-initialize.
+        return;
+    }
 
     try {
         const verifier = new RecaptchaVerifier(auth, 'recaptcha-container', {
@@ -246,7 +254,7 @@ export function AuthForm() {
             description: 'Please refresh the page and try again.',
         });
     }
-  }, [auth, toast]);
+  }, [auth, toast, loading, user]);
 
 
   const startResendCooldown = useCallback(() => {
