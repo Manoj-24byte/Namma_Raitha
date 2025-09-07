@@ -235,17 +235,27 @@ export function AuthForm() {
     }
   }, [user, router]);
   
-  const setupRecaptcha = () => {
+  const setupRecaptcha = useCallback(() => {
     if (!recaptchaVerifierRef.current) {
-        recaptchaVerifierRef.current = new RecaptchaVerifier(auth, 'recaptcha-container', {
+        const verifier = new RecaptchaVerifier(auth, 'recaptcha-container', {
             'size': 'invisible',
             'callback': (response: any) => {
                 // reCAPTCHA solved, allow signInWithPhoneNumber.
             },
         });
+        recaptchaVerifierRef.current = verifier;
     }
     return recaptchaVerifierRef.current;
-  };
+  }, []);
+
+  useEffect(() => {
+    // This effect ensures the reCAPTCHA is rendered when the component mounts
+    // and is visible (not in OTP mode).
+    if (!showOtpForm) {
+      const verifier = setupRecaptcha();
+      verifier.render().catch(err => console.error("Recaptcha render error", err));
+    }
+  }, [showOtpForm, setupRecaptcha]);
 
   const startResendCooldown = useCallback(() => {
     setResendCooldown(true);
@@ -495,3 +505,5 @@ export function AuthForm() {
     </>
   );
 }
+
+    
