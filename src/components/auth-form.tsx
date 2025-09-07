@@ -40,10 +40,12 @@ const companyRegisterSchema = z.object({
 
 const farmerLoginSchema = z.object({
   phoneNumber: z.string().min(10, "A valid phone number is required.").refine(val => val.length > 0 && /^\d{10}$/.test(val), { message: "Phone number must be 10 digits." }),
+  password: z.string().length(12, "Aadhaar password must be 12 digits."),
 });
 
 const companyLoginSchema = z.object({
   email: z.string().email("Please enter a valid email."),
+  password: z.string().min(1, "Password is required"),
 });
 
 const otpSchema = z.object({
@@ -60,13 +62,16 @@ type OtpData = z.infer<typeof otpSchema>;
 const FarmerLoginForm = ({ onSubmit, isSubmitting, T }) => {
     const form = useForm<FarmerLoginData>({
         resolver: zodResolver(farmerLoginSchema),
-        defaultValues: { phoneNumber: '' },
+        defaultValues: { phoneNumber: '', password: '' },
     });
     return (
         <Form {...form}>
             <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4 pt-4">
                 <FormField control={form.control} name="phoneNumber" render={({ field }) => (
-                    <FormItem><FormLabel>{T.phone}</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>
+                    <FormItem><FormLabel>{T.phone}</FormLabel><FormControl><Input type="tel" {...field} /></FormControl><FormMessage /></FormItem>
+                )} />
+                <FormField control={form.control} name="password" render={({ field }) => (
+                    <FormItem><FormLabel>Password (Aadhaar Number)</FormLabel><FormControl><Input type="password" {...field} /></FormControl><FormMessage /></FormItem>
                 )} />
                 <Button type="submit" className="w-full mt-4" disabled={isSubmitting}>
                     {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
@@ -80,13 +85,16 @@ const FarmerLoginForm = ({ onSubmit, isSubmitting, T }) => {
 const CompanyLoginForm = ({ onSubmit, isSubmitting, T }) => {
     const form = useForm<CompanyLoginData>({
         resolver: zodResolver(companyLoginSchema),
-        defaultValues: { email: '' },
+        defaultValues: { email: '', password: '' },
     });
     return (
         <Form {...form}>
             <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4 pt-4">
                 <FormField control={form.control} name="email" render={({ field }) => (
                     <FormItem><FormLabel>{T.email}</FormLabel><FormControl><Input type="email" {...field} /></FormControl><FormMessage /></FormItem>
+                )} />
+                 <FormField control={form.control} name="password" render={({ field }) => (
+                    <FormItem><FormLabel>{T.password}</FormLabel><FormControl><Input type="password" {...field} /></FormControl><FormMessage /></FormItem>
                 )} />
                 <Button type="submit" className="w-full mt-4" disabled={isSubmitting}>
                     {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
@@ -234,8 +242,7 @@ export function AuthForm() {
 
   useEffect(() => {
     // Only setup reCAPTCHA if we are in the farmer registration mode
-    if (authMode === 'register' && activeTab === 'farmer') {
-      if (!recaptchaVerifierRef.current) {
+    if (authMode === 'register' && activeTab === 'farmer' && !recaptchaVerifierRef.current) {
         const verifier = new RecaptchaVerifier(auth, 'recaptcha-container', {
           'size': 'invisible',
           'callback': () => {
@@ -265,7 +272,6 @@ export function AuthForm() {
           });
           setIsRecaptchaReady(false);
         });
-      }
     }
 
     // Cleanup function to run when the dependencies change or component unmounts
@@ -396,9 +402,17 @@ export function AuthForm() {
         let q;
 
         if ('phoneNumber' in data) { // Farmer login
-            q = query(usersRef, where("phoneNumber", "==", data.phoneNumber), where("role", "==", "farmer"));
+            q = query(usersRef, 
+                where("phoneNumber", "==", data.phoneNumber), 
+                where("aadhaarNumber", "==", data.password),
+                where("role", "==", "farmer")
+            );
         } else { // Company login
-            q = query(usersRef, where("email", "==", (data as CompanyLoginData).email), where("role", "==", "company"));
+            q = query(usersRef, 
+                where("email", "==", data.email),
+                where("password", "==", data.password),
+                where("role", "==", "company")
+            );
         }
 
         const querySnapshot = await getDocs(q);
@@ -533,5 +547,3 @@ export function AuthForm() {
     </>
   );
 }
-
-    
