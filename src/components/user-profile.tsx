@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -20,6 +21,7 @@ import { useToast } from '@/hooks/use-toast';
 import { useTheme } from 'next-themes';
 import { useLanguage } from '@/context/language-context';
 import { useAuth } from '@/context/auth-context';
+import { updateUserAction } from '@/app/actions';
 
 
 const farmerEditSchema = z.object({
@@ -67,13 +69,24 @@ export function UserProfile() {
     }, [user, form]);
 
 
-    const handleUpdateProfile = (data: any) => {
-        updateUser(data);
-        setIsDialogOpen(false);
-        toast({
-            title: 'Profile Updated',
-            description: 'Your profile information has been successfully updated.',
-        });
+    const handleUpdateProfile = async (data: any) => {
+        if (!user) return;
+        const result = await updateUserAction(user.id, data);
+
+        if (result.success && result.data) {
+            updateUser(result.data); // Update context/local storage
+            setIsDialogOpen(false);
+            toast({
+                title: 'Profile Updated',
+                description: 'Your profile information has been successfully updated.',
+            });
+        } else {
+             toast({
+                variant: 'destructive',
+                title: 'Update Failed',
+                description: result.error || 'Could not update your profile.',
+            });
+        }
     }
 
     if (loading || !user) {
@@ -141,10 +154,10 @@ export function UserProfile() {
       <div className="flex flex-col sm:flex-row items-center gap-6">
         <Avatar className="h-24 w-24">
           <AvatarImage src={user.avatar} alt={user.name} />
-          <AvatarFallback>{user.name.charAt(0)}</AvatarFallback>
+          <AvatarFallback>{(user.name || user.companyName)?.charAt(0)}</AvatarFallback>
         </Avatar>
         <div className="text-center sm:text-left">
-          <h1 className="text-3xl font-bold">{user.name}</h1>
+          <h1 className="text-3xl font-bold">{user.name || user.companyName}</h1>
           <p className="text-muted-foreground capitalize flex items-center gap-2">
             {user.role === 'farmer' ? <User className="h-4 w-4" /> : <Building className="h-4 w-4" />}
             {user.role}
@@ -199,12 +212,18 @@ export function UserProfile() {
                     <Label className="text-xs text-muted-foreground">
                         {user.role === 'farmer' ? 'Full Name' : 'Company Name'}
                     </Label>
-                    <p>{user.name}</p>
+                    <p>{user.name || user.companyName}</p>
                 </div>
                 {user.email && (
                      <div>
                         <Label className="text-xs text-muted-foreground">Email</Label>
                         <p>{user.email}</p>
+                    </div>
+                )}
+                 {user.phoneNumber && (
+                     <div>
+                        <Label className="text-xs text-muted-foreground">Phone</Label>
+                        <p>{user.phoneNumber}</p>
                     </div>
                 )}
                 {user.address && user.city && (
@@ -290,3 +309,4 @@ export function UserProfile() {
     </div>
   );
 }
+

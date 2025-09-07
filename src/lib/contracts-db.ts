@@ -1,5 +1,10 @@
 
+'use server';
 
+import { collection, getDocs, query, where, addDoc, doc, updateDoc, orderBy, serverTimestamp } from 'firebase/firestore';
+import { firestore } from './firebase';
+
+// Interfaces remain the same
 export interface Contract {
   id: string;
   companyId: string;
@@ -13,6 +18,7 @@ export interface Contract {
   agreedRatePerKg: number;
   expectedYieldKg: number;
   status: 'Pending' | 'Active' | 'Completed' | 'Rejected';
+  createdAt: any;
 }
 
 export interface Farmer {
@@ -24,7 +30,7 @@ export interface Farmer {
 export interface FarmerUpdate {
   id: string;
   contractId: string;
-  timestamp: string;
+  timestamp: any;
   fertilizerUsed: string;
   pesticideUsed: string;
   notes: string;
@@ -34,7 +40,7 @@ export interface FarmerUpdate {
 export interface CompanyGuideline {
     id: string;
     contractId: string;
-    guidelineTimestamp: string;
+    guidelineTimestamp: any;
     message: string;
     instructionType: 'Fertilizer Reminder' | 'Pest Control' | 'Harvest Notice' | 'General';
 }
@@ -46,110 +52,87 @@ export interface Company {
     logoUrl: string;
 }
 
+// Collection references
+const contractsCollection = collection(firestore, 'contracts');
+const usersCollection = collection(firestore, 'users');
 
-// Mock Data
-export const mockCompanies: Company[] = [
-    {
-        id: 'company-a',
-        name: 'FreshProduce Inc.',
-        description: 'Specializing in fresh vegetables and fruits for urban markets. We prioritize quality and sustainable farming practices.',
-        logoUrl: 'https://picsum.photos/seed/logoA/200'
-    },
-    {
-        id: 'company-b',
-        name: 'AgriCorp',
-        description: 'A leading supplier of grains and staples. We work with large-scale farms to ensure food security.',
-        logoUrl: 'https://picsum.photos/seed/logoB/200'
-    },
-    {
-        id: 'company-c',
-        name: 'Organic Roots',
-        description: 'Dedicated to 100% organic farming. We partner with farmers who share our passion for natural agriculture.',
-        logoUrl: 'https://picsum.photos/seed/logoC/200'
-    }
-];
-
-export const mockFarmers: Farmer[] = [];
-
-
-export let mockContracts: Contract[] = [];
-
-
-export const mockFarmerUpdates: FarmerUpdate[] = [];
-
-export const mockCompanyGuidelines: CompanyGuideline[] = [];
-
-
-// Mock API functions
+// Firestore-backed API functions
 export const fetchCompanies = async (): Promise<Company[]> => {
-    await new Promise(resolve => setTimeout(resolve, 300));
-    return mockCompanies;
-}
+    const q = query(usersCollection, where('role', '==', 'company'));
+    const snapshot = await getDocs(q);
+    return snapshot.docs.map(doc => ({
+        id: doc.id,
+        name: doc.data().companyName,
+        description: doc.data().description || 'A leading agricultural company.',
+        logoUrl: doc.data().avatarUrl || `https://picsum.photos/seed/${doc.id}/200`,
+    }));
+};
 
 export const fetchFarmers = async (): Promise<Farmer[]> => {
-    await new Promise(resolve => setTimeout(resolve, 300));
-    return mockFarmers;
-}
+    const q = query(usersCollection, where('role', '==', 'farmer'));
+    const snapshot = await getDocs(q);
+    return snapshot.docs.map(doc => ({
+        id: doc.id,
+        name: doc.data().name,
+        location: `${doc.data().city}, ${doc.data().state}`,
+    }));
+};
 
 export const fetchContractsForUser = async (userId: string, userType: 'farmer' | 'company'): Promise<Contract[]> => {
-  await new Promise(resolve => setTimeout(resolve, 500));
-  if (userType === 'farmer') {
-    return mockContracts.filter(c => c.farmerId === userId);
-  } else if (userType === 'company') {
-    return mockContracts.filter(c => c.companyId === userId);
-  }
-  return [];
+  const field = userType === 'farmer' ? 'farmerId' : 'companyId';
+  const q = query(contractsCollection, where(field, '==', userId), orderBy('createdAt', 'desc'));
+  const snapshot = await getDocs(q);
+  return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Contract));
 };
 
 export const fetchFarmerUpdates = async (contractId: string): Promise<FarmerUpdate[]> => {
-    await new Promise(resolve => setTimeout(resolve, 500));
-    return mockFarmerUpdates.filter(u => u.contractId === contractId).sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
+    const updatesCollection = collection(firestore, 'contracts', contractId, 'farmerUpdates');
+    const q = query(updatesCollection, orderBy('timestamp', 'desc'));
+    const snapshot = await getDocs(q);
+    return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as FarmerUpdate));
 };
 
 export const fetchCompanyGuidelines = async (contractId: string): Promise<CompanyGuideline[]> => {
-    await new Promise(resolve => setTimeout(resolve, 500));
-    return mockCompanyGuidelines.filter(g => g.contractId === contractId).sort((a, b) => new Date(b.guidelineTimestamp).getTime() - new Date(a.guidelineTimestamp).getTime());
+    const guidelinesCollection = collection(firestore, 'contracts', contractId, 'companyGuidelines');
+    const q = query(guidelinesCollection, orderBy('guidelineTimestamp', 'desc'));
+    const snapshot = await getDocs(q);
+    return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as CompanyGuideline));
 }
 
-export const addFarmerUpdate = async (update: Omit<FarmerUpdate, 'id' | 'timestamp'>): Promise<FarmerUpdate> => {
-    await new Promise(resolve => setTimeout(resolve, 500));
-    const newUpdate: FarmerUpdate = {
+export const addFarmerUpdate = async (contractId: string, update: Omit<FarmerUpdate, 'id' | 'timestamp' | 'contractId'>): Promise<FarmerUpdate> => {
+    const updatesCollection = collection(firestore, 'contracts', contractId, 'farmerUpdates');
+    const newUpdate = {
         ...update,
-        id: `update-${Date.now()}`,
-        timestamp: new Date().toISOString(),
-    };
-    mockFarmerUpdates.push(newUpdate);
-    return newUpdate;
+        contractId,
+        timestamp: serverTimestamp(),
+    }
+    const docRef = await addDoc(updatesCollection, newUpdate);
+    return { ...newUpdate, id: docRef.id } as FarmerUpdate;
 };
 
-export const addCompanyGuideline = async (guideline: Omit<CompanyGuideline, 'id' | 'guidelineTimestamp'>): Promise<CompanyGuideline> => {
-    await new Promise(resolve => setTimeout(resolve, 500));
-    const newGuideline: CompanyGuideline = {
+export const addCompanyGuideline = async (contractId: string, guideline: Omit<CompanyGuideline, 'id' | 'guidelineTimestamp' | 'contractId'>): Promise<CompanyGuideline> => {
+    const guidelinesCollection = collection(firestore, 'contracts', contractId, 'companyGuidelines');
+     const newGuideline = {
         ...guideline,
-        id: `guide-${Date.now()}`,
-        guidelineTimestamp: new Date().toISOString(),
-    };
-    mockCompanyGuidelines.push(newGuideline);
-    return newGuideline;
+        contractId,
+        guidelineTimestamp: serverTimestamp(),
+    }
+    const docRef = await addDoc(guidelinesCollection, newGuideline);
+    return { ...newGuideline, id: docRef.id } as CompanyGuideline;
 }
 
-export const createContract = async (contract: Omit<Contract, 'id' | 'status'>): Promise<Contract> => {
-    await new Promise(resolve => setTimeout(resolve, 500));
-    const newContract: Contract = {
-        ...contract,
-        id: `contract-${Date.now()}`,
-        status: 'Pending',
+export const createContract = async (contractData: Omit<Contract, 'id' | 'status' | 'createdAt'>): Promise<Contract> => {
+    const newContract = {
+      ...contractData,
+      status: 'Pending' as const,
+      createdAt: serverTimestamp(),
     };
-    mockContracts.push(newContract);
-    return newContract;
+    const docRef = await addDoc(contractsCollection, newContract);
+    return { id: docRef.id, ...newContract } as Contract;
 }
 
 export const updateContractStatus = async (contractId: string, status: Contract['status']): Promise<Contract> => {
-    await new Promise(resolve => setTimeout(resolve, 300));
-    const contractIndex = mockContracts.findIndex(c => c.id === contractId);
-    if (contractIndex === -1) {
-        throw new Error("Contract not found");
-    }
-    mockContracts[contractIndex].status = status;
-    return mockContracts[contractIndex];
+    const contractRef = doc(firestore, 'contracts', contractId);
+    await updateDoc(contractRef, { status });
+    return { id: contractId, status } as Partial<Contract> as Contract;
 }

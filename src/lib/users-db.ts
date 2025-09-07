@@ -1,6 +1,8 @@
 
 
-import { collection, getDocs, query, where, addDoc } from 'firebase/firestore';
+'use server';
+
+import { collection, getDocs, query, where, addDoc, doc, getDoc, setDoc, updateDoc } from 'firebase/firestore';
 import { firestore } from './firebase';
 
 export interface User {
@@ -9,78 +11,65 @@ export interface User {
     [key: string]: any;
 }
 
+const usersCollection = collection(firestore, 'users');
 
-export let mockDbUsers: User[] = [
-    {
-        id: 'company-a',
-        role: 'company',
-        companyName: 'FreshProduce Inc.',
-        name: 'FreshProduce Inc.',
-        email: 'contact@freshproduce.com',
-        city: 'Pune',
-        state: 'Maharashtra',
-    },
-     {
-        id: 'company-b',
-        role: 'company',
-        companyName: 'AgriCorp',
-        name: 'AgriCorp',
-        email: 'info@agricorp.com',
-        city: 'Bengaluru',
-        state: 'Karnataka',
-    }
-]
-
+// Re-enabled Firestore for a persistent backend.
 
 export const fetchAllUsers = async (): Promise<User[]> => {
-    // NOTE: This is now using mock data for stability.
-    // To re-enable Firestore, uncomment the code below and comment out the mock return.
-    await new Promise(resolve => setTimeout(resolve, 100));
-    return mockDbUsers;
-
-    /*
     try {
-        const usersCollection = collection(firestore, 'users');
         const snapshot = await getDocs(usersCollection);
-        
         if (snapshot.empty) {
             return [];
         }
-        
         const users: User[] = snapshot.docs.map(doc => ({
             id: doc.id,
             ...doc.data()
         } as User));
-
         return users;
     } catch (error) {
         console.error("Error fetching users from Firestore:", error);
-        return []; // Return empty array on error
+        return [];
     }
-    */
 }
 
 export const findUserByPhone = async (phoneNumber: string): Promise<User | null> => {
-     await new Promise(resolve => setTimeout(resolve, 100));
-     const user = mockDbUsers.find(u => u.phoneNumber === phoneNumber);
-     return user || null;
+    const q = query(usersCollection, where('phoneNumber', '==', phoneNumber));
+    const snapshot = await getDocs(q);
+    if (snapshot.empty) {
+        return null;
+    }
+    const userDoc = snapshot.docs[0];
+    return { id: userDoc.id, ...userDoc.data() } as User;
 }
 
 export const findUserByAadhaar = async (aadhaarNumber: string): Promise<User | null> => {
-    await new Promise(resolve => setTimeout(resolve, 100));
-    const user = mockDbUsers.find(u => u.aadhaarNumber === aadhaarNumber);
-    return user || null;
+     const q = query(usersCollection, where('aadhaarNumber', '==', aadhaarNumber));
+    const snapshot = await getDocs(q);
+    if (snapshot.empty) {
+        return null;
+    }
+    const userDoc = snapshot.docs[0];
+    return { id: userDoc.id, ...userDoc.data() } as User;
 }
 
 export const findUserByEmail = async (email: string): Promise<User | null> => {
-    await new Promise(resolve => setTimeout(resolve, 100));
-    const user = mockDbUsers.find(u => u.email === email);
-    return user || null;
+    const q = query(usersCollection, where('email', '==', email));
+    const snapshot = await getDocs(q);
+    if (snapshot.empty) {
+        return null;
+    }
+    const userDoc = snapshot.docs[0];
+    return { id: userDoc.id, ...userDoc.data() } as User;
 }
 
 export const addUser = async (userData: Omit<User, 'id'>): Promise<User> => {
-    await new Promise(resolve => setTimeout(resolve, 100));
-    const newUser: User = { ...userData, id: `user-${Date.now()}` };
-    mockDbUsers.push(newUser);
-    return newUser;
+    const docRef = await addDoc(usersCollection, userData);
+    return { id: docRef.id, ...userData } as User;
 }
+
+export const updateUserInDb = async (userId: string, userData: Partial<User>): Promise<User> => {
+    const userRef = doc(firestore, 'users', userId);
+    await updateDoc(userRef, userData);
+    const updatedDoc = await getDoc(userRef);
+    return { id: updatedDoc.id, ...updatedDoc.data() } as User;
+};

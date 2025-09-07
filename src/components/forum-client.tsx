@@ -1,10 +1,11 @@
 
+
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Button } from './ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from './ui/card';
-import { PlusCircle } from 'lucide-react';
+import { PlusCircle, Loader2 } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from './ui/dialog';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -14,28 +15,39 @@ import { Input } from './ui/input';
 import { Textarea } from './ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
 import { useLanguage } from '@/context/language-context';
+import { useAuth } from '@/context/auth-context';
+import { collection, addDoc, getDocs, query, orderBy, serverTimestamp } from 'firebase/firestore';
+import { firestore } from '@/lib/firebase';
+import { useToast } from '@/hooks/use-toast';
+import { Skeleton } from './ui/skeleton';
 
-// Mock data for forum posts
-const mockPosts = [
-  {
-    postId: '1',
-    authorName: 'Ramesh',
-    topic: 'Pest Control',
-    title: 'How to deal with whiteflies?',
-    content: 'My tomato plants are infested with whiteflies. Any organic solutions?',
-    timestamp: new Date(),
-    likes: [],
-  },
-  {
-    postId: '2',
-    authorName: 'Sita',
-    topic: 'Fertilizer Advice',
-    title: 'Best fertilizer for maize?',
-    content: 'Looking for advice on the best NPK ratio for maize during the flowering stage.',
-    timestamp: new Date(Date.now() - 86400000), // 1 day ago
-    likes: ['uid1', 'uid2'],
-  },
-];
+const postsCollection = collection(firestore, 'forumPosts');
+
+const getPosts = async () => {
+    const q = query(postsCollection, orderBy('timestamp', 'desc'));
+    const snapshot = await getDocs(q);
+    return snapshot.docs.map(doc => ({ ...doc.data(), postId: doc.id })) as ForumPost[];
+};
+
+const addPostToDb = async (postData: Omit<ForumPost, 'postId' | 'timestamp' | 'likes'>) => {
+    const docRef = await addDoc(postsCollection, {
+        ...postData,
+        likes: [],
+        timestamp: serverTimestamp(),
+    });
+    return docRef.id;
+};
+
+type ForumPost = {
+  postId: string;
+  authorId: string;
+  authorName: string;
+  topic: string;
+  title: string;
+  content: string;
+  timestamp: any;
+  likes: string[];
+}
 
 const postSchema = z.object({
   topic: z.string().min(1, 'Topic is required'),
@@ -44,10 +56,24 @@ const postSchema = z.object({
 });
 
 export function ForumClient() {
-  const [posts, setPosts] = useState(mockPosts);
+  const [posts, setPosts] = useState<ForumPost[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const { getUiText } = useLanguage();
+  const { user } = useAuth();
+  const { toast } = useToast();
   const T = getUiText().forum;
+
+  const fetchPosts = async () => {
+    setIsLoading(true);
+    const dbPosts = await getPosts();
+    setPosts(dbPosts);
+    setIsLoading(false);
+  }
+
+  useEffect(() => {
+    fetchPosts();
+  }, []);
 
   const form = useForm<z.infer<typeof postSchema>>({
     resolver: zodResolver(postSchema),
@@ -58,20 +84,25 @@ export function ForumClient() {
     },
   });
 
-  function onSubmit(values: z.infer<typeof postSchema>) {
-    console.log(values);
-    // Here you would typically call a server action to create the post
-    // For now, we'll just add it to our mock data
-    const newPost = {
-      ...values,
-      postId: String(Date.now()),
-      authorName: 'Current User', // Replace with actual user name
-      timestamp: new Date(),
-      likes: [],
-    };
-    setPosts([newPost, ...posts]);
-    form.reset();
-    setIsDialogOpen(false);
+  async function onSubmit(values: z.infer<typeof postSchema>) {
+    if (!user) {
+        toast({ variant: 'destructive', title: 'Error', description: 'You must be logged in to create a post.' });
+        return;
+    }
+    
+    try {
+        await addPostToDb({
+            ...values,
+            authorId: user.id,
+            authorName: user.name || user.companyName,
+        });
+        toast({ title: 'Post Created', description: 'Your post has been added to the forum.' });
+        form.reset();
+        setIsDialogOpen(false);
+        fetchPosts(); // Refresh posts
+    } catch(e) {
+        toast({ variant: 'destructive', title: 'Error', description: 'Could not create post. Please try again.' });
+    }
   }
 
   return (
@@ -143,32 +174,42 @@ export function ForumClient() {
                     </FormItem>
                   )}
                 />
-                <Button type="submit">{T.submitPost}</Button>
+                <Button type="submit" disabled={form.formState.isSubmitting}>
+                   {form.formState.isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                   {T.submitPost}
+                </Button>
               </form>
             </Form>
           </DialogContent>
         </Dialog>
       </div>
 
-      <div className="grid gap-6">
-        {posts.map((post) => (
-          <Card key={post.postId}>
-            <CardHeader>
-              <CardTitle>{post.title}</CardTitle>
-              <CardDescription>
-                {T.postedBy(post.authorName, post.topic)} - {post.timestamp.toLocaleDateString()}
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <p className="line-clamp-3">{post.content}</p>
-            </CardContent>
-            <CardFooter className="flex justify-between">
-              <Button variant="ghost">{post.likes.length} {T.likes}</Button>
-              <Button>{T.viewPost}</Button>
-            </CardFooter>
-          </Card>
-        ))}
-      </div>
+        {isLoading ? (
+            <div className="grid gap-6">
+                {Array.from({length: 3}).map((_, i) => <Skeleton key={i} className="h-48 w-full" />)}
+            </div>
+        ) : (
+             <div className="grid gap-6">
+                {posts.map((post) => (
+                <Card key={post.postId}>
+                    <CardHeader>
+                    <CardTitle>{post.title}</CardTitle>
+                    <CardDescription>
+                        {T.postedBy(post.authorName, post.topic)} - {new Date(post.timestamp?.toDate()).toLocaleDateString()}
+                    </CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                    <p className="line-clamp-3">{post.content}</p>
+                    </CardContent>
+                    <CardFooter className="flex justify-between">
+                    <Button variant="ghost">{post.likes.length} {T.likes}</Button>
+                    <Button>{T.viewPost}</Button>
+                    </CardFooter>
+                </Card>
+                ))}
+            </div>
+        )}
+
     </div>
   );
 }

@@ -1,7 +1,8 @@
 
+
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import Image from 'next/image';
 import { Button } from './ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from './ui/card';
@@ -18,69 +19,45 @@ import { useToast } from '@/hooks/use-toast';
 import { PlusCircle, Loader2, Phone, MessageSquare } from 'lucide-react';
 import { Textarea } from './ui/textarea';
 import { useAuth } from '@/context/auth-context';
+import { collection, addDoc, getDocs, query, orderBy } from 'firebase/firestore';
+import { firestore } from '@/lib/firebase';
+import { Skeleton } from './ui/skeleton';
+
+
+const listingsCollection = collection(firestore, 'listings');
+
+const getListings = async () => {
+    const q = query(listingsCollection, orderBy('dateAdded', 'desc'));
+    const snapshot = await getDocs(q);
+    return snapshot.docs.map(doc => ({ ...doc.data(), listingId: doc.id })) as Listing[];
+}
+
+const addListingToDb = async (listingData: Omit<Listing, 'listingId' | 'dateAdded'>) => {
+    const docRef = await addDoc(listingsCollection, {
+        ...listingData,
+        dateAdded: new Date().toISOString().split('T')[0],
+    });
+    return docRef.id;
+}
 
 
 // Mock data for marketplace listings
-const mockListings = [
-  {
-    listingId: '1',
-    sellerId: 'farmer-1',
-    sellerName: 'Ramesh Kumar',
-    contactNumber: '+919876543210',
-    dateAdded: '2024-07-28',
-    productName: 'Fresh Tomatoes',
-    productType: 'Crops',
-    quantityAvailable: '50 kg',
-    unitPrice: '₹30/kg',
-    description: 'Organically grown, juicy tomatoes.',
-    imageURL: 'https://picsum.photos/seed/tomato/600/400',
-    dataAiHint: 'fresh tomatoes',
-  },
-  {
-    listingId: '2',
-    sellerId: 'farmer-2',
-    sellerName: 'Sita Devi',
-    contactNumber: '+919876543211',
-    dateAdded: '2024-07-27',
-    productName: 'Hybrid Maize Seeds',
-    productType: 'Seeds',
-    quantityAvailable: '100 kg',
-    unitPrice: '₹550/kg',
-    description: 'High-yield hybrid maize seeds, resistant to common diseases.',
-    imageURL: 'https://picsum.photos/seed/maize/600/400',
-    dataAiHint: 'maize seeds',
-  },
-  {
-    listingId: '3',
-    sellerId: 'farmer-3',
-    sellerName: 'Anand Patel',
-    contactNumber: '+919876543212',
-    dateAdded: '2024-07-26',
-    productName: 'Organic Compost',
-    productType: 'Fertilizers',
-    quantityAvailable: '500 kg',
-    unitPrice: '₹10/kg',
-    description: 'Rich organic compost to boost your soil health.',
-    imageURL: 'https://picsum.photos/seed/compost/600/400',
-    dataAiHint: 'organic compost',
-  },
-  {
-    listingId: '4',
-    sellerId: 'farmer-4',
-    sellerName: 'Priya Singh',
-    contactNumber: '+919876543213',
-    dateAdded: '2024-07-25',
-    productName: 'Manual Power Sprayer',
-    productType: 'Equipment',
-    quantityAvailable: '5 units',
-    unitPrice: '₹2500/unit',
-    description: 'Durable 16L manual sprayer for all your farming needs.',
-    imageURL: 'https://picsum.photos/seed/sprayer/600/400',
-    dataAiHint: 'farming sprayer',
-  }
-];
+const mockListings: Listing[] = [];
 
-type Listing = typeof mockListings[0];
+type Listing = {
+    listingId: string;
+    sellerId: string;
+    sellerName: string;
+    contactNumber: string;
+    dateAdded: string;
+    productName: string;
+    productType: 'Crops' | 'Seeds' | 'Fertilizers' | 'Equipment';
+    quantityAvailable: string;
+    unitPrice: string;
+    description: string;
+    imageURL: string;
+    dataAiHint: string;
+};
 
 const listingSchema = z.object({
     productName: z.string().min(3, "Product name is required"),
@@ -95,7 +72,8 @@ type ListingFormData = z.infer<typeof listingSchema>;
 
 
 export function MarketplaceClient() {
-  const [listings, setListings] = useState(mockListings);
+  const [listings, setListings] = useState<Listing[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [productType, setProductType] = useState('All');
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
@@ -118,6 +96,17 @@ export function MarketplaceClient() {
     }
   });
 
+  const fetchListings = async () => {
+    setIsLoading(true);
+    const dbListings = await getListings();
+    setListings(dbListings);
+    setIsLoading(false);
+  }
+
+  useEffect(() => {
+    fetchListings();
+  }, []);
+
   const filteredListings = listings
     .filter(listing => productType === 'All' || listing.productType === productType)
     .filter(listing => listing.productName.toLowerCase().includes(searchQuery.toLowerCase()));
@@ -127,28 +116,40 @@ export function MarketplaceClient() {
     setIsContactDialogOpen(true);
   };
   
-  const handleAddListing = (data: ListingFormData) => {
+  const handleAddListing = async (data: ListingFormData) => {
     if (!user) {
         toast({ variant: 'destructive', title: 'Error', description: 'You must be logged in to create a listing.'});
         return;
     }
-    const newListing = {
-        ...data,
-        listingId: `listing-${Date.now()}`,
+    const newListingData = {
         sellerId: user.id,
-        sellerName: user.name,
-        contactNumber: user.phoneNumber,
-        dateAdded: new Date().toISOString().split('T')[0],
+        sellerName: user.name || user.companyName,
+        contactNumber: user.phoneNumber || user.email,
+        productName: data.productName,
+        productType: data.productType,
+        quantityAvailable: data.quantityAvailable,
+        unitPrice: data.unitPrice,
+        description: data.description,
         imageURL: data.imageURL || 'https://picsum.photos/seed/placeholder/600/400',
         dataAiHint: data.productName.toLowerCase(),
     };
-    setListings(prev => [newListing, ...prev]);
-    toast({
-        title: "Listing Created!",
-        description: `${data.productName} has been successfully listed in the marketplace.`,
-    });
-    form.reset();
-    setIsCreateDialogOpen(false);
+
+    try {
+        await addListingToDb(newListingData as any);
+        toast({
+            title: "Listing Created!",
+            description: `${data.productName} has been successfully listed in the marketplace.`,
+        });
+        form.reset();
+        setIsCreateDialogOpen(false);
+        fetchListings(); // Refresh listings
+    } catch(e) {
+         toast({
+            variant: 'destructive',
+            title: 'Error',
+            description: 'Could not create the listing. Please try again.',
+        });
+    }
   }
 
  const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -261,38 +262,45 @@ export function MarketplaceClient() {
         </Dialog>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        {filteredListings.map((listing) => (
-          <Card key={listing.listingId} className="flex flex-col">
-            <CardHeader className="p-0">
-              <div className="relative w-full h-48">
-                <Image
-                  src={listing.imageURL}
-                  alt={listing.productName}
-                  fill
-                  className="object-cover rounded-t-lg"
-                  data-ai-hint={listing.dataAiHint}
-                />
-              </div>
-              <div className="p-4">
-                <CardTitle className="text-lg">{listing.productName}</CardTitle>
-                <Badge variant="secondary">{listing.productType}</Badge>
-              </div>
-            </CardHeader>
-            <CardContent className="flex-grow p-4 pt-0">
-              <p className="text-sm text-muted-foreground">{listing.description}</p>
-              <div className="mt-2 text-sm">
-                <strong>{T.available}:</strong> {listing.quantityAvailable}
-              </div>
-            </CardContent>
-            <CardFooter className="p-4 pt-0 flex justify-between items-center mt-auto">
-              <p className="text-xl font-bold text-primary">{listing.unitPrice}</p>
-              <Button onClick={() => handleContactSellerClick(listing)}>{T.contactSeller}</Button>
-            </CardFooter>
-          </Card>
-        ))}
-      </div>
-       {filteredListings.length === 0 && (
+      {isLoading ? (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {Array.from({length: 3}).map((_, i) => <Skeleton key={i} className="h-96 w-full" />)}
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {filteredListings.map((listing) => (
+            <Card key={listing.listingId} className="flex flex-col">
+                <CardHeader className="p-0">
+                <div className="relative w-full h-48">
+                    <Image
+                    src={listing.imageURL}
+                    alt={listing.productName}
+                    fill
+                    className="object-cover rounded-t-lg"
+                    data-ai-hint={listing.dataAiHint}
+                    />
+                </div>
+                <div className="p-4">
+                    <CardTitle className="text-lg">{listing.productName}</CardTitle>
+                    <Badge variant="secondary">{listing.productType}</Badge>
+                </div>
+                </CardHeader>
+                <CardContent className="flex-grow p-4 pt-0">
+                <p className="text-sm text-muted-foreground">{listing.description}</p>
+                <div className="mt-2 text-sm">
+                    <strong>{T.available}:</strong> {listing.quantityAvailable}
+                </div>
+                </CardContent>
+                <CardFooter className="p-4 pt-0 flex justify-between items-center mt-auto">
+                <p className="text-xl font-bold text-primary">{listing.unitPrice}</p>
+                <Button onClick={() => handleContactSellerClick(listing)}>{T.contactSeller}</Button>
+                </CardFooter>
+            </Card>
+            ))}
+        </div>
+       )}
+
+       {filteredListings.length === 0 && !isLoading && (
           <div className="text-center text-muted-foreground py-8 col-span-full">
             <p>No products found matching your criteria.</p>
           </div>
@@ -344,3 +352,4 @@ export function MarketplaceClient() {
     </div>
   );
 }
+

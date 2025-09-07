@@ -1,7 +1,8 @@
 
+
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { Avatar, AvatarFallback, AvatarImage } from './ui/avatar';
 import { Input } from './ui/input';
 import { Button } from './ui/button';
@@ -13,21 +14,16 @@ import { getUsersAction } from '@/app/actions';
 import { useAuth } from '@/context/auth-context';
 import type { User } from '@/lib/users-db';
 import { Badge } from './ui/badge';
+import { firestore } from '@/lib/firebase';
+import { collection, addDoc, query, where, onSnapshot, orderBy, serverTimestamp, doc, getDoc } from 'firebase/firestore';
 
-const mockMessages = {
-  'user-1': [
-    { senderId: 'user-1', content: 'Hi, I am interested in your tomatoes.', timestamp: new Date(Date.now() - 7200000) },
-    { senderId: 'user-2', content: 'Hello! I have 50kg available.', timestamp: new Date(Date.now() - 7100000) },
-  ],
-  'user-3': [
-     { senderId: 'user-2', content: 'Is the sprayer still available?', timestamp: new Date(Date.now() - 86400000 * 2) },
-  ]
-};
 
 type Message = {
+    chatId: string;
     senderId: string;
+    receiverId: string;
     content: string;
-    timestamp: Date;
+    timestamp: any;
 }
 
 export function ChatClient() {
@@ -36,9 +32,12 @@ export function ChatClient() {
   const [messages, setMessages] = useState<Message[]>([]);
   const [newMessage, setNewMessage] = useState('');
   const [isLoading, setIsLoading] = useState(true);
+  const [isChatLoading, setIsChatLoading] = useState(false);
   const { user: currentUser } = useAuth();
   const { getUiText } = useLanguage();
   const T = getUiText();
+  const [currentChatId, setCurrentChatId] = useState<string | null>(null);
+
 
   useEffect(() => {
     const fetchUsers = async () => {
@@ -47,9 +46,6 @@ export function ChatClient() {
         if (res.success && res.data) {
             const otherUsers = res.data.filter(u => u.id !== currentUser?.id);
             setUsers(otherUsers);
-            if (otherUsers.length > 0) {
-                handleSelectChat(otherUsers[0]);
-            }
         }
         setIsLoading(false);
     }
@@ -58,23 +54,44 @@ export function ChatClient() {
     }
   }, [currentUser]);
 
+  useEffect(() => {
+    if (!currentChatId) return;
+    
+    setIsChatLoading(true);
+    const messagesRef = collection(firestore, 'chats', currentChatId, 'messages');
+    const q = query(messagesRef, orderBy('timestamp'));
+
+    const unsubscribe = onSnapshot(q, (querySnapshot) => {
+        const msgs = querySnapshot.docs.map(doc => doc.data() as Message);
+        setMessages(msgs);
+        setIsChatLoading(false);
+    });
+
+    return () => unsubscribe();
+  }, [currentChatId]);
+
   const handleSelectChat = (user: User) => {
+    if (!currentUser) return;
     setSelectedUser(user);
-    // Use mock messages for now, or fetch real messages if implemented
-    setMessages(mockMessages[user.id] || []);
+    // Create a consistent chat ID
+    const chatId = [currentUser.id, user.id].sort().join('_');
+    setCurrentChatId(chatId);
   };
 
-  const handleSendMessage = (e) => {
+  const handleSendMessage = async (e) => {
     e.preventDefault();
-    if (newMessage.trim() === '' || !currentUser) return;
+    if (newMessage.trim() === '' || !currentUser || !selectedUser || !currentChatId) return;
 
-    const message: Message = {
+    const messagesRef = collection(firestore, 'chats', currentChatId, 'messages');
+
+    await addDoc(messagesRef, {
+        chatId: currentChatId,
         senderId: currentUser.id,
+        receiverId: selectedUser.id,
         content: newMessage,
-        timestamp: new Date()
-    };
+        timestamp: serverTimestamp()
+    });
 
-    setMessages([...messages, message]);
     setNewMessage('');
   };
 
@@ -125,24 +142,30 @@ export function ChatClient() {
               <h3 className="text-lg font-semibold">{selectedUser.name || selectedUser.companyName}</h3>
             </div>
             <ScrollArea className="flex-1 bg-gray-50/20">
-                <div className="p-4 space-y-4">
-                    {messages.map((msg, index) => (
-                    <div
-                        key={index}
-                        className={`flex ${msg.senderId === currentUser.id ? 'justify-end' : 'justify-start'}`}
-                    >
-                        <div
-                        className={`rounded-lg px-4 py-2 max-w-[80%] break-words ${
-                            msg.senderId === currentUser.id
-                            ? 'bg-primary text-primary-foreground'
-                            : 'bg-muted'
-                        }`}
-                        >
-                        {msg.content}
-                        </div>
+                {isChatLoading ? (
+                    <div className="flex justify-center items-center h-full p-8">
+                        <Loader2 className="h-6 w-6 animate-spin" />
                     </div>
-                    ))}
-                </div>
+                ) : (
+                    <div className="p-4 space-y-4">
+                        {messages.map((msg, index) => (
+                        <div
+                            key={index}
+                            className={`flex ${msg.senderId === currentUser.id ? 'justify-end' : 'justify-start'}`}
+                        >
+                            <div
+                            className={`rounded-lg px-4 py-2 max-w-[80%] break-words ${
+                                msg.senderId === currentUser.id
+                                ? 'bg-primary text-primary-foreground'
+                                : 'bg-muted'
+                            }`}
+                            >
+                            {msg.content}
+                            </div>
+                        </div>
+                        ))}
+                    </div>
+                )}
             </ScrollArea>
             <div className="p-4 border-t mt-auto bg-background">
               <form onSubmit={handleSendMessage} className="flex items-center gap-2">
@@ -166,3 +189,4 @@ export function ChatClient() {
     </div>
   );
 }
+

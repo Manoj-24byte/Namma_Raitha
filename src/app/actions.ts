@@ -9,8 +9,8 @@ import { getWeatherInfo, type GetWeatherInfoInput } from '@/ai/flows/get-weather
 import { diagnoseImage, type DiagnoseImageInput } from '@/ai/flows/diagnose-image-query';
 import { fetchGuidelines, type Guideline } from '@/lib/guidelines-db';
 import { translateTextBatch, type TranslateTextBatchInput } from '@/ai/flows/translate-text-batch';
-import { createContract, type Contract, updateContractStatus } from '@/lib/contracts-db';
-import { fetchAllUsers, type User } from '@/lib/users-db';
+import { createContract, type Contract, updateContractStatus, addFarmerUpdate, FarmerUpdate, addCompanyGuideline, CompanyGuideline } from '@/lib/contracts-db';
+import { fetchAllUsers, type User, updateUserInDb } from '@/lib/users-db';
 
 
 export async function getRemediesAction(input: GenerateRemediesInput) {
@@ -83,7 +83,7 @@ export async function getUsageGuidelinesAction(query: string, filterType: 'All' 
     }
 }
 
-export async function createContractAction(contractData: Omit<Contract, 'id' | 'status'>): Promise<{ success: boolean, data?: Contract, error?: string }> {
+export async function createContractAction(contractData: Omit<Contract, 'id' | 'status' | 'createdAt'>): Promise<{ success: boolean, data?: Contract, error?: string }> {
     try {
         const result = await createContract(contractData);
         return { success: true, data: result };
@@ -93,7 +93,7 @@ export async function createContractAction(contractData: Omit<Contract, 'id' | '
     }
 }
 
-export async function updateContractStatusAction(contractId: string, status: Contract['status']): Promise<{ success: boolean; data?: Contract; error?: string; }> {
+export async function updateContractStatusAction(contractId: string, status: Contract['status']): Promise<{ success: boolean; data?: Partial<Contract>; error?: string; }> {
     try {
         const result = await updateContractStatus(contractId, status);
         return { success: true, data: result };
@@ -103,6 +103,27 @@ export async function updateContractStatusAction(contractId: string, status: Con
     }
 }
 
+export async function addFarmerUpdateAction(contractId: string, updateData: Omit<FarmerUpdate, 'id' | 'timestamp' | 'contractId'>): Promise<{ success: boolean; data?: FarmerUpdate; error?: string; }> {
+    try {
+        const result = await addFarmerUpdate(contractId, updateData);
+        return { success: true, data: result };
+    } catch (error) {
+        console.error('Error adding farmer update:', error);
+        return { success: false, error: 'Failed to add farmer update.' };
+    }
+}
+
+export async function addCompanyGuidelineAction(contractId: string, guidelineData: Omit<CompanyGuideline, 'id' | 'guidelineTimestamp' | 'contractId'>): Promise<{ success: boolean; data?: CompanyGuideline; error?: string; }> {
+    try {
+        const result = await addCompanyGuideline(contractId, guidelineData);
+        return { success: true, data: result };
+    } catch (error) {
+        console.error('Error adding company guideline:', error);
+        return { success: false, error: 'Failed to add company guideline.' };
+    }
+}
+
+
 export async function getUsersAction(): Promise<{ success: boolean; data?: User[]; error?: string; }> {
     try {
         const result = await fetchAllUsers();
@@ -110,5 +131,15 @@ export async function getUsersAction(): Promise<{ success: boolean; data?: User[
     } catch (error) {
         console.error('Error fetching users:', error);
         return { success: false, error: 'Failed to fetch users.' };
+    }
+}
+
+export async function updateUserAction(userId: string, userData: Partial<User>): Promise<{ success: boolean; data?: User; error?: string; }> {
+    try {
+        const result = await updateUserInDb(userId, userData);
+        return { success: true, data: result };
+    } catch (error) {
+        console.error('Error updating user:', error);
+        return { success: false, error: 'Failed to update user.' };
     }
 }
