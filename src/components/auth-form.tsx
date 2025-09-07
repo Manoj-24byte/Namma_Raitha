@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import { useState, useEffect, useCallback, useRef } from 'react';
@@ -14,11 +15,11 @@ import { useLanguage } from '@/context/language-context';
 import { useToast } from '@/hooks/use-toast';
 import { Loader2 } from 'lucide-react';
 import { Skeleton } from './ui/skeleton';
-import { collection, query, where, getDocs, addDoc } from 'firebase/firestore';
-import { firestore, auth } from '@/lib/firebase';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/context/auth-context';
 import { signInWithPhoneNumber, type ConfirmationResult, RecaptchaVerifier } from 'firebase/auth';
+import { auth } from '@/lib/firebase';
+import { addUser, findUserByAadhaar, findUserByEmail, findUserByPhone } from '@/lib/users-db';
 
 
 const farmerRegisterSchema = z.object({
@@ -69,7 +70,7 @@ const FarmerLoginForm = ({ onSubmit, isSubmitting, T, isReady }) => {
                 )} />
                 <Button type="submit" className="w-full mt-4" disabled={isSubmitting || !isReady}>
                     {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-                    {isReady ? T.sendOtp : 'Please wait...' }
+                    {isReady ? T.sendOtp : T.pleaseWait}
                 </Button>
             </form>
         </Form>
@@ -159,7 +160,7 @@ const FarmerRegisterForm = ({ onSubmit, isSubmitting, T, isReady }) => {
                </div>
                 <Button type="submit" className="w-full mt-4" disabled={isSubmitting || !isReady}>
                     {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-                    {isReady ? T.register : 'Please wait...' }
+                    {isReady ? T.register : T.pleaseWait}
                 </Button>
             </form>
         </Form>
@@ -229,15 +230,16 @@ export function AuthForm() {
     }
   }, [user, router]);
   
-    useEffect(() => {
+  useEffect(() => {
     if (loading || user || recaptchaVerifierRef.current) return;
     try {
-        recaptchaVerifierRef.current = new RecaptchaVerifier(auth, 'recaptcha-container', {
+        const verifier = new RecaptchaVerifier(auth, 'recaptcha-container', {
             'size': 'invisible',
             'callback': () => {},
             'expired-callback': () => {}
         });
-        recaptchaVerifierRef.current.render().then(() => setIsReady(true));
+        recaptchaVerifierRef.current = verifier;
+        verifier.render().then(() => setIsReady(true));
     } catch (error: any) {
         console.error("reCAPTCHA Error:", error);
         toast({ variant: 'destructive', title: 'Error', description: "Could not initialize security check. Please refresh."});
@@ -294,19 +296,15 @@ export function AuthForm() {
   const handleFarmerRegistration = async (data: FarmerRegisterData) => {
     setIsSubmitting(true);
     try {
-        const usersRef = collection(firestore, "users");
-
-        const qAadhaar = query(usersRef, where("aadhaarNumber", "==", data.aadhaarNumber));
-        const aadhaarSnapshot = await getDocs(qAadhaar);
-        if (!aadhaarSnapshot.empty) {
+        const aadhaarExists = await findUserByAadhaar(data.aadhaarNumber);
+        if (aadhaarExists) {
             toast({ variant: 'destructive', title: T.error, description: "A user with this Aadhaar number already exists." });
             setIsSubmitting(false);
             return;
         }
 
-        const qPhone = query(usersRef, where("phoneNumber", "==", data.phoneNumber));
-        const phoneSnapshot = await getDocs(qPhone);
-        if (!phoneSnapshot.empty) {
+        const phoneExists = await findUserByPhone(data.phoneNumber);
+        if (phoneExists) {
             toast({ variant: 'destructive', title: T.error, description: "This phone number is already registered." });
             setIsSubmitting(false);
             return;
@@ -333,16 +331,13 @@ export function AuthForm() {
     toast({ title: "Registration in progress...", description: "Please wait while we create your account." });
 
     try {
-        const usersRef = collection(firestore, "users");
-        const q = query(usersRef, where("email", "==", data.email));
-        const querySnapshot = await getDocs(q);
-        
-        if (!querySnapshot.empty) {
+        const emailExists = await findUserByEmail(data.email);
+        if (emailExists) {
             toast({ variant: 'destructive', title: T.error, description: 'A company with this email already exists.' });
             return;
         }
 
-        await addDoc(usersRef, { ...data, role: 'company' });
+        await addUser({ ...data, role: 'company' });
         toast({ title: "Registration Successful!", description: "Please log in with your email." });
         setAuthMode('login');
 
@@ -357,22 +352,14 @@ export function AuthForm() {
   const handleCompanyLogin = async (data: CompanyLoginData) => {
      setIsSubmitting(true);
     try {
-        const usersRef = collection(firestore, 'users');
-        const q = query(usersRef, 
-            where("email", "==", data.email),
-            where("role", "==", "company")
-        );
+        const user = await findUserByEmail(data.email);
 
-        const querySnapshot = await getDocs(q);
-
-        if (querySnapshot.empty) {
+        if (!user || user.role !== 'company') {
             toast({ variant: 'destructive', title: "Login Failed", description: "Invalid credentials. Please try again." });
             return;
         }
         
-        const userDoc = querySnapshot.docs[0].data();
-        const loggedInUser = { ...userDoc, id: querySnapshot.docs[0].id };
-        login(loggedInUser as any);
+        login(user as any);
         toast({ title: T.loginSuccess, description: T.loginSuccessDesc });
         router.push('/home');
 
@@ -400,16 +387,13 @@ export function AuthForm() {
      try {
         await confirmationResult.confirm(data.otp);
         
-        const usersRef = collection(firestore, 'users');
-        const q = query(usersRef, where("phoneNumber", "==", phoneToVerify), where("role", "==", "farmer"));
-        const userSnapshot = await getDocs(q);
-
         let userToLogin;
-
+        
         if (registrationData && registrationData.phoneNumber === phoneToVerify) {
-             if (userSnapshot.empty) {
-                const userRef = await addDoc(collection(firestore, "users"), registrationData);
-                userToLogin = { ...registrationData, id: userRef.id };
+            const userExists = await findUserByPhone(phoneToVerify);
+             if (!userExists) {
+                const newUser = await addUser(registrationData);
+                userToLogin = newUser;
                 toast({ title: T.regSuccess, description: T.loginSuccessDesc });
              } else {
                  toast({ variant: 'destructive', title: 'Registration Failed', description: 'This phone number is already registered. Please log in.' });
@@ -420,18 +404,20 @@ export function AuthForm() {
                  setIsSubmitting(false);
                  return;
              }
-        } else if (!userSnapshot.empty) {
-            const userDoc = userSnapshot.docs[0];
-            userToLogin = { ...userDoc.data(), id: userDoc.id };
-            toast({ title: T.loginSuccess, description: T.loginSuccessDesc });
         } else {
-            toast({ variant: 'destructive', title: 'Login Failed', description: 'This phone number is not registered. Please register first.' });
-            setShowOtpForm(false);
-            setAuthMode('register');
-            setPhoneToVerify(null);
-            setRegistrationData(null);
-            setIsSubmitting(false);
-            return;
+            const existingUser = await findUserByPhone(phoneToVerify);
+            if (existingUser && existingUser.role === 'farmer') {
+                userToLogin = existingUser;
+                toast({ title: T.loginSuccess, description: T.loginSuccessDesc });
+            } else {
+                toast({ variant: 'destructive', title: 'Login Failed', description: 'This phone number is not registered. Please register first.' });
+                setShowOtpForm(false);
+                setAuthMode('register');
+                setPhoneToVerify(null);
+                setRegistrationData(null);
+                setIsSubmitting(false);
+                return;
+            }
         }
 
         if (userToLogin) {
@@ -533,5 +519,3 @@ export function AuthForm() {
     </Card>
   );
 }
-
-    
