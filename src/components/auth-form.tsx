@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -15,15 +15,16 @@ import { useToast } from '@/hooks/use-toast';
 import { Loader2 } from 'lucide-react';
 import { Skeleton } from './ui/skeleton';
 import { collection, query, where, getDocs, addDoc } from 'firebase/firestore';
-import { firestore } from '@/lib/firebase';
+import { firestore, auth } from '@/lib/firebase';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/context/auth-context';
+import { RecaptchaVerifier, signInWithPhoneNumber, type ConfirmationResult } from 'firebase/auth';
 
 
 const farmerRegisterSchema = z.object({
   name: z.string().min(2, "Name must be at least 2 characters."),
   aadhaarNumber: z.string().length(12, "Aadhaar must be 12 digits."),
-  phoneNumber: z.string().min(10, "A valid phone number is required."),
+  phoneNumber: z.string().min(10, "A valid phone number is required.").refine(val => val.length > 0 && /^\d{10}$/.test(val), { message: "Phone number must be 10 digits." }),
   address: z.string().min(3, "Address is required."),
   city: z.string().min(2, "City is required."),
   state: z.string().min(2, "State is required."),
@@ -220,6 +221,9 @@ export function AuthForm() {
   const router = useRouter();
   const { user, loading, login } = useAuth();
   
+  const [confirmationResult, setConfirmationResult] = useState<ConfirmationResult | null>(null);
+  const recaptchaVerifierRef = useRef<RecaptchaVerifier | null>(null);
+
   const [resendCooldown, setResendCooldown] = useState(false);
   const [timer, setTimer] = useState(60);
 
@@ -231,6 +235,18 @@ export function AuthForm() {
     }
   }, [user, router]);
   
+  const setupRecaptcha = () => {
+    if (!recaptchaVerifierRef.current) {
+        recaptchaVerifierRef.current = new RecaptchaVerifier(auth, 'recaptcha-container', {
+            'size': 'invisible',
+            'callback': (response: any) => {
+                // reCAPTCHA solved, allow signInWithPhoneNumber.
+            },
+        });
+    }
+    return recaptchaVerifierRef.current;
+  };
+
   const startResendCooldown = useCallback(() => {
     setResendCooldown(true);
     setTimer(60);
@@ -248,32 +264,28 @@ export function AuthForm() {
   }, []);
 
   const sendOtp = async (phoneNumber: string) => {
+     setIsSubmitting(true);
      try {
-        const response = await fetch('/api/send-otp', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ phoneNumber }),
-        });
-
-        const result = await response.json();
-
-        if (!response.ok) {
-            throw new Error(result.error || 'Failed to send OTP.');
-        }
-        
+        const fullPhoneNumber = `+91${phoneNumber}`;
+        const verifier = setupRecaptcha();
+        const result = await signInWithPhoneNumber(auth, fullPhoneNumber, verifier);
+        setConfirmationResult(result);
+        setRegistrationData({ ...registrationData, phoneNumber });
         toast({ title: T.otpSent, description: T.otpSentDesc });
+        startResendCooldown();
         return true;
-        
      } catch(error: any) {
+        console.error("Firebase Auth Error: ", error);
         toast({
           variant: 'destructive',
           title: T.error,
           description: error.message || 'Failed to send OTP. Please try again.',
         });
         return false;
+     } finally {
+        setIsSubmitting(false);
      }
   }
-
 
   const handleFarmerRegistration = async (data: FarmerRegisterData) => {
     setIsSubmitting(true);
@@ -284,7 +296,6 @@ export function AuthForm() {
         const aadhaarSnapshot = await getDocs(qAadhaar);
         if (!aadhaarSnapshot.empty) {
             toast({ variant: 'destructive', title: T.error, description: "A user with this Aadhaar number already exists." });
-            setIsSubmitting(false);
             return;
         }
 
@@ -292,15 +303,13 @@ export function AuthForm() {
         const phoneSnapshot = await getDocs(qPhone);
         if (!phoneSnapshot.empty) {
             toast({ variant: 'destructive', title: T.error, description: "This phone number is already registered." });
-            setIsSubmitting(false);
             return;
         }
-
+      
+      setRegistrationData({...data, role: 'farmer'});
       const otpSent = await sendOtp(data.phoneNumber);
       if (otpSent) {
-        setRegistrationData({...data, role: 'farmer'});
         setShowOtpForm(true);
-        startResendCooldown();
       }
 
     } catch (error: any) {
@@ -379,31 +388,29 @@ export function AuthForm() {
   
   const handleOtpSubmit = async (data: OtpData) => {
      setIsSubmitting(true);
+     if (!confirmationResult) {
+        toast({ variant: 'destructive', title: T.error, description: "Verification session expired. Please try again." });
+        setIsSubmitting(false);
+        return;
+     }
+
      try {
-        const response = await fetch('/api/verify-otp', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ phoneNumber: registrationData.phoneNumber, otp: data.otp }),
-        });
-
-        const result = await response.json();
-
-        if (!response.ok) {
-            throw new Error(result.error || 'OTP verification failed.');
-        }
-        
+        await confirmationResult.confirm(data.otp);
+        // User is now signed in with Firebase Auth, now create user doc in Firestore
         await addDoc(collection(firestore, "users"), registrationData);
 
         toast({ title: T.regSuccess, description: "You can now log in with your Aadhaar number." });
         setShowOtpForm(false);
         setAuthMode('login');
         setRegistrationData(null);
+        setConfirmationResult(null);
 
      } catch(error: any) {
+        console.error("Firebase OTP Error:", error);
         toast({
           variant: 'destructive',
           title: T.error,
-          description: error.message || T.invalidOtp,
+          description: error.code === 'auth/invalid-verification-code' ? T.invalidOtp : 'OTP verification failed.',
         });
      } finally {
         setIsSubmitting(false);
@@ -412,12 +419,7 @@ export function AuthForm() {
 
   const handleResendOtp = async () => {
     if (!registrationData?.phoneNumber || resendCooldown) return;
-    setIsSubmitting(true);
-    const otpSent = await sendOtp(registrationData.phoneNumber);
-    if (otpSent) {
-      startResendCooldown();
-    }
-    setIsSubmitting(false);
+    await sendOtp(registrationData.phoneNumber);
   };
 
   if (loading || user) {
@@ -459,6 +461,7 @@ export function AuthForm() {
 
   return (
     <>
+    <div id="recaptcha-container"></div>
     <Card className="bg-transparent border-0 shadow-none">
       <CardHeader className="text-center p-0 mb-6">
         <CardTitle className="text-3xl font-bold text-card-foreground">Namma Raitha</CardTitle>
@@ -492,5 +495,3 @@ export function AuthForm() {
     </>
   );
 }
-
-    
