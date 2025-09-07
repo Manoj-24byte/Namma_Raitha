@@ -172,7 +172,7 @@ const CompanyRegisterForm = ({ onSubmit, isSubmitting, T }) => {
     );
 };
 
-const OtpForm = ({ onSubmit, isSubmitting, T }) => {
+const OtpForm = ({ onSubmit, isSubmitting, T, onResend, canResend, timer }) => {
     const form = useForm<OtpData>({
         resolver: zodResolver(otpSchema),
         defaultValues: { otp: '' }
@@ -191,6 +191,18 @@ const OtpForm = ({ onSubmit, isSubmitting, T }) => {
                     {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                     {isSubmitting ? T.verifying : T.verify}
                 </Button>
+                 <div className="text-center text-sm">
+                    <Button
+                        type="button"
+                        variant="link"
+                        onClick={onResend}
+                        disabled={!canResend}
+                        className="p-0 h-auto"
+                    >
+                        Resend OTP
+                    </Button>
+                    {!canResend && <span className="text-muted-foreground ml-2">(in {timer}s)</span>}
+                </div>
             </form>
         </Form>
     );
@@ -206,6 +218,9 @@ export function AuthForm() {
   const [registrationData, setRegistrationData] = useState<any>(null);
   const router = useRouter();
   const { user, loading, login } = useAuth();
+  
+  const [resendCooldown, setResendCooldown] = useState(false);
+  const [timer, setTimer] = useState(60);
 
   const T = getUiText().auth;
 
@@ -215,6 +230,47 @@ export function AuthForm() {
     }
   }, [user, router]);
   
+  const startResendCooldown = useCallback(() => {
+    setResendCooldown(true);
+    setTimer(60);
+    const interval = setInterval(() => {
+        setTimer(prev => {
+            if (prev <= 1) {
+                clearInterval(interval);
+                setResendCooldown(false);
+                return 0;
+            }
+            return prev - 1;
+        });
+    }, 1000);
+    return () => clearInterval(interval);
+  }, []);
+
+  const sendOtp = async (phoneNumber: string) => {
+     try {
+        const response = await fetch('/api/send-otp', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ phoneNumber: `+91${phoneNumber}` }),
+        });
+        const result = await response.json();
+        if (response.ok) {
+            toast({ title: T.otpSent, description: T.otpSentDesc });
+            return true;
+        } else {
+            throw new Error(result.error || 'Failed to send OTP.');
+        }
+     } catch(error: any) {
+        toast({
+          variant: 'destructive',
+          title: T.error,
+          description: error.message || 'An unexpected error occurred.',
+        });
+        return false;
+     }
+  }
+
+
   const handleFarmerRegistration = async (data: FarmerRegisterData) => {
     setIsSubmitting(true);
     try {
@@ -236,21 +292,11 @@ export function AuthForm() {
             return;
         }
 
-
-      const response = await fetch('/api/send-otp', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ phoneNumber: `+91${data.phoneNumber}` }),
-      });
-
-      const result = await response.json();
-
-      if (response.ok) {
+      const otpSent = await sendOtp(data.phoneNumber);
+      if (otpSent) {
         setRegistrationData({...data, role: 'farmer'});
         setShowOtpForm(true);
-        toast({ title: T.otpSent, description: T.otpSentDesc });
-      } else {
-        throw new Error(result.error || 'Failed to send OTP.');
+        startResendCooldown();
       }
 
     } catch (error: any) {
@@ -365,6 +411,16 @@ export function AuthForm() {
      }
   };
 
+  const handleResendOtp = async () => {
+    if (!registrationData?.phoneNumber) return;
+    setResendCooldown(true);
+    const otpSent = await sendOtp(registrationData.phoneNumber);
+    if (otpSent) {
+      startResendCooldown();
+    } else {
+      setResendCooldown(false);
+    }
+  };
 
   if (loading || user) {
     return (
@@ -390,7 +446,14 @@ export function AuthForm() {
                 <CardDescription>{T.otpDescription}</CardDescription>
             </CardHeader>
             <CardContent className="p-0">
-                <OtpForm onSubmit={handleOtpSubmit} isSubmitting={isSubmitting} T={T} />
+                <OtpForm 
+                    onSubmit={handleOtpSubmit} 
+                    isSubmitting={isSubmitting} 
+                    T={T} 
+                    onResend={handleResendOtp}
+                    canResend={!resendCooldown}
+                    timer={timer}
+                />
             </CardContent>
         </Card>
     );
@@ -429,5 +492,3 @@ export function AuthForm() {
     </Card>
   );
 }
-
-    
