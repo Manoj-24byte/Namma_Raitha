@@ -209,8 +209,8 @@ export function AuthForm() {
   const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showOtpForm, setShowOtpForm] = useState(false);
-  const [loginData, setLoginData] = useState<any>(null);
-  const [registrationData, setRegistrationData] = useState<any>(null);
+  const [phoneToVerify, setPhoneToVerify] = useState<string | null>(null);
+  const [registrationData, setRegistrationData] = useState<FarmerRegisterData | null>(null);
   const router = useRouter();
   const { user, loading, login } = useAuth();
   
@@ -220,7 +220,7 @@ export function AuthForm() {
   const [isRecaptchaReady, setIsRecaptchaReady] = useState(false);
   
   const recaptchaVerifierRef = useRef<RecaptchaVerifier | null>(null);
-  const recaptchaContainerRef = useRef<HTMLDivElement>(null);
+  const recaptchaContainerRef = useRef<HTMLDivElement | null>(null);
   const T = getUiText().auth;
 
   useEffect(() => {
@@ -231,35 +231,33 @@ export function AuthForm() {
   
   // Setup reCAPTCHA
   useEffect(() => {
-    // We only want to run this when the form is visible (not loading)
-    // and the container div is available.
-    if (!loading && !user && recaptchaContainerRef.current && !recaptchaVerifierRef.current) {
-        try {
-            const verifier = new RecaptchaVerifier(auth, recaptchaContainerRef.current, {
-                'size': 'invisible',
-                'callback': () => {
-                    setIsRecaptchaReady(true);
-                },
-                'expired-callback': () => {
-                    setIsRecaptchaReady(false);
-                    recaptchaVerifierRef.current?.clear();
-                    toast({
-                        variant: 'destructive',
-                        title: 'reCAPTCHA Expired',
-                        description: 'Please try sending the OTP again.',
-                    });
-                }
-            });
-            verifier.render().then(() => setIsRecaptchaReady(true));
-            recaptchaVerifierRef.current = verifier;
-        } catch (error: any) {
-            console.error("reCAPTCHA Error: ", error);
-            toast({
-                variant: 'destructive',
-                title: 'Could not initialize security check',
-                description: error.message || 'Please refresh the page and try again.',
-            });
-        }
+    if (loading || user || recaptchaVerifierRef.current || !recaptchaContainerRef.current) {
+        return;
+    }
+    try {
+        const verifier = new RecaptchaVerifier(auth, recaptchaContainerRef.current, {
+            'size': 'invisible',
+            'callback': () => {
+                setIsRecaptchaReady(true);
+            },
+            'expired-callback': () => {
+                setIsRecaptchaReady(false);
+                toast({
+                    variant: 'destructive',
+                    title: 'reCAPTCHA Expired',
+                    description: 'Please try sending the OTP again.',
+                });
+            }
+        });
+        verifier.render().then(() => setIsRecaptchaReady(true));
+        recaptchaVerifierRef.current = verifier;
+    } catch (error: any) {
+        console.error("reCAPTCHA Error: ", error);
+        toast({
+            variant: 'destructive',
+            title: 'Could not initialize security check',
+            description: error.message || 'Please refresh the page and try again.',
+        });
     }
   }, [loading, user, toast, auth]);
 
@@ -292,6 +290,7 @@ export function AuthForm() {
         const result = await signInWithPhoneNumber(auth, fullPhoneNumber, verifier);
 
         setConfirmationResult(result);
+        setPhoneToVerify(phoneNumber);
         toast({ title: T.otpSent, description: T.otpSentDesc });
         startResendCooldown();
         setShowOtpForm(true);
@@ -328,6 +327,7 @@ export function AuthForm() {
             return;
         }
       
+      // Store registration data and proceed to OTP verification
       setRegistrationData({...data, role: 'farmer'});
       await sendOtp(data.phoneNumber);
 
@@ -399,32 +399,12 @@ export function AuthForm() {
   }
 
   const handleFarmerLogin = async (data: FarmerLoginData) => {
-    setIsSubmitting(true);
-    try {
-        const usersRef = collection(firestore, 'users');
-        const q = query(usersRef, where("phoneNumber", "==", data.phoneNumber), where("role", "==", "farmer"));
-        const userSnapshot = await getDocs(q);
-
-        if (userSnapshot.empty) {
-            toast({ variant: 'destructive', title: 'Login Failed', description: 'This phone number is not registered as a farmer.' });
-            return;
-        }
-        
-        // Phone number is registered, now send OTP
-        const userData = { ...userSnapshot.docs[0].data(), id: userSnapshot.docs[0].id };
-        setLoginData(userData);
-        await sendOtp(data.phoneNumber);
-
-    } catch (error: any) {
-        toast({ variant: 'destructive', title: T.error, description: error.message || 'An error occurred.' });
-    } finally {
-        setIsSubmitting(false);
-    }
+    await sendOtp(data.phoneNumber);
   };
   
   const handleOtpSubmit = async (data: OtpData) => {
      setIsSubmitting(true);
-     if (!confirmationResult) {
+     if (!confirmationResult || !phoneToVerify) {
         toast({ variant: 'destructive', title: T.error, description: "Verification session expired. Please try again." });
         setIsSubmitting(false);
         return;
@@ -433,24 +413,42 @@ export function AuthForm() {
      try {
         await confirmationResult.confirm(data.otp);
         
-        // If registrationData exists, it's a new registration
-        if (registrationData) {
-            const userRef = await addDoc(collection(firestore, "users"), registrationData);
-            const newUser = { ...registrationData, id: userRef.id };
-            login(newUser as any);
-            toast({ title: T.regSuccess, description: T.loginSuccessDesc });
+        // After successful OTP verification, find or create the user.
+        const usersRef = collection(firestore, 'users');
+        const q = query(usersRef, where("phoneNumber", "==", phoneToVerify), where("role", "==", "farmer"));
+        const userSnapshot = await getDocs(q);
 
-        } else if (loginData) { // If loginData exists, it's a login attempt
-             login(loginData as any);
-             toast({ title: T.loginSuccess, description: T.loginSuccessDesc });
+        let userToLogin;
+
+        if (!userSnapshot.empty) {
+            // User exists, log them in
+            const userDoc = userSnapshot.docs[0];
+            userToLogin = { ...userDoc.data(), id: userDoc.id };
+            toast({ title: T.loginSuccess, description: T.loginSuccessDesc });
+        } else if (registrationData && registrationData.phoneNumber === phoneToVerify) {
+            // User does not exist, but we have registration data. Create the user.
+            const userRef = await addDoc(collection(firestore, "users"), registrationData);
+            userToLogin = { ...registrationData, id: userRef.id };
+            toast({ title: T.regSuccess, description: T.loginSuccessDesc });
+        } else {
+            // OTP was valid, but no user exists and no registration was in progress.
+            toast({ variant: 'destructive', title: 'Login Failed', description: 'This phone number is not registered. Please register first.' });
+            setShowOtpForm(false); // Go back to login/register form
+            setAuthMode('register');
+            setIsSubmitting(false);
+            return;
         }
-        router.push('/home');
+
+        if (userToLogin) {
+            login(userToLogin as any);
+            router.push('/home');
+        }
 
         // Reset state
         setShowOtpForm(false);
         setAuthMode('login');
         setRegistrationData(null);
-        setLoginData(null);
+        setPhoneToVerify(null);
         setConfirmationResult(null);
 
      } catch(error: any) {
@@ -466,9 +464,8 @@ export function AuthForm() {
   };
 
   const handleResendOtp = async () => {
-    const phoneToResend = registrationData?.phoneNumber || loginData?.phoneNumber;
-    if (!phoneToResend || resendCooldown) return;
-    await sendOtp(phoneToResend);
+    if (!phoneToVerify || resendCooldown) return;
+    await sendOtp(phoneToVerify);
   };
 
   if (loading || user) {
@@ -510,8 +507,7 @@ export function AuthForm() {
 
   return (
     <>
-    {/* This div is essential for the invisible reCAPTCHA to work */}
-    <div ref={recaptchaContainerRef} id="recaptcha-container"></div>
+    <div ref={recaptchaContainerRef}></div>
     <Card className="bg-transparent border-0 shadow-none">
       <CardHeader className="text-center p-0 mb-6">
         <CardTitle className="text-3xl font-bold text-card-foreground">Namma Raitha</CardTitle>
@@ -545,3 +541,5 @@ export function AuthForm() {
     </>
   );
 }
+
+    
