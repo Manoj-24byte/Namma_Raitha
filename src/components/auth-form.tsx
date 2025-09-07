@@ -68,7 +68,7 @@ const FarmerLoginForm = ({ onSubmit, isSubmitting, T, isReady }) => {
                     <FormItem><FormLabel>{T.phone}</FormLabel><FormControl><Input type="tel" {...field} /></FormControl><FormMessage /></FormItem>
                 )} />
                 <Button type="submit" className="w-full mt-4" disabled={isSubmitting || !isReady}>
-                    {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                    {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
                     {!isReady ? "Please wait..." : isSubmitting ? "Sending OTP..." : T.sendOtp}
                 </Button>
             </form>
@@ -135,7 +135,7 @@ const FarmerRegisterForm = ({ onSubmit, isSubmitting, T, isReady }) => {
                    )} />
                </div>
                 <Button type="submit" className="w-full mt-4" disabled={isSubmitting || !isReady}>
-                    {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                    {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
                     {!isReady ? "Please wait..." : isSubmitting ? "Submitting..." : T.register}
                 </Button>
             </form>
@@ -219,7 +219,6 @@ export function AuthForm() {
   const [timer, setTimer] = useState(60);
   
   const recaptchaVerifierRef = useRef<RecaptchaVerifier | null>(null);
-  const recaptchaContainerRef = useRef<HTMLDivElement | null>(null);
   const T = getUiText().auth;
 
   useEffect(() => {
@@ -230,25 +229,24 @@ export function AuthForm() {
   
   // Setup reCAPTCHA
   useEffect(() => {
-    if (loading || user || recaptchaVerifierRef.current || !recaptchaContainerRef.current) {
-      return;
-    }
+    if (recaptchaVerifierRef.current) return;
+
     try {
-      const verifier = new RecaptchaVerifier(auth, recaptchaContainerRef.current, {
-        'size': 'invisible',
-        'callback': (response) => {},
-        'expired-callback': () => {}
-      });
-      recaptchaVerifierRef.current = verifier;
+        const verifier = new RecaptchaVerifier(auth, 'recaptcha-container', {
+            'size': 'invisible',
+            'callback': () => {},
+            'expired-callback': () => {}
+        });
+        recaptchaVerifierRef.current = verifier;
     } catch (error) {
-      console.error("reCAPTCHA Error: ", error);
-      toast({
-        variant: 'destructive',
-        title: 'Could not initialize security check',
-        description: 'Please refresh the page and try again.',
-      });
+        console.error("reCAPTCHA Error: ", error);
+        toast({
+            variant: 'destructive',
+            title: 'Could not initialize security check',
+            description: 'Please refresh the page and try again.',
+        });
     }
-  }, [loading, user, toast, auth]);
+  }, [auth, toast]);
 
 
   const startResendCooldown = useCallback(() => {
@@ -316,11 +314,10 @@ export function AuthForm() {
             return;
         }
       
-      // Store registration data and proceed to OTP verification
-      setRegistrationData({...data, role: 'farmer'});
+      setRegistrationData({ ...data, role: 'farmer' });
       const otpSent = await sendOtp(data.phoneNumber);
       if(!otpSent){
-         setRegistrationData(null); // Clear registration data if OTP fails
+         setRegistrationData(null);
       }
 
     } catch (error: any) {
@@ -391,7 +388,6 @@ export function AuthForm() {
   }
 
   const handleFarmerLogin = async (data: FarmerLoginData) => {
-    // For login, we don't know if user exists yet, so we don't pass registration data.
     setRegistrationData(null); 
     await sendOtp(data.phoneNumber);
   };
@@ -407,7 +403,6 @@ export function AuthForm() {
      try {
         await confirmationResult.confirm(data.otp);
         
-        // After successful OTP verification, find or create the user.
         const usersRef = collection(firestore, 'users');
         const q = query(usersRef, where("phoneNumber", "==", phoneToVerify), where("role", "==", "farmer"));
         const userSnapshot = await getDocs(q);
@@ -415,20 +410,19 @@ export function AuthForm() {
         let userToLogin;
 
         if (!userSnapshot.empty) {
-            // User exists, log them in
             const userDoc = userSnapshot.docs[0];
             userToLogin = { ...userDoc.data(), id: userDoc.id };
             toast({ title: T.loginSuccess, description: T.loginSuccessDesc });
         } else if (registrationData && registrationData.phoneNumber === phoneToVerify) {
-            // User does not exist, but we have registration data. Create the user.
             const userRef = await addDoc(collection(firestore, "users"), registrationData);
             userToLogin = { ...registrationData, id: userRef.id };
             toast({ title: T.regSuccess, description: T.loginSuccessDesc });
         } else {
-            // OTP was valid, but no user exists and no registration was in progress.
             toast({ variant: 'destructive', title: 'Login Failed', description: 'This phone number is not registered. Please register first.' });
-            setShowOtpForm(false); // Go back to login/register form
+            setShowOtpForm(false);
             setAuthMode('register');
+            setPhoneToVerify(null);
+            setRegistrationData(null);
             setIsSubmitting(false);
             return;
         }
@@ -438,7 +432,6 @@ export function AuthForm() {
             router.push('/home');
         }
 
-        // Reset state
         setShowOtpForm(false);
         setAuthMode('login');
         setRegistrationData(null);
@@ -501,7 +494,7 @@ export function AuthForm() {
 
   return (
     <>
-    <div ref={recaptchaContainerRef}></div>
+    <div id="recaptcha-container"></div>
     <Card className="bg-transparent border-0 shadow-none">
       <CardHeader className="text-center p-0 mb-6">
         <CardTitle className="text-3xl font-bold text-card-foreground">Namma Raitha</CardTitle>
