@@ -18,7 +18,7 @@ import { collection, query, where, getDocs, addDoc } from 'firebase/firestore';
 import { firestore, auth } from '@/lib/firebase';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/context/auth-context';
-import { signInWithPhoneNumber, type ConfirmationResult } from 'firebase/auth';
+import { signInWithPhoneNumber, type ConfirmationResult, RecaptchaVerifier } from 'firebase/auth';
 
 
 const farmerRegisterSchema = z.object({
@@ -56,7 +56,7 @@ type CompanyRegisterData = z.infer<typeof companyRegisterSchema>;
 type OtpData = z.infer<typeof otpSchema>;
 
 
-const FarmerLoginForm = ({ onSubmit, isSubmitting, T }) => {
+const FarmerLoginForm = ({ onSubmit, isSubmitting, T, isReady }) => {
     const form = useForm<FarmerLoginData>({
         resolver: zodResolver(farmerLoginSchema),
         defaultValues: { phoneNumber: '' },
@@ -67,9 +67,9 @@ const FarmerLoginForm = ({ onSubmit, isSubmitting, T }) => {
                 <FormField control={form.control} name="phoneNumber" render={({ field }) => (
                     <FormItem><FormLabel>{T.phone}</FormLabel><FormControl><Input type="tel" {...field} /></FormControl><FormMessage /></FormItem>
                 )} />
-                <Button type="submit" className="w-full mt-4" disabled={isSubmitting}>
-                    {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-                    {isSubmitting ? T.sendingOtp : T.sendOtp}
+                <Button type="submit" className="w-full mt-4" disabled={isSubmitting || !isReady}>
+                    {isSubmitting || !isReady ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                    {isSubmitting ? T.sendingOtp : (!isReady ? T.pleaseWait : T.sendOtp)}
                 </Button>
             </form>
         </Form>
@@ -96,7 +96,7 @@ const CompanyLoginForm = ({ onSubmit, isSubmitting, T }) => {
     );
 };
 
-const FarmerRegisterForm = ({ onSubmit, isSubmitting, T }) => {
+const FarmerRegisterForm = ({ onSubmit, isSubmitting, T, isReady }) => {
     const form = useForm<FarmerRegisterData>({
         resolver: zodResolver(farmerRegisterSchema),
         defaultValues: {
@@ -134,9 +134,9 @@ const FarmerRegisterForm = ({ onSubmit, isSubmitting, T }) => {
                        <FormItem><FormLabel>{T.landSize}</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>
                    )} />
                </div>
-                <Button type="submit" className="w-full mt-4" disabled={isSubmitting}>
-                    {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-                    {isSubmitting ? T.submitting : T.register}
+                <Button type="submit" className="w-full mt-4" disabled={isSubmitting || !isReady}>
+                    {isSubmitting || !isReady ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                    {isSubmitting ? T.submitting : (!isReady ? T.pleaseWait : T.register) }
                 </Button>
             </form>
         </Form>
@@ -218,8 +218,10 @@ export function AuthForm() {
   const [resendCooldown, setResendCooldown] = useState(false);
   const [timer, setTimer] = useState(60);
   
+  const recaptchaVerifierRef = useRef<RecaptchaVerifier | null>(null);
+  const [isReady, setIsReady] = useState(false);
+  
   const T = getUiText().auth;
-
 
   useEffect(() => {
     if (user) {
@@ -243,12 +245,44 @@ export function AuthForm() {
     return () => clearInterval(interval);
   }, []);
 
+  useEffect(() => {
+    if (loading) return; // Don't run setup while auth state is loading
+
+    try {
+        recaptchaVerifierRef.current = new RecaptchaVerifier(auth, 'recaptcha-container', {
+            'size': 'invisible',
+            'callback': () => {
+                setIsReady(true);
+            },
+            'expired-callback': () => {
+                setIsReady(false);
+                toast({ variant: 'destructive', title: T.error, description: 'reCAPTCHA expired. Please try again.' });
+            }
+        });
+        recaptchaVerifierRef.current.render().then(() => {
+            setIsReady(true);
+        }).catch(err => {
+            console.error("reCAPTCHA render error", err);
+            toast({ variant: 'destructive', title: T.error, description: 'Failed to initialize reCAPTCHA.'});
+            setIsReady(false);
+        });
+    } catch (error) {
+        console.error("reCAPTCHA setup error", error);
+        toast({ variant: 'destructive', title: T.error, description: 'Could not set up authentication.'});
+    }
+  }, [loading, T.error, toast]);
+
+
   const sendOtp = async (phoneNumber: string) => {
      setIsSubmitting(true);
      try {
         const fullPhoneNumber = `+91${phoneNumber}`;
+        const verifier = recaptchaVerifierRef.current;
+        if (!verifier) {
+            throw new Error("Recaptcha not initialized");
+        }
         
-        const result = await signInWithPhoneNumber(auth, fullPhoneNumber);
+        const result = await signInWithPhoneNumber(auth, fullPhoneNumber, verifier);
 
         setConfirmationResult(result);
         setPhoneToVerify(phoneNumber);
@@ -263,6 +297,8 @@ export function AuthForm() {
           title: T.error,
           description: error.message || 'Failed to send OTP. Please check the phone number and try again.',
         });
+        // Reset reCAPTCHA on error
+        recaptchaVerifierRef.current?.clear();
         return false;
      } finally {
         setIsSubmitting(false);
@@ -479,7 +515,7 @@ export function AuthForm() {
 
   return (
     <>
-    <div id="recaptcha-container" className="hidden"></div>
+    <div id="recaptcha-container"></div>
     <Card className="bg-transparent border-0 shadow-none">
       <CardHeader className="text-center p-0 mb-6">
         <CardTitle className="text-3xl font-bold text-card-foreground">Namma Raitha</CardTitle>
@@ -497,11 +533,11 @@ export function AuthForm() {
         
         {authMode === 'login' ? (
             activeTab === 'farmer' 
-                ? <FarmerLoginForm onSubmit={handleFarmerLogin} isSubmitting={isSubmitting} T={T} /> 
+                ? <FarmerLoginForm onSubmit={handleFarmerLogin} isSubmitting={isSubmitting} T={T} isReady={isReady}/> 
                 : <CompanyLoginForm onSubmit={handleCompanyLogin} isSubmitting={isSubmitting} T={T} />
         ) : (
             activeTab === 'farmer' 
-                ? <FarmerRegisterForm onSubmit={handleFarmerRegistration} isSubmitting={isSubmitting} T={T} />
+                ? <FarmerRegisterForm onSubmit={handleFarmerRegistration} isSubmitting={isSubmitting} T={T} isReady={isReady}/>
                 : <CompanyRegisterForm onSubmit={handleCompanyRegistration} isSubmitting={isSubmitting} T={T} />
         )}
         
