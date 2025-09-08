@@ -393,42 +393,34 @@ export function AuthForm() {
         
         let userToLogin;
         
-        if (registrationData && registrationData.phoneNumber === phoneToVerify) {
-            const userExists = await findUserByPhone(phoneToVerify);
-             if (!userExists) {
-                const newUser = await addUser(registrationData);
-                userToLogin = newUser;
-                toast({ title: T.regSuccess, description: T.loginSuccessDesc });
-             } else {
-                 toast({ variant: 'destructive', title: 'Registration Failed', description: 'This phone number is already registered. Please log in.' });
-                 setShowOtpForm(false);
-                 setAuthMode('login');
-                 setPhoneToVerify(null);
-                 setRegistrationData(null);
-                 setIsSubmitting(false);
-                 return;
-             }
-        } else {
-            const existingUser = await findUserByPhone(phoneToVerify);
-            if (existingUser && existingUser.role === 'farmer') {
-                userToLogin = existingUser;
-                toast({ title: T.loginSuccess, description: T.loginSuccessDesc });
-            } else {
-                toast({ variant: 'destructive', title: 'Login Failed', description: 'This phone number is not registered. Please register first.' });
-                setShowOtpForm(false);
-                setAuthMode('register');
-                setPhoneToVerify(null);
-                setRegistrationData(null);
-                setIsSubmitting(false);
-                return;
-            }
-        }
+        // After OTP is confirmed, always check if user exists.
+        const existingUser = await findUserByPhone(phoneToVerify);
 
+        if (existingUser) {
+            // User exists, so log them in.
+            userToLogin = existingUser;
+            toast({ title: T.loginSuccess, description: T.loginSuccessDesc });
+        } else if (registrationData && registrationData.phoneNumber === phoneToVerify) {
+            // User does not exist AND we have registration data, so create the user.
+            const newUser = await addUser(registrationData);
+            userToLogin = newUser;
+            toast({ title: T.regSuccess, description: T.loginSuccessDesc });
+        } else {
+            // User does not exist and we are in a login flow.
+            toast({ variant: 'destructive', title: 'Login Failed', description: 'This phone number is not registered. Please register first.' });
+            setShowOtpForm(false);
+            setAuthMode('register');
+            setIsSubmitting(false);
+            return;
+        }
+        
+        // If we found or created a user, log them in.
         if (userToLogin) {
             login(userToLogin as any);
             router.push('/home');
         }
 
+        // Cleanup state
         setShowOtpForm(false);
         setAuthMode('login');
         setRegistrationData(null);
@@ -524,4 +516,3 @@ export function AuthForm() {
     </Card>
   );
 }
-
