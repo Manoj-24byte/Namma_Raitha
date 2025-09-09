@@ -58,45 +58,74 @@ const usersCollection = collection(firestore, 'users');
 
 // Firestore-backed API functions
 export const fetchCompanies = async (): Promise<Company[]> => {
-    const q = query(usersCollection, where('role', '==', 'company'));
-    const snapshot = await getDocs(q);
-    return snapshot.docs.map(doc => ({
-        id: doc.id,
-        name: doc.data().companyName,
-        description: doc.data().description || 'A leading agricultural company.',
-        logoUrl: doc.data().avatarUrl || `https://picsum.photos/seed/${doc.id}/200`,
-    }));
+    try {
+        const q = query(usersCollection, where('role', '==', 'company'));
+        const snapshot = await getDocs(q);
+        return snapshot.docs.map(doc => ({
+            id: doc.id,
+            name: doc.data().companyName,
+            description: doc.data().description || 'A leading agricultural company.',
+            logoUrl: doc.data().avatarUrl || `https://picsum.photos/seed/${doc.id}/200`,
+        }));
+    } catch (error) {
+        console.error("Error fetching companies:", error);
+        return [];
+    }
 };
 
 export const fetchFarmers = async (): Promise<Farmer[]> => {
-    const q = query(usersCollection, where('role', '==', 'farmer'));
-    const snapshot = await getDocs(q);
-    return snapshot.docs.map(doc => ({
-        id: doc.id,
-        name: doc.data().name,
-        location: `${doc.data().city}, ${doc.data().state}`,
-    }));
+    try {
+        const q = query(usersCollection, where('role', '==', 'farmer'));
+        const snapshot = await getDocs(q);
+        return snapshot.docs.map(doc => ({
+            id: doc.id,
+            name: doc.data().name,
+            location: `${doc.data().city}, ${doc.data().state}`,
+        }));
+    } catch (error) {
+        console.error("Error fetching farmers:", error);
+        return [];
+    }
 };
 
 export const fetchContractsForUser = async (userId: string, userType: 'farmer' | 'company'): Promise<Contract[]> => {
-  const field = userType === 'farmer' ? 'farmerId' : 'companyId';
-  const q = query(contractsCollection, where(field, '==', userId), orderBy('createdAt', 'desc'));
-  const snapshot = await getDocs(q);
-  return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Contract));
+  try {
+    const field = userType === 'farmer' ? 'farmerId' : 'companyId';
+    const q = query(contractsCollection, where(field, '==', userId), orderBy('createdAt', 'desc'));
+    const snapshot = await getDocs(q);
+    return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Contract));
+  } catch(error) {
+      console.error("Error fetching contracts. This likely requires a Firestore index.", error);
+      // Log the specific index creation URL if Firestore provides it.
+      if (error.message && error.message.includes('https://console.firebase.google.com')) {
+        console.error("Please create the required index using this link:", error.message.substring(error.message.indexOf('https://')));
+      }
+      return []; // Return an empty array to prevent the app from crashing.
+  }
 };
 
 export const fetchFarmerUpdates = async (contractId: string): Promise<FarmerUpdate[]> => {
-    const updatesCollection = collection(firestore, 'contracts', contractId, 'farmerUpdates');
-    const q = query(updatesCollection, orderBy('timestamp', 'desc'));
-    const snapshot = await getDocs(q);
-    return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as FarmerUpdate));
+    try {
+        const updatesCollection = collection(firestore, 'contracts', contractId, 'farmerUpdates');
+        const q = query(updatesCollection, orderBy('timestamp', 'desc'));
+        const snapshot = await getDocs(q);
+        return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as FarmerUpdate));
+    } catch (error) {
+        console.error("Error fetching farmer updates:", error);
+        return [];
+    }
 };
 
 export const fetchCompanyGuidelines = async (contractId: string): Promise<CompanyGuideline[]> => {
-    const guidelinesCollection = collection(firestore, 'contracts', contractId, 'companyGuidelines');
-    const q = query(guidelinesCollection, orderBy('guidelineTimestamp', 'desc'));
-    const snapshot = await getDocs(q);
-    return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as CompanyGuideline));
+    try {
+        const guidelinesCollection = collection(firestore, 'contracts', contractId, 'companyGuidelines');
+        const q = query(guidelinesCollection, orderBy('guidelineTimestamp', 'desc'));
+        const snapshot = await getDocs(q);
+        return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as CompanyGuideline));
+    } catch (error) {
+        console.error("Error fetching company guidelines:", error);
+        return [];
+    }
 }
 
 export const addFarmerUpdate = async (contractId: string, update: Omit<FarmerUpdate, 'id' | 'timestamp' | 'contractId'>): Promise<FarmerUpdate> => {
