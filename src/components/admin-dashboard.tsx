@@ -1,5 +1,4 @@
 
-
 'use client';
 
 import { useEffect, useState } from "react";
@@ -8,7 +7,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from ".
 import { Badge } from "./ui/badge";
 import { deleteUserAction, getUsersAction } from "@/app/actions";
 import { type User } from "@/lib/users-db";
-import { Loader2, Users, Building, Wheat, Eye, Trash2 } from "lucide-react";
+import { Loader2, Users, Building, Wheat, Eye, Trash2, User as UserIcon } from "lucide-react";
 import { Button } from "./ui/button";
 import { ArrowUpDown } from "lucide-react";
 import {
@@ -27,18 +26,17 @@ import { useToast } from "@/hooks/use-toast";
 type UserData = {
     id: string;
     name: string;
-    contact: string;
+    email: string;
+    phone: string;
     location: string;
-    role: 'farmer' | 'company';
+    role: 'farmer' | 'company' | 'admin';
     details: User;
 };
 
 export function AdminDashboard() {
-  const [farmers, setFarmers] = useState<UserData[]>([]);
-  const [companies, setCompanies] = useState<UserData[]>([]);
+  const [users, setUsers] = useState<UserData[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [sorting, setSorting] = useState<SortingState>([]);
-  const [companySorting, setCompanySorting] = useState<SortingState>([]);
   
   const [isDetailsOpen, setIsDetailsOpen] = useState(false);
   const [selectedUser, setSelectedUser] = useState<UserData | null>(null);
@@ -54,32 +52,19 @@ export function AdminDashboard() {
         setIsLoading(true);
         const res = await getUsersAction();
         if (res.success && res.data) {
-            const allUsers = res.data;
+            const allUsers = res.data.filter(u => u.role !== 'admin');
             
-            const farmerData = allUsers
-                .filter(u => u.role === 'farmer')
-                .map(u => ({
-                    id: u.id,
-                    name: u.name || 'N/A',
-                    contact: u.phoneNumber || 'N/A',
-                    location: (u.city && u.state) ? `${u.city}, ${u.state}` : (u.location || 'N/A'),
-                    role: u.role,
-                    details: u
-                }));
+            const formattedUsers = allUsers.map(u => ({
+                id: u.id,
+                name: u.name || u.companyName || 'N/A',
+                email: u.email || 'N/A',
+                phone: u.phoneNumber || 'N/A',
+                location: (u.city && u.state) ? `${u.city}, ${u.state}` : (u.location || 'N/A'),
+                role: u.role,
+                details: u
+            }));
 
-            const companyData = allUsers
-                .filter(u => u.role === 'company')
-                .map(u => ({
-                    id: u.id,
-                    name: u.companyName || u.name || 'NA',
-                    contact: u.email || 'N/A',
-                    location: (u.city && u.state) ? `${u.city}, ${u.state}` : (u.location || 'N/A'),
-                    role: u.role,
-                    details: u
-                }));
-
-            setFarmers(farmerData);
-            setCompanies(companyData);
+            setUsers(formattedUsers);
         }
         setIsLoading(false);
     };
@@ -88,7 +73,7 @@ export function AdminDashboard() {
     setSelectedUser(user);
     setIsDetailsOpen(true);
     setIsDetailsLoading(true);
-    const contracts = await fetchContractsForUser(user.id, user.role);
+    const contracts = await fetchContractsForUser(user.id, user.role as 'farmer' | 'company');
     setUserContracts(contracts);
     setIsDetailsLoading(false);
   };
@@ -132,28 +117,29 @@ export function AdminDashboard() {
         ),
     },
     {
-        accessorKey: "contact",
-        header: "Contact",
+        accessorKey: "role",
+        header: "Role",
+        cell: ({ row }) => {
+            const role = row.getValue("role") as UserData['role'];
+            return (
+                <Badge variant={role === 'farmer' ? 'default' : 'secondary'}>
+                    {role === 'farmer' ? <UserIcon className="mr-1 h-3 w-3" /> : <Building className="mr-1 h-3 w-3" />}
+                    <span className="capitalize">{role}</span>
+                </Badge>
+            )
+        }
+    },
+    {
+        accessorKey: "email",
+        header: "Email",
+    },
+    {
+        accessorKey: "phone",
+        header: "Phone",
     },
     {
         accessorKey: "location",
         header: "Location",
-    },
-    {
-        accessorKey: "details.landSizeAcres",
-        header: "Land (Acres)",
-        cell: ({ row }) => {
-            const user = row.original;
-            return user.role === 'farmer' ? user.details.landSizeAcres : 'N/A';
-        }
-    },
-     {
-        accessorKey: "details.email",
-        header: "Email",
-        cell: ({ row }) => {
-            const user = row.original;
-            return user.role === 'company' ? user.details.email : 'N/A';
-        }
     },
     {
         id: "actions",
@@ -161,10 +147,10 @@ export function AdminDashboard() {
             const user = row.original
             return (
                 <div className="flex items-center gap-2">
-                    <Button variant="ghost" size="icon" onClick={() => handleViewDetails(user)}>
+                    <Button variant="ghost" size="icon" onClick={() => handleViewDetails(user)} title="View Details">
                         <Eye className="h-4 w-4" />
                     </Button>
-                     <Button variant="ghost" size="icon" className="text-destructive hover:text-destructive" onClick={() => handleDeleteClick(user)}>
+                     <Button variant="ghost" size="icon" className="text-destructive hover:text-destructive" onClick={() => handleDeleteClick(user)} title="Delete User">
                         <Trash2 className="h-4 w-4" />
                     </Button>
                 </div>
@@ -177,8 +163,8 @@ export function AdminDashboard() {
     loadUsers();
   }, []);
 
-  const farmerTable = useReactTable({
-      data: farmers,
+  const table = useReactTable({
+      data: users,
       columns,
       getCoreRowModel: getCoreRowModel(),
       onSortingChange: setSorting,
@@ -187,64 +173,6 @@ export function AdminDashboard() {
           sorting,
       },
   });
-
-  const companyTable = useReactTable({
-      data: companies,
-      columns,
-      getCoreRowModel: getCoreRowModel(),
-      onSortingChange: setCompanySorting,
-      getSortedRowModel: getSortedRowModel(),
-      state: {
-          sorting: companySorting,
-      },
-  });
-
-  const renderTable = (table, title, icon) => (
-      <Card>
-          <CardHeader>
-              <div className="flex items-center gap-2">
-                  {icon}
-                  <CardTitle>{title}</CardTitle>
-              </div>
-          </CardHeader>
-          <CardContent>
-              <div className="rounded-md border">
-                <Table>
-                    <TableHeader>
-                        {table.getHeaderGroups().map(headerGroup => (
-                            <TableRow key={headerGroup.id}>
-                                {headerGroup.headers.map(header => (
-                                    <TableHead key={header.id}>
-                                        {header.isPlaceholder ? null : flexRender(header.column.columnDef.header, header.getContext())}
-                                    </TableHead>
-                                ))}
-                            </TableRow>
-                        ))}
-                    </TableHeader>
-                    <TableBody>
-                        {table.getRowModel().rows?.length ? (
-                            table.getRowModel().rows.map(row => (
-                                <TableRow key={row.id}>
-                                    {row.getVisibleCells().map(cell => (
-                                        <TableCell key={cell.id}>
-                                            {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                                        </TableCell>
-                                    ))}
-                                </TableRow>
-                            ))
-                        ) : (
-                            <TableRow>
-                                <TableCell colSpan={columns.length} className="h-24 text-center">
-                                    No results.
-                                </TableCell>
-                            </TableRow>
-                        )}
-                    </TableBody>
-                </Table>
-              </div>
-          </CardContent>
-      </Card>
-  );
 
   const renderUserDetails = () => {
     if (!selectedUser) return null;
@@ -301,15 +229,48 @@ export function AdminDashboard() {
             </div>
             <div>
                 <CardTitle>User Management</CardTitle>
-                <CardDescription>View and manage all registered users.</CardDescription>
+                <CardDescription>View and manage all registered farmers and companies.</CardDescription>
             </div>
           </div>
         </CardHeader>
+        <CardContent>
+             <div className="rounded-md border">
+                <Table>
+                    <TableHeader>
+                        {table.getHeaderGroups().map(headerGroup => (
+                            <TableRow key={headerGroup.id}>
+                                {headerGroup.headers.map(header => (
+                                    <TableHead key={header.id}>
+                                        {header.isPlaceholder ? null : flexRender(header.column.columnDef.header, header.getContext())}
+                                    </TableHead>
+                                ))}
+                            </TableRow>
+                        ))}
+                    </TableHeader>
+                    <TableBody>
+                        {table.getRowModel().rows?.length ? (
+                            table.getRowModel().rows.map(row => (
+                                <TableRow key={row.id}>
+                                    {row.getVisibleCells().map(cell => (
+                                        <TableCell key={cell.id}>
+                                            {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                                        </TableCell>
+                                    ))}
+                                </TableRow>
+                            ))
+                        ) : (
+                            <TableRow>
+                                <TableCell colSpan={columns.length} className="h-24 text-center">
+                                    No users found.
+                                </TableCell>
+                            </TableRow>
+                        )}
+                    </TableBody>
+                </Table>
+              </div>
+        </CardContent>
       </Card>
       
-      {renderTable(farmerTable, "Farmers", <Wheat className="h-6 w-6 text-green-600" />)}
-      {renderTable(companyTable, "Companies", <Building className="h-6 w-6 text-blue-600" />)}
-
        <Dialog open={isDetailsOpen} onOpenChange={setIsDetailsOpen}>
             <DialogContent>
                 <DialogHeader>
