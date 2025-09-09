@@ -1,5 +1,5 @@
-# Firebase Studio
-
-This is a NextJS starter in Firebase Studio.
-
-To get started, take a look at src/app/page.tsx.
+#Namma Raitha Version 2
+It as otp authentication and real time database 
+Admin Dashboard
+Wheather Integration
+ReCapture
