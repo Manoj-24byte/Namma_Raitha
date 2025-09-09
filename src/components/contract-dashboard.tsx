@@ -44,7 +44,7 @@ interface ContractDashboardProps {
 export function ContractDashboard({ userType }: ContractDashboardProps) {
   const { user } = useAuth();
   const [contracts, setContracts] = useState<Contract[]>([]);
-  const [farmers, setFarmers] = useState<Farmer[]>([]);
+  const [dialogFarmers, setDialogFarmers] = useState<Farmer[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [isDetailsOpen, setIsDetailsOpen] = useState(false);
@@ -68,11 +68,6 @@ export function ContractDashboard({ userType }: ContractDashboardProps) {
     const userContracts = await fetchContractsForUser(user.id, user.role as 'farmer' | 'company');
     setContracts(userContracts);
     
-    // Initial load for company view
-    if (user.role === 'company') {
-        const availableFarmers = await fetchFarmers();
-        setFarmers(availableFarmers);
-    }
     setIsLoading(false);
   };
   
@@ -82,10 +77,9 @@ export function ContractDashboard({ userType }: ContractDashboardProps) {
 
   const handleProposeContract = async () => {
     if (!user || user.role !== 'company') return;
-
-    // Re-fetch farmers every time the dialog is opened
+    
     const availableFarmers = await fetchFarmers();
-    setFarmers(availableFarmers);
+    setDialogFarmers(availableFarmers);
 
     form.reset({
         companyId: user.id,
@@ -103,7 +97,7 @@ export function ContractDashboard({ userType }: ContractDashboardProps) {
   }
   
   const handleCreateContract = async (data: ContractFormData) => {
-    const selectedFarmer = farmers.find(f => f.id === data.farmerId);
+    const selectedFarmer = dialogFarmers.find(f => f.id === data.farmerId);
     if (!selectedFarmer) return;
 
     const result = await createContractAction({...data, farmerName: selectedFarmer.name});
@@ -266,7 +260,7 @@ export function ContractDashboard({ userType }: ContractDashboardProps) {
                                         </SelectTrigger>
                                     </FormControl>
                                     <SelectContent>
-                                        {farmers.map(farmer => (
+                                        {dialogFarmers.map(farmer => (
                                             <SelectItem key={farmer.id} value={farmer.id}>{farmer.name} ({farmer.location})</SelectItem>
                                         ))}
                                     </SelectContent>
@@ -409,3 +403,5 @@ export function ContractDashboard({ userType }: ContractDashboardProps) {
     </div>
   );
 }
+
+    
