@@ -68,6 +68,7 @@ export function ContractDashboard({ userType }: ContractDashboardProps) {
     const userContracts = await fetchContractsForUser(user.id, user.role as 'farmer' | 'company');
     setContracts(userContracts);
     
+    // Initial load for company view
     if (user.role === 'company') {
         const availableFarmers = await fetchFarmers();
         setFarmers(availableFarmers);
@@ -79,8 +80,13 @@ export function ContractDashboard({ userType }: ContractDashboardProps) {
     loadDashboardData();
   }, [user]);
 
-  const handleProposeContract = () => {
-    if (!user) return;
+  const handleProposeContract = async () => {
+    if (!user || user.role !== 'company') return;
+
+    // Re-fetch farmers every time the dialog is opened
+    const availableFarmers = await fetchFarmers();
+    setFarmers(availableFarmers);
+
     form.reset({
         companyId: user.id,
         companyName: user.name,
