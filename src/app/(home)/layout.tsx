@@ -1,7 +1,7 @@
 
 'use client';
 
-import { Sidebar, SidebarProvider } from '@/components/ui/sidebar';
+import { Sidebar, SidebarProvider, SidebarInset } from '@/components/ui/sidebar';
 import { Header } from '@/components/header';
 import { CartSheet } from '@/components/cart-sheet';
 import { NavigationMenu } from '@/components/navigation-menu';
@@ -18,19 +18,20 @@ export default function HomeLayout({
       <AIAssistantProvider>
         <SidebarProvider>
           <CartSheet>
-              <Sidebar>
-                  <NavigationMenu />
-              </Sidebar>
-              
-              <div className="flex min-h-screen">
-                  <div className="flex flex-col flex-1">
-                      <Header />
-                      <main className="flex-1">
-                          {children}
-                      </main>
+              <div className="flex min-h-screen flex-col">
+                  <Header />
+                  <div className="flex flex-1">
+                      <Sidebar>
+                          <NavigationMenu />
+                      </Sidebar>
+                      <SidebarInset>
+                           <main className="flex-1">
+                              {children}
+                          </main>
+                      </SidebarInset>
                   </div>
+                  <AIAssistantWidget />
               </div>
-              <AIAssistantWidget />
           </CartSheet>
         </SidebarProvider>
       </AIAssistantProvider>
