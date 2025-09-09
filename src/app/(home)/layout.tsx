@@ -5,7 +5,6 @@ import { Sidebar, SidebarProvider } from '@/components/ui/sidebar';
 import { Header } from '@/components/header';
 import { CartSheet } from '@/components/cart-sheet';
 import { NavigationMenu } from '@/components/navigation-menu';
-import { ProtectedRoute } from '@/components/protected-route';
 import { AIAssistantWidget } from '@/components/ai-assistant-widget';
 import { AIAssistantProvider } from '@/context/ai-assistant-context';
 
@@ -16,7 +15,6 @@ export default function HomeLayout({
 }>) {
 
   return (
-    <ProtectedRoute allowedRoles={['farmer', 'company']} loginPath="/">
       <AIAssistantProvider>
         <SidebarProvider>
           <CartSheet>
@@ -36,6 +34,5 @@ export default function HomeLayout({
           </CartSheet>
         </SidebarProvider>
       </AIAssistantProvider>
-    </ProtectedRoute>
   );
 }

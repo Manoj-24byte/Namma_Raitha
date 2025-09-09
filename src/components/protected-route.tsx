@@ -26,7 +26,7 @@ export function ProtectedRoute({ children, allowedRoles, loginPath }: ProtectedR
       router.replace(loginPath);
     } else if (!allowedRoles.includes(user.role)) {
       // If logged in but with the wrong role, redirect to their default home
-      router.replace(user.role === 'admin' ? '/admin' : '/home');
+      router.replace(user.role === 'admin' ? '/admin/dashboard' : '/home');
     }
   }, [user, loading, router, allowedRoles, loginPath]);
 
