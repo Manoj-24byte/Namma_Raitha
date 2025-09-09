@@ -3,17 +3,9 @@
 'use client';
 
 import { createContext, useContext, useState, useCallback, useRef, type ReactNode, useEffect } from 'react';
-import { translateTextBatchAction } from '@/app/actions';
 import { useToast } from '@/hooks/use-toast';
 
 type Language = 'en' | 'kn';
-
-type TranslationRequest = {
-    key: string;
-    text: string;
-    resolve: (translated: string) => void;
-    reject: (error: any) => void;
-}
 
 export const uiText = {
     en: {
@@ -35,7 +27,8 @@ export const uiText = {
             'All': 'All',
             'Fertilizer': 'Fertilizer',
             'Pesticide': 'Pesticide',
-            'Seed': 'Seed'
+            'Seed': 'Seed',
+            'Tool': 'Tool',
         },
         usageGuidelines: 'Usage Guidelines',
         safetyPrecautions: 'Safety Precautions',
@@ -213,7 +206,8 @@ export const uiText = {
             'All': 'ಎಲ್ಲಾ',
             'Fertilizer': 'ಗೊಬ್ಬರ',
             'Pesticide': 'ಕೀಟನಾಶಕ',
-            'Seed': 'ಬೀಜ'
+            'Seed': 'ಬೀಜ',
+            'Tool': 'ಉಪಕರಣ',
         },
         usageGuidelines: 'ಬಳಕೆಯ ಮಾರ್ಗಸೂಚಿಗಳು',
         safetyPrecautions: 'ಸುರಕ್ಷತಾ ಮುನ್ನೆಚ್ಚರಿಕೆಗಳು',
@@ -377,7 +371,6 @@ export const uiText = {
 interface LanguageContextType {
   language: Language;
   toggleLanguage: () => void;
-  translate: (text: string, key: string) => Promise<string>;
   getUiText: () => typeof uiText.en | typeof uiText.kn;
   isTranslating: boolean;
 }
@@ -395,74 +388,14 @@ export const useLanguage = () => {
 export function LanguageProvider({ children }: { children: ReactNode }) {
     const [language, setLanguage] = useState<Language>('en');
     const [isTranslating, setIsTranslating] = useState(false);
-    const translationCache = useRef<Record<string, string>>({});
-    const translationQueue = useRef<TranslationRequest[]>([]);
-    const debounceTimer = useRef<NodeJS.Timeout | null>(null);
-
-    const toggleLanguage = () => {
-        setLanguage(prevLang => (prevLang === 'en' ? 'kn' : 'en'));
-    };
-
-    const processTranslationQueue = useCallback(async () => {
-        if (translationQueue.current.length === 0) return;
-
-        const requestsToProcess = [...translationQueue.current];
-        translationQueue.current = [];
-
-        setIsTranslating(true);
-
-        try {
-            const batch = requestsToProcess.map(({ key, text }) => ({ key, text }));
-            const response = await translateTextBatchAction({ texts: batch, targetLanguage: 'kn' });
-
-            if (response.success && response.data) {
-                const translations = new Map(response.data.translations.map(t => [t.key, t.translated]));
-                
-                requestsToProcess.forEach(({ key, resolve }) => {
-                    const translated = translations.get(key);
-                    if (translated) {
-                        translationCache.current[key] = translated;
-                        resolve(translated);
-                    } else {
-                        // This case should ideally not happen if the API is correct
-                        resolve(''); // Resolve with empty to avoid hanging
-                    }
-                });
-            } else {
-                throw new Error(response.error || 'Batch translation failed');
-            }
-        } catch (error) {
-            console.error('Error processing translation queue:', error);
-            requestsToProcess.forEach(({ reject }) => reject(error));
-        } finally {
-            setIsTranslating(false);
-        }
-    }, []);
     
-    const translate = useCallback((text: string, key: string): Promise<string> => {
-        return new Promise((resolve, reject) => {
-            if (language === 'en' || !text) {
-                resolve(text);
-                return;
-            }
-
-            const cacheKey = `${language}:${key}`;
-            if (translationCache.current[cacheKey]) {
-                resolve(translationCache.current[cacheKey]);
-                return;
-            }
-
-            if (debounceTimer.current) {
-                clearTimeout(debounceTimer.current);
-            }
-
-            translationQueue.current.push({ key: cacheKey, text, resolve, reject });
-
-            debounceTimer.current = setTimeout(() => {
-                processTranslationQueue();
-            }, 100); // 100ms debounce window
-        });
-    }, [language, processTranslationQueue]);
+    const toggleLanguage = () => {
+        const newLang = language === 'en' ? 'kn' : 'en';
+        setIsTranslating(true);
+        setLanguage(newLang);
+        // Simulate translation delay
+        setTimeout(() => setIsTranslating(false), 500); 
+    };
     
     const getUiText = useCallback(() => {
         return uiText[language];
@@ -472,7 +405,6 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
     const contextValue = {
         language,
         toggleLanguage,
-        translate,
         getUiText,
         isTranslating,
     };

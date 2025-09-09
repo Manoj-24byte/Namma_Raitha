@@ -6,20 +6,21 @@ import { useState, useEffect, useTransition, useMemo, useCallback } from 'react'
 import { Card, CardHeader, CardTitle, CardContent, CardDescription } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
-import { getUsageGuidelinesAction } from '@/app/actions';
+import { getUsageGuidelinesAction, translateTextAction } from '@/app/actions';
 import { type Guideline } from '@/lib/guidelines-db';
 import { Skeleton } from '@/components/ui/skeleton';
 import { AlertCircle, Loader2, Shield, SprayCan, Wheat } from 'lucide-react';
 import { Badge } from './ui/badge';
 import { useLanguage } from '@/context/language-context';
 
-type EnglishCategory = 'All' | 'Fertilizer' | 'Pesticide' | 'Seed';
-const englishCategories: EnglishCategory[] = ['All', 'Fertilizer', 'Pesticide', 'Seed'];
+type EnglishCategory = 'All' | 'Fertilizer' | 'Pesticide' | 'Seed' | 'Tool';
+const englishCategories: EnglishCategory[] = ['All', 'Fertilizer', 'Pesticide', 'Seed', 'Tool'];
 
-const categoryIcons: { [key in 'Fertilizer' | 'Pesticide' | 'Seed']: React.ReactNode } = {
+const categoryIcons: { [key in 'Fertilizer' | 'Pesticide' | 'Seed' | 'Tool']: React.ReactNode } = {
     'Fertilizer': <Wheat className="h-5 w-5 text-green-600" />,
     'Pesticide': <SprayCan className="h-5 w-5 text-red-600" />,
-    'Seed': <Wheat className="h-5 w-5 text-yellow-600" />, // Using Wheat for Seed as well
+    'Seed': <Wheat className="h-5 w-5 text-yellow-600" />,
+    'Tool': <Wheat className="h-5 w-5 text-gray-600" />,
 };
 
 export function UsageGuidelines() {
@@ -28,7 +29,7 @@ export function UsageGuidelines() {
   const [selectedCategory, setSelectedCategory] = useState<EnglishCategory>('All');
   const [searchQuery, setSearchQuery] = useState('');
   const [isPending, startTransition] = useTransition();
-  const { language, translate, isTranslating, getUiText } = useLanguage();
+  const { language, getUiText, isTranslating } = useLanguage();
 
   const currentUiText = getUiText();
   const categories = useMemo(() => currentUiText.categories, [currentUiText.categories]);
@@ -43,14 +44,20 @@ export function UsageGuidelines() {
     });
   }, []);
 
-  const translateGuideline = useCallback(async (guideline: Guideline): Promise<Guideline> => {
-    if (language === 'en') return { ...guideline };
+  const translateText = async (text: string, lang: string): Promise<string> => {
+    if (lang === 'en' || !text) return text;
+    const res = await translateTextAction({ text, targetLanguage: lang });
+    return res.success ? res.data.translatedText : text;
+  }
+
+  const translateGuideline = useCallback(async (guideline: Guideline, lang: string): Promise<Guideline> => {
+    if (lang === 'en') return { ...guideline };
     const [productName, category, guidelines, safety, applicationRate] = await Promise.all([
-        translate(guideline.productName, `g_pname_${guideline.id}`),
-        translate(guideline.category, `g_cat_${guideline.id}`),
-        Promise.all(guideline.guidelines.map((line, i) => translate(line, `g_guide_${guideline.id}_${i}`))),
-        Promise.all(guideline.safety.map((line, i) => translate(line, `g_safety_${guideline.id}_${i}`))),
-        translate(guideline.applicationRate, `g_rate_${guideline.id}`)
+        translateText(guideline.productName, lang),
+        translateText(guideline.category, lang),
+        Promise.all(guideline.guidelines.map((line) => translateText(line, lang))),
+        Promise.all(guideline.safety.map((line) => translateText(line, lang))),
+        translateText(guideline.applicationRate, lang)
     ]);
 
     return {
@@ -61,7 +68,7 @@ export function UsageGuidelines() {
         safety,
         applicationRate,
     };
-  }, [translate, language]);
+  }, []);
 
   useEffect(() => {
     const processAndTranslateGuidelines = async () => {
@@ -74,7 +81,7 @@ export function UsageGuidelines() {
                 : allGuidelines.filter(item => item.category === selectedCategory);
 
             // 2. Translate the filtered results
-            const translatedGuidelines = await Promise.all(filteredGuidelines.map(translateGuideline));
+            const translatedGuidelines = await Promise.all(filteredGuidelines.map(g => translateGuideline(g, language)));
 
             // 3. Filter by search query on the translated text
             const lowerCaseQuery = searchQuery.toLowerCase();
@@ -140,7 +147,7 @@ export function UsageGuidelines() {
                 <Card key={item.id}>
                     <CardHeader>
                         <div className="flex items-center gap-3">
-                           {categoryIcons[item.category as 'Fertilizer' | 'Pesticide' | 'Seed'] || <Wheat className="h-5 w-5 text-gray-600" />}
+                           {categoryIcons[item.category as 'Fertilizer' | 'Pesticide' | 'Seed' | 'Tool'] || <Wheat className="h-5 w-5 text-gray-600" />}
                            <CardTitle className="text-xl">{item.productName}</CardTitle>
                            <Badge variant="secondary">{item.category}</Badge>
                         </div>

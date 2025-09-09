@@ -11,6 +11,7 @@ import { Separator } from './ui/separator';
 import { useToast } from '@/hooks/use-toast';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { useLanguage } from '@/context/language-context';
+import { translateTextAction } from '@/app/actions';
 
 export interface RemedyDisplayProps {
   diseaseName: string;
@@ -23,13 +24,19 @@ export interface RemedyDisplayProps {
 }
 
 export function RemedyDisplay(props: RemedyDisplayProps) {
-  const { language, translate, getUiText } = useLanguage();
+  const { language, getUiText } = useLanguage();
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [translatedContent, setTranslatedContent] = useState<RemedyDisplayProps>(props);
   const [isContentTranslating, setIsContentTranslating] = useState(false);
   const { toast } = useToast();
 
   const currentUiText = getUiText();
+
+  const translateText = async (text: string): Promise<string> => {
+    if (language === 'en' || !text) return text;
+    const res = await translateTextAction({ text, targetLanguage: language });
+    return res.success ? res.data.translatedText : text;
+  }
 
   const translateContent = useCallback(async (content: RemedyDisplayProps) => {
     if (language === 'en') {
@@ -39,15 +46,13 @@ export function RemedyDisplay(props: RemedyDisplayProps) {
     
     setIsContentTranslating(true);
     try {
-      // Use a unique key based on the English disease name to ensure consistent caching
-      const uniqueKey = content.diseaseName.replace(/\s+/g, '_');
       const [diseaseName, remedies, prevention, fertilizerRecommendation, pesticideRecommendation, vendorInfo] = await Promise.all([
-        translate(content.diseaseName, `remedy_disease_${uniqueKey}`),
-        translate(content.remedies, `remedy_remedies_${uniqueKey}`),
-        translate(content.prevention, `remedy_prevention_${uniqueKey}`),
-        translate(content.fertilizerRecommendation, `remedy_fertilizer_${uniqueKey}`),
-        translate(content.pesticideRecommendation, `remedy_pesticide_${uniqueKey}`),
-        translate(content.vendorInfo, `remedy_vendor_${uniqueKey}`),
+        translateText(content.diseaseName),
+        translateText(content.remedies),
+        translateText(content.prevention),
+        translateText(content.fertilizerRecommendation),
+        translateText(content.pesticideRecommendation),
+        translateText(content.vendorInfo),
       ]);
       setTranslatedContent({ ...content, diseaseName, remedies, prevention, fertilizerRecommendation, pesticideRecommendation, vendorInfo });
     } catch (error) {
@@ -61,7 +66,7 @@ export function RemedyDisplay(props: RemedyDisplayProps) {
     } finally {
       setIsContentTranslating(false);
     }
-  }, [language, translate, toast, currentUiText]);
+  }, [language, toast, currentUiText]);
 
   useEffect(() => {
     translateContent(props);

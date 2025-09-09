@@ -8,7 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter }
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
 import { ShoppingCart, Loader2 } from 'lucide-react';
-import { getUsageGuidelinesAction } from '@/app/actions';
+import { getUsageGuidelinesAction, translateTextAction } from '@/app/actions';
 import { Badge } from './ui/badge';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import type { Guideline } from '@/lib/guidelines-db';
@@ -213,7 +213,7 @@ const categoryTitles = {
 
 export function ProductMarketplace({ category }: ProductMarketplaceProps) {
   const { addToCart, setOpen: setCartOpen } = useCart();
-  const { language, translate, getUiText, isTranslating } = useLanguage();
+  const { language, getUiText, isTranslating } = useLanguage();
   
   const [initialProducts, setInitialProducts] = useState(() => allProducts.filter(p => p.category === category));
   const [products, setProducts] = useState<Product[]>(initialProducts);
@@ -226,40 +226,42 @@ export function ProductMarketplace({ category }: ProductMarketplaceProps) {
 
   const currentUiText = getUiText();
   
-  const translateProduct = useCallback(async (p: Product): Promise<Product> => {
-      if (language === 'en' || !p) return { ...p };
+  const translateText = async (text: string, lang: string): Promise<string> => {
+      if (lang === 'en' || !text) return text;
+      const res = await translateTextAction({ text, targetLanguage: lang });
+      return res.success ? res.data.translatedText : text;
+  }
+
+  const translateProduct = useCallback(async (p: Product, lang: string): Promise<Product> => {
+      if (lang === 'en' || !p) return { ...p };
       const [name, description, vendor] = await Promise.all([
-          translate(p.name, `product_name_${p.id}`),
-          translate(p.description, `product_desc_${p.id}`),
-          translate(p.vendor, `product_vendor_${p.id}`)
+          translateText(p.name, lang),
+          translateText(p.description, lang),
+          translateText(p.vendor, lang),
       ]);
       return { ...p, name, description, vendor };
-  }, [language, translate]);
+  }, []);
 
-  const translateGuideline = useCallback(async (g: Guideline | null): Promise<Guideline | null> => {
-      if (language === 'en' || !g) return g;
+  const translateGuideline = useCallback(async (g: Guideline | null, lang: string): Promise<Guideline | null> => {
+      if (lang === 'en' || !g) return g;
       const [productName, category, guidelines, safety, applicationRate] = await Promise.all([
-          translate(g.productName, `g_pname_${g.id}`),
-          translate(g.category, `g_cat_${g.id}`),
-          Promise.all(g.guidelines.map((line, i) => translate(line, `g_guide_${g.id}_${i}`))),
-          Promise.all(g.safety.map((line, i) => translate(line, `g_safety_${g.id}_${i}`))),
-          translate(g.applicationRate, `g_rate_${g.id}`)
+          translateText(g.productName, lang),
+          translateText(g.category, lang),
+          Promise.all(g.guidelines.map(line => translateText(line, lang))),
+          Promise.all(g.safety.map(line => translateText(line, lang))),
+          translateText(g.applicationRate, lang)
       ]);
       return { ...g, productName, category: category as any, guidelines, safety, applicationRate };
-  }, [language, translate]);
+  }, []);
 
 
   useEffect(() => {
     const translateAllProducts = async () => {
-      const translated = await Promise.all(initialProducts.map(translateProduct));
+      const translated = await Promise.all(initialProducts.map(p => translateProduct(p, language)));
       setProducts(translated);
     };
 
-    if (language !== 'en') {
-      translateAllProducts();
-    } else {
-      setProducts(initialProducts);
-    }
+    translateAllProducts();
   }, [language, translateProduct, initialProducts]);
 
   const handleProductClick = async (clickedProduct: Product) => {
@@ -271,13 +273,13 @@ export function ProductMarketplace({ category }: ProductMarketplaceProps) {
     try {
         const originalProduct = allProducts.find(f => f.id === clickedProduct.id) ?? clickedProduct;
 
-        const translatedProductForDialog = await translateProduct(originalProduct);
+        const translatedProductForDialog = await translateProduct(originalProduct, language);
         setSelectedProduct(translatedProductForDialog);
 
         const response = await getUsageGuidelinesAction(originalProduct.guidelineId, 'id');
         if (response.success && response.data && response.data.length > 0) {
             const guidelineData = response.data[0];
-            const translatedGuideline = await translateGuideline(guidelineData);
+            const translatedGuideline = await translateGuideline(guidelineData, language);
             setGuideline(translatedGuideline);
         } else {
             console.error("Could not fetch guidelines:", response.error);
@@ -323,7 +325,7 @@ export function ProductMarketplace({ category }: ProductMarketplaceProps) {
     </ul>
   );
 
-  const showSkeletons = isTranslating && products.length > 0 && products[0].name === initialProducts[0].name;
+  const showSkeletons = isTranslating;
   
   const titles = categoryTitles[category];
 
@@ -332,8 +334,8 @@ export function ProductMarketplace({ category }: ProductMarketplaceProps) {
     <div>
         <Card>
             <CardHeader>
-                <CardTitle>{titles.title}</CardTitle>
-                <CardDescription>{titles.description}</CardDescription>
+                <CardTitle>{isTranslating ? <Skeleton className="h-8 w-1/2" /> : titles.title}</CardTitle>
+                <CardDescription>{isTranslating ? <Skeleton className="h-4 w-3/4" /> : titles.description}</CardDescription>
             </CardHeader>
             <CardContent className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                 {showSkeletons ? (
