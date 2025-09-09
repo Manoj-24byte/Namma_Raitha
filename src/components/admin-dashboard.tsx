@@ -1,13 +1,14 @@
 
+
 'use client';
 
 import { useEffect, useState } from "react";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "./ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "./ui/table";
 import { Badge } from "./ui/badge";
-import { getUsersAction } from "@/app/actions";
+import { deleteUserAction, getUsersAction } from "@/app/actions";
 import { type User } from "@/lib/users-db";
-import { Loader2, Users, Building, Wheat, Eye } from "lucide-react";
+import { Loader2, Users, Building, Wheat, Eye, Trash2 } from "lucide-react";
 import { Button } from "./ui/button";
 import { ArrowUpDown } from "lucide-react";
 import {
@@ -18,8 +19,10 @@ import {
     SortingState,
     useReactTable,
 } from "@tanstack/react-table";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogClose } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Contract, fetchContractsForUser } from "@/lib/contracts-db";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "./ui/alert-dialog";
+import { useToast } from "@/hooks/use-toast";
 
 type UserData = {
     id: string;
@@ -42,6 +45,45 @@ export function AdminDashboard() {
   const [userContracts, setUserContracts] = useState<Contract[]>([]);
   const [isDetailsLoading, setIsDetailsLoading] = useState(false);
 
+  const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
+  const [userToDelete, setUserToDelete] = useState<UserData | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const { toast } = useToast();
+
+  const loadUsers = async () => {
+        setIsLoading(true);
+        const res = await getUsersAction();
+        if (res.success && res.data) {
+            const allUsers = res.data;
+            
+            const farmerData = allUsers
+                .filter(u => u.role === 'farmer')
+                .map(u => ({
+                    id: u.id,
+                    name: u.name || 'N/A',
+                    contact: u.phoneNumber || 'N/A',
+                    location: (u.city && u.state) ? `${u.city}, ${u.state}` : (u.location || 'N/A'),
+                    role: u.role,
+                    details: u
+                }));
+
+            const companyData = allUsers
+                .filter(u => u.role === 'company')
+                .map(u => ({
+                    id: u.id,
+                    name: u.companyName || u.name || 'NA',
+                    contact: u.email || 'N/A',
+                    location: (u.city && u.state) ? `${u.city}, ${u.state}` : (u.location || 'N/A'),
+                    role: u.role,
+                    details: u
+                }));
+
+            setFarmers(farmerData);
+            setCompanies(companyData);
+        }
+        setIsLoading(false);
+    };
+
   const handleViewDetails = async (user: UserData) => {
     setSelectedUser(user);
     setIsDetailsOpen(true);
@@ -50,6 +92,26 @@ export function AdminDashboard() {
     setUserContracts(contracts);
     setIsDetailsLoading(false);
   };
+
+  const handleDeleteClick = (user: UserData) => {
+    setUserToDelete(user);
+    setIsDeleteDialogOpen(true);
+  }
+
+  const handleConfirmDelete = async () => {
+    if (!userToDelete) return;
+    setIsDeleting(true);
+    const result = await deleteUserAction(userToDelete.id);
+    if (result.success) {
+        toast({ title: "User Deleted", description: `${userToDelete.name} has been successfully deleted.` });
+        await loadUsers(); // Refresh the user lists
+    } else {
+        toast({ variant: 'destructive', title: "Error", description: result.error });
+    }
+    setIsDeleting(false);
+    setIsDeleteDialogOpen(false);
+    setUserToDelete(null);
+  }
   
   const columns: ColumnDef<UserData>[] = [
     {
@@ -98,48 +160,20 @@ export function AdminDashboard() {
         cell: ({ row }) => {
             const user = row.original
             return (
-                <Button variant="ghost" size="icon" onClick={() => handleViewDetails(user)}>
-                    <Eye className="h-4 w-4" />
-                </Button>
+                <div className="flex items-center gap-2">
+                    <Button variant="ghost" size="icon" onClick={() => handleViewDetails(user)}>
+                        <Eye className="h-4 w-4" />
+                    </Button>
+                     <Button variant="ghost" size="icon" className="text-destructive hover:text-destructive" onClick={() => handleDeleteClick(user)}>
+                        <Trash2 className="h-4 w-4" />
+                    </Button>
+                </div>
             )
         }
     }
   ];
 
   useEffect(() => {
-    const loadUsers = async () => {
-        setIsLoading(true);
-        const res = await getUsersAction();
-        if (res.success && res.data) {
-            const allUsers = res.data;
-            
-            const farmerData = allUsers
-                .filter(u => u.role === 'farmer')
-                .map(u => ({
-                    id: u.id,
-                    name: u.name || 'N/A',
-                    contact: u.phoneNumber || 'N/A',
-                    location: (u.city && u.state) ? `${u.city}, ${u.state}` : (u.location || 'N/A'),
-                    role: u.role,
-                    details: u
-                }));
-
-            const companyData = allUsers
-                .filter(u => u.role === 'company')
-                .map(u => ({
-                    id: u.id,
-                    name: u.companyName || u.name || 'NA',
-                    contact: u.email || 'N/A',
-                    location: (u.city && u.state) ? `${u.city}, ${u.state}` : (u.location || 'N/A'),
-                    role: u.role,
-                    details: u
-                }));
-
-            setFarmers(farmerData);
-            setCompanies(companyData);
-        }
-        setIsLoading(false);
-    };
     loadUsers();
   }, []);
 
@@ -289,6 +323,24 @@ export function AdminDashboard() {
 
             </DialogContent>
         </Dialog>
+
+        <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
+            <AlertDialogContent>
+                <AlertDialogHeader>
+                    <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
+                    <AlertDialogDescription>
+                        This action cannot be undone. This will permanently delete the user account for <span className="font-bold">{userToDelete?.name}</span> and remove their data from our servers.
+                    </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                    <AlertDialogCancel onClick={() => setUserToDelete(null)}>Cancel</AlertDialogCancel>
+                    <AlertDialogAction onClick={handleConfirmDelete} disabled={isDeleting}>
+                         {isDeleting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                        Delete User
+                    </AlertDialogAction>
+                </AlertDialogFooter>
+            </AlertDialogContent>
+        </AlertDialog>
     </div>
   );
 }

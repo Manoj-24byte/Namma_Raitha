@@ -10,7 +10,7 @@ import { diagnoseImage, type DiagnoseImageInput } from '@/ai/flows/diagnose-imag
 import { fetchGuidelines, type Guideline } from '@/lib/guidelines-db';
 import { translateTextBatch, type TranslateTextBatchInput } from '@/ai/flows/translate-text-batch';
 import { createContract, type Contract, updateContractStatus, addFarmerUpdate, FarmerUpdate, addCompanyGuideline, CompanyGuideline } from '@/lib/contracts-db';
-import { fetchAllUsers, type User, updateUserInDb } from '@/lib/users-db';
+import { fetchAllUsers, type User, updateUserInDb, deleteUserFromDb } from '@/lib/users-db';
 
 
 export async function getRemediesAction(input: GenerateRemediesInput) {
@@ -141,5 +141,16 @@ export async function updateUserAction(userId: string, userData: Partial<User>):
     } catch (error) {
         console.error('Error updating user:', error);
         return { success: false, error: 'Failed to update user.' };
+    }
+}
+
+
+export async function deleteUserAction(userId: string): Promise<{ success: boolean; error?: string }> {
+    try {
+        await deleteUserFromDb(userId);
+        return { success: true };
+    } catch (error) {
+        console.error('Error deleting user:', error);
+        return { success: false, error: 'Failed to delete user.' };
     }
 }

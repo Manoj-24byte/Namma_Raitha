@@ -2,7 +2,7 @@
 
 'use server';
 
-import { collection, getDocs, query, where, addDoc, doc, getDoc, setDoc, updateDoc } from 'firebase/firestore';
+import { collection, getDocs, query, where, addDoc, doc, getDoc, setDoc, updateDoc, deleteDoc } from 'firebase/firestore';
 import { firestore } from './firebase';
 
 export interface User {
@@ -72,4 +72,9 @@ export const updateUserInDb = async (userId: string, userData: Partial<User>): P
     await updateDoc(userRef, userData);
     const updatedDoc = await getDoc(userRef);
     return { id: updatedDoc.id, ...updatedDoc.data() } as User;
+};
+
+export const deleteUserFromDb = async (userId: string): Promise<void> => {
+    const userRef = doc(firestore, 'users', userId);
+    await deleteDoc(userRef);
 };
