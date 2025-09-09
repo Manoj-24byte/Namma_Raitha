@@ -53,7 +53,7 @@ export function AdminDashboard() {
 
             const companyData = allUsers
                 .filter(u => u.role === 'company')
-                .map(u => ({ ...u, displayName: u.companyName || 'N/A' }));
+                .map(u => ({ ...u, displayName: u.companyName || u.name || 'N/A' }));
 
             setFarmers(farmerData);
             setCompanies(companyData);
@@ -307,4 +307,3 @@ export function AdminDashboard() {
     </div>
   );
 }
-
