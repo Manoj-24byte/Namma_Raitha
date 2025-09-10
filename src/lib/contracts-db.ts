@@ -93,14 +93,19 @@ export const fetchContractsForUser = async (userId: string, userType: 'farmer' |
     const field = userType === 'farmer' ? 'farmerId' : 'companyId';
     const q = query(contractsCollection, where(field, '==', userId), orderBy('createdAt', 'desc'));
     const snapshot = await getDocs(q);
-    return snapshot.docs.map(doc => {
+    
+    // Convert Firestore Timestamps to serializable format (ISO string)
+    const contracts = snapshot.docs.map(doc => {
         const data = doc.data();
-        // Convert Firestore Timestamp to a serializable format (ISO string)
-        if (data.createdAt instanceof Timestamp) {
-            data.createdAt = data.createdAt.toDate().toISOString();
+        const contract = { id: doc.id, ...data } as Contract;
+        if (contract.createdAt instanceof Timestamp) {
+            contract.createdAt = contract.createdAt.toDate().toISOString();
         }
-        return { id: doc.id, ...data } as Contract;
+        return contract;
     });
+
+    return contracts;
+
   } catch(error) {
       console.error("Error fetching contracts:", error);
       return []; // Return an empty array to prevent the app from crashing.
