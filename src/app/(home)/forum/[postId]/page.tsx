@@ -17,13 +17,15 @@ import { useToast } from '@/hooks/use-toast';
 import { Loader2, Send } from 'lucide-react';
 import { Separator } from '@/components/ui/separator';
 import { Skeleton } from '@/components/ui/skeleton';
+import { useParams } from 'next/navigation';
 
 const commentSchema = z.object({
   content: z.string().min(1, 'Comment cannot be empty.'),
 });
 
-export default function PostPage({ params }: { params: { postId: string } }) {
-  const { postId } = params;
+export default function PostPage() {
+  const params = useParams();
+  const postId = params.postId as string;
   const [post, setPost] = useState<ForumPost | null>(null);
   const [comments, setComments] = useState<ForumComment[]>([]);
   const [isLoading, setIsLoading] = useState(true);
