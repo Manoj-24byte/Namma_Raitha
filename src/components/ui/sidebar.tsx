@@ -134,10 +134,11 @@ const SidebarProvider = React.forwardRef<
 SidebarProvider.displayName = "SidebarProvider"
 
 
-const Sidebar = React.forwardRef<
-  HTMLDivElement,
-  React.ComponentProps<"div">
->(({ className, children, ...props }, ref) => {
+const Sidebar = ({
+  children
+}: {
+  children?: React.ReactNode
+}) => {
     const { open, setOpen } = useSidebar();
     const [isMounted, setIsMounted] = React.useState(false);
 
@@ -166,7 +167,7 @@ const Sidebar = React.forwardRef<
             </SheetContent>
         </Sheet>
     );
-});
+};
 Sidebar.displayName = "Sidebar";
 
 
