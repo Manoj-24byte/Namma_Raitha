@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import { getPostAction, getCommentsAction, addCommentAction } from '@/app/actions';
 import type { ForumPost, ForumComment } from '@/lib/forum-db';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from '@/components/ui/card';
@@ -28,17 +28,19 @@ export default function PostPage({ params }: { params: { postId: string } }) {
   const [isLoading, setIsLoading] = useState(true);
   const { user } = useAuth();
   const { toast } = useToast();
+  const { postId } = params;
 
   const form = useForm({
     resolver: zodResolver(commentSchema),
     defaultValues: { content: '' },
   });
 
-  const fetchPostAndComments = async () => {
+  const fetchPostAndComments = useCallback(async () => {
+    if (!postId) return;
     setIsLoading(true);
     const [postRes, commentsRes] = await Promise.all([
-        getPostAction(params.postId),
-        getCommentsAction(params.postId),
+        getPostAction(postId),
+        getCommentsAction(postId),
     ]);
 
     if (postRes.success) {
@@ -51,11 +53,11 @@ export default function PostPage({ params }: { params: { postId: string } }) {
         setComments(commentsRes.data || []);
     }
     setIsLoading(false);
-  };
+  }, [postId, toast]);
 
   useEffect(() => {
     fetchPostAndComments();
-  }, [params.postId]);
+  }, [fetchPostAndComments]);
 
   const onCommentSubmit = async (values: z.infer<typeof commentSchema>) => {
     if (!user) {
@@ -63,7 +65,7 @@ export default function PostPage({ params }: { params: { postId: string } }) {
         return;
     }
 
-    const res = await addCommentAction(params.postId, {
+    const res = await addCommentAction(postId, {
         authorId: user.id,
         authorName: user.name || user.companyName,
         content: values.content,
