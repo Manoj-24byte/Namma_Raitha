@@ -218,6 +218,8 @@ export function AuthForm() {
   
   const [isReady, setIsReady] = useState(false);
   const recaptchaContainerRef = useRef<HTMLDivElement>(null);
+  const verifierRef = useRef<RecaptchaVerifier | null>(null);
+
   const [confirmationResult, setConfirmationResult] = useState<ConfirmationResult | null>(null);
   const [resendCooldown, setResendCooldown] = useState(false);
   const [timer, setTimer] = useState(60);
@@ -231,26 +233,25 @@ export function AuthForm() {
   }, [user, router]);
   
   useEffect(() => {
-    let verifier: RecaptchaVerifier | null = null;
-    if (recaptchaContainerRef.current) {
+    if (recaptchaContainerRef.current && !verifierRef.current) {
         try {
             auth.languageCode = 'en';
-            verifier = new RecaptchaVerifier(auth, recaptchaContainerRef.current, {
+            const verifier = new RecaptchaVerifier(auth, recaptchaContainerRef.current, {
                 size: 'invisible',
                 callback: () => setIsReady(true),
                 'expired-callback': () => {
                     setIsReady(false);
+                    verifierRef.current = null; // Reset on expiration
                 },
             });
-            verifier.render().then(() => setIsReady(true));
+            verifier.render().then(() => {
+              verifierRef.current = verifier;
+              setIsReady(true)
+            });
         } catch (error) {
             console.error("reCAPTCHA Error:", error);
             toast({ variant: 'destructive', title: 'Error', description: "Could not initialize security check. Please refresh."});
         }
-    }
-    
-    return () => {
-        verifier?.clear();
     }
   }, [auth, toast]);
 
@@ -273,7 +274,7 @@ export function AuthForm() {
   const sendOtp = async (phoneNumber: string) => {
      setIsSubmitting(true);
      try {
-        const appVerifier = (window as any).recaptchaVerifier;
+        const appVerifier = verifierRef.current;
         if (!appVerifier) {
              toast({ variant: 'destructive', title: 'Error', description: 'Security verifier not ready. Please wait a moment and try again.' });
              setIsSubmitting(false);
@@ -520,4 +521,5 @@ export function AuthForm() {
     </Card>
   );
 }
+
 
