@@ -1,7 +1,7 @@
 
 'use server';
 
-import { collection, addDoc, getDocs, getDoc, query, orderBy, serverTimestamp, doc, where, updateDoc, arrayUnion, arrayRemove } from 'firebase/firestore';
+import { collection, addDoc, getDocs, getDoc, query, orderBy, serverTimestamp, doc, where, updateDoc, arrayUnion, arrayRemove, deleteDoc } from 'firebase/firestore';
 import { firestore } from './firebase';
 
 export type ForumPost = {
@@ -69,6 +69,24 @@ export const addPostToDb = async (postData: Omit<ForumPost, 'postId' | 'timestam
         timestamp: data?.timestamp?.toDate ? data.timestamp.toDate().toISOString() : new Date().toISOString(),
     } as ForumPost;
 };
+
+export const updatePost = async (postId: string, postData: { title: string; content: string }): Promise<ForumPost> => {
+    const postRef = doc(firestore, 'forumPosts', postId);
+    await updateDoc(postRef, postData);
+    const updatedPostSnap = await getDoc(postRef);
+    if (!updatedPostSnap.exists()) {
+        throw new Error("Post not found after update");
+    }
+    return { ...updatedPostSnap.data(), postId: updatedPostSnap.id } as ForumPost;
+}
+
+export const deletePost = async (postId: string): Promise<void> => {
+    // Note: This does not delete subcollections like 'comments'. 
+    // A cloud function would be needed for full recursive deletion.
+    const postRef = doc(firestore, 'forumPosts', postId);
+    await deleteDoc(postRef);
+}
+
 
 export const getCommentsForPost = async (postId: string): Promise<ForumComment[]> => {
     const commentsCollection = collection(firestore, 'forumPosts', postId, 'comments');

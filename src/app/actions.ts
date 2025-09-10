@@ -11,7 +11,7 @@ import { fetchGuidelines, type Guideline } from '@/lib/guidelines-db';
 import { createContract, type Contract, updateContractStatus, addFarmerUpdate, FarmerUpdate, addCompanyGuideline, CompanyGuideline, deleteContract } from '@/lib/contracts-db';
 import { fetchAllUsers, type User, updateUserInDb, deleteUserFromDb } from '@/lib/users-db';
 import { Timestamp } from 'firebase/firestore';
-import { getPosts, addPostToDb, ForumPost, getPost, getCommentsForPost, addCommentToDb, ForumComment, togglePostLike } from '@/lib/forum-db';
+import { getPosts, addPostToDb, ForumPost, getPost, getCommentsForPost, addCommentToDb, ForumComment, togglePostLike, updatePost, deletePost } from '@/lib/forum-db';
 
 
 // Helper to serialize any Firestore Timestamps in an object
@@ -215,6 +215,26 @@ export async function addPostAction(postData: Omit<ForumPost, 'postId' | 'timest
     } catch (error) {
         console.error('Error adding post:', error);
         return { success: false, error: 'Failed to add post.' };
+    }
+}
+
+export async function updatePostAction(postId: string, postData: { title: string; content: string }): Promise<{ success: boolean; data?: ForumPost; error?: string; }> {
+    try {
+        const result = await updatePost(postId, postData);
+        return { success: true, data: serializeTimestamps(result) };
+    } catch (error) {
+        console.error('Error updating post:', error);
+        return { success: false, error: 'Failed to update post.' };
+    }
+}
+
+export async function deletePostAction(postId: string): Promise<{ success: boolean; error?: string; }> {
+    try {
+        await deletePost(postId);
+        return { success: true };
+    } catch (error) {
+        console.error('Error deleting post:', error);
+        return { success: false, error: 'Failed to delete post.' };
     }
 }
 
