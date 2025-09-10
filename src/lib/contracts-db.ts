@@ -90,25 +90,37 @@ export const fetchFarmers = async (): Promise<Farmer[]> => {
 
 export const fetchContractsForUser = async (userId: string): Promise<Contract[]> => {
   try {
-    const q = query(
-        contractsCollection,
-        or(
-            where('farmerId', '==', userId),
-            where('companyId', '==', userId)
-        ),
-        orderBy('createdAt', 'desc')
-    );
-    const snapshot = await getDocs(q);
+    const asFarmerQuery = query(contractsCollection, where('farmerId', '==', userId));
+    const asCompanyQuery = query(contractsCollection, where('companyId', '==', userId));
+    
+    const [farmerSnapshot, companySnapshot] = await Promise.all([
+        getDocs(asFarmerQuery),
+        getDocs(asCompanyQuery)
+    ]);
 
-    const contracts = snapshot.docs.map(doc => {
-        const data = doc.data();
-        const contract = { id: doc.id, ...data } as Contract;
-        // Ensure Timestamps are serialized
-        if (contract.createdAt instanceof Timestamp) {
-            contract.createdAt = contract.createdAt.toDate().toISOString();
-        }
-        return contract;
-    });
+    let contracts: Contract[] = [];
+    const contractIds = new Set<string>();
+
+    const processSnapshot = (snapshot: any) => {
+         snapshot.docs.forEach((doc: any) => {
+            if (!contractIds.has(doc.id)) {
+                const data = doc.data();
+                const contract: Contract = {
+                    id: doc.id,
+                    ...data,
+                    createdAt: data.createdAt instanceof Timestamp ? data.createdAt.toDate().toISOString() : data.createdAt
+                } as Contract;
+                contracts.push(contract);
+                contractIds.add(doc.id);
+            }
+        });
+    }
+
+    processSnapshot(farmerSnapshot);
+    processSnapshot(companySnapshot);
+
+    // Sort by creation date descending
+    contracts.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
 
     return contracts;
 
