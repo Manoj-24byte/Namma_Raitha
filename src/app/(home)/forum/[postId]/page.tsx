@@ -14,10 +14,11 @@ import * as z from 'zod';
 import { Form, FormControl, FormField, FormItem, FormMessage } from '@/components/ui/form';
 import { useAuth } from '@/context/auth-context';
 import { useToast } from '@/hooks/use-toast';
-import { Loader2, Send } from 'lucide-react';
+import { Loader2, Send, ArrowLeft } from 'lucide-react';
 import { Separator } from '@/components/ui/separator';
 import { Skeleton } from '@/components/ui/skeleton';
-import { useParams } from 'next/navigation';
+import { useParams, useRouter } from 'next/navigation';
+import Link from 'next/link';
 
 const commentSchema = z.object({
   content: z.string().min(1, 'Comment cannot be empty.'),
@@ -90,6 +91,7 @@ export default function PostPage() {
   if (isLoading) {
     return (
         <div className="p-4 md:p-8 space-y-6">
+            <Skeleton className="h-10 w-32" />
             <Skeleton className="h-24 w-full" />
             <Skeleton className="h-48 w-full" />
             <Separator />
@@ -104,6 +106,15 @@ export default function PostPage() {
 
   return (
     <div className="p-4 md:p-8">
+      <div className="mb-6">
+          <Button asChild variant="outline">
+              <Link href="/forum">
+                  <ArrowLeft className="mr-2 h-4 w-4" />
+                  Back to Forum
+              </Link>
+          </Button>
+      </div>
+
       <Card>
         <CardHeader>
           <CardTitle className="text-2xl">{post.title}</CardTitle>
