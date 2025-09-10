@@ -8,7 +8,7 @@ import { translateText, type TranslateTextInput } from '@/ai/flows/translate-tex
 import { getWeatherInfo, type GetWeatherInfoInput } from '@/ai/flows/get-weather-info';
 import { diagnoseImage, type DiagnoseImageInput } from '@/ai/flows/diagnose-image-query';
 import { fetchGuidelines, type Guideline } from '@/lib/guidelines-db';
-import { createContract, type Contract, updateContractStatus, addFarmerUpdate, FarmerUpdate, addCompanyGuideline, CompanyGuideline } from '@/lib/contracts-db';
+import { createContract, type Contract, updateContractStatus, addFarmerUpdate, FarmerUpdate, addCompanyGuideline, CompanyGuideline, deleteContract } from '@/lib/contracts-db';
 import { fetchAllUsers, type User, updateUserInDb, deleteUserFromDb } from '@/lib/users-db';
 import { Timestamp } from 'firebase/firestore';
 
@@ -173,5 +173,15 @@ export async function deleteUserAction(userId: string): Promise<{ success: boole
     } catch (error) {
         console.error('Error deleting user:', error);
         return { success: false, error: 'Failed to delete user.' };
+    }
+}
+
+export async function deleteContractAction(contractId: string): Promise<{ success: boolean; error?: string }> {
+    try {
+        await deleteContract(contractId);
+        return { success: true };
+    } catch (error) {
+        console.error('Error deleting contract:', error);
+        return { success: false, error: 'Failed to delete contract.' };
     }
 }

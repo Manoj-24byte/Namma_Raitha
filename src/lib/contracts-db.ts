@@ -1,7 +1,7 @@
 
 'use server';
 
-import { collection, getDocs, query, where, addDoc, doc, updateDoc, orderBy, serverTimestamp, Timestamp, or } from 'firebase/firestore';
+import { collection, getDocs, query, where, addDoc, doc, updateDoc, orderBy, serverTimestamp, Timestamp, or, deleteDoc } from 'firebase/firestore';
 import { firestore } from './firebase';
 
 // Interfaces remain the same
@@ -90,34 +90,21 @@ export const fetchFarmers = async (): Promise<Farmer[]> => {
 
 export const fetchContractsForUser = async (userId: string): Promise<Contract[]> => {
   try {
-    const asFarmerQuery = query(contractsCollection, where('farmerId', '==', userId));
-    const asCompanyQuery = query(contractsCollection, where('companyId', '==', userId));
+    const q = query(contractsCollection, or(where('farmerId', '==', userId), where('companyId', '==', userId)));
     
-    const [farmerSnapshot, companySnapshot] = await Promise.all([
-        getDocs(asFarmerQuery),
-        getDocs(asCompanyQuery)
-    ]);
+    const snapshot = await getDocs(q);
 
     let contracts: Contract[] = [];
-    const contractIds = new Set<string>();
 
-    const processSnapshot = (snapshot: any) => {
-         snapshot.docs.forEach((doc: any) => {
-            if (!contractIds.has(doc.id)) {
-                const data = doc.data();
-                const contract: Contract = {
-                    id: doc.id,
-                    ...data,
-                    createdAt: data.createdAt instanceof Timestamp ? data.createdAt.toDate().toISOString() : data.createdAt
-                } as Contract;
-                contracts.push(contract);
-                contractIds.add(doc.id);
-            }
-        });
-    }
-
-    processSnapshot(farmerSnapshot);
-    processSnapshot(companySnapshot);
+    snapshot.docs.forEach((doc: any) => {
+        const data = doc.data();
+        const contract: Contract = {
+            id: doc.id,
+            ...data,
+            createdAt: data.createdAt instanceof Timestamp ? data.createdAt.toDate().toISOString() : data.createdAt
+        } as Contract;
+        contracts.push(contract);
+    });
 
     // Sort by creation date descending
     contracts.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
@@ -203,3 +190,8 @@ export const updateContractStatus = async (contractId: string, status: Contract[
     await updateDoc(contractRef, { status });
     return { id: contractId, status } as Partial<Contract> as Contract;
 }
+
+export const deleteContract = async (contractId: string): Promise<void> => {
+    const contractRef = doc(firestore, 'contracts', contractId);
+    await deleteDoc(contractRef);
+};

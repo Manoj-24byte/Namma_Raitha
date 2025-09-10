@@ -6,7 +6,7 @@ import Image from 'next/image';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Contract, fetchContractsForUser, Company, fetchCompanies, Farmer, fetchFarmers, FarmerUpdate, fetchFarmerUpdates, CompanyGuideline, fetchCompanyGuidelines } from '@/lib/contracts-db';
-import { Loader2, Send, Upload, Check, XIcon, PlusCircle } from 'lucide-react';
+import { Loader2, Send, Upload, Check, XIcon, PlusCircle, Trash2 } from 'lucide-react';
 import { Badge } from './ui/badge';
 import { Separator } from './ui/separator';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogClose } from '@/components/ui/dialog';
@@ -16,11 +16,12 @@ import { z } from 'zod';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
-import { createContractAction, updateContractStatusAction, addFarmerUpdateAction, addCompanyGuidelineAction } from '@/app/actions';
+import { createContractAction, updateContractStatusAction, addFarmerUpdateAction, addCompanyGuidelineAction, deleteContractAction } from '@/app/actions';
 import { Textarea } from './ui/textarea';
 import { useLanguage } from '@/context/language-context';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
 import { useAuth } from '@/context/auth-context';
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from './ui/alert-dialog';
 
 const contractSchema = z.object({
     companyId: z.string(),
@@ -67,6 +68,7 @@ export function ContractDashboard({ userType }: ContractDashboardProps) {
   const [farmerUpdates, setFarmerUpdates] = useState<FarmerUpdate[]>([]);
   const [companyGuidelines, setCompanyGuidelines] = useState<CompanyGuideline[]>([]);
   const [isDetailsLoading, setIsDetailsLoading] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
   const { getUiText } = useLanguage();
   const T = getUiText().contracts;
 
@@ -147,6 +149,18 @@ export function ContractDashboard({ userType }: ContractDashboardProps) {
     }
   }
 
+  const handleDeleteContract = async (contractId: string) => {
+    setIsDeleting(true);
+    const result = await deleteContractAction(contractId);
+    if (result.success) {
+      toast({ title: "Contract Deleted", description: "The pending proposal has been deleted." });
+      await loadDashboardData();
+    } else {
+      toast({ variant: 'destructive', title: T.error, description: result.error });
+    }
+    setIsDeleting(false);
+  }
+
   const loadDetailsData = useCallback(async (contractId: string) => {
       setIsDetailsLoading(true);
       const [updates, guidelines] = await Promise.all([
@@ -213,20 +227,46 @@ export function ContractDashboard({ userType }: ContractDashboardProps) {
                 {user.role === 'company' && <p><strong>{T.period}:</strong> {new Date(contract.startDate).toLocaleDateString()} - {new Date(contract.endDate).toLocaleDateString()}</p>}
                 <Button className="w-full mt-4" onClick={() => handleViewDetails(contract)}>{T.viewDetails}</Button>
             </CardContent>
+            <CardFooter className="flex gap-2">
                 {contract.status === 'Pending' && user.role === 'farmer' && (
-                <CardFooter className="flex gap-2">
-                    <Button className="w-full" variant="destructive" onClick={() => handleUpdateStatus(contract.id, 'Rejected')}>
-                        <XIcon className="mr-2 h-4 w-4" /> Reject
-                    </Button>
-                    <Button className="w-full" onClick={() => handleUpdateStatus(contract.id, 'Active')}>
-                        <Check className="mr-2 h-4 w-4" /> Accept
-                    </Button>
-                </CardFooter>
-            )}
+                    <>
+                        <Button className="w-full" variant="destructive" onClick={() => handleUpdateStatus(contract.id, 'Rejected')}>
+                            <XIcon className="mr-2 h-4 w-4" /> Reject
+                        </Button>
+                        <Button className="w-full" onClick={() => handleUpdateStatus(contract.id, 'Active')}>
+                            <Check className="mr-2 h-4 w-4" /> Accept
+                        </Button>
+                    </>
+                )}
+                 {contract.status === 'Pending' && user.role === 'company' && (
+                    <AlertDialog>
+                      <AlertDialogTrigger asChild>
+                        <Button className="w-full" variant="destructive">
+                            <Trash2 className="mr-2 h-4 w-4" /> Cancel Proposal
+                        </Button>
+                      </AlertDialogTrigger>
+                      <AlertDialogContent>
+                        <AlertDialogHeader>
+                          <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+                          <AlertDialogDescription>
+                            This will permanently delete the contract proposal for {contract.farmerName}. This action cannot be undone.
+                          </AlertDialogDescription>
+                        </AlertDialogHeader>
+                        <AlertDialogFooter>
+                          <AlertDialogCancel>Go Back</AlertDialogCancel>
+                          <AlertDialogAction onClick={() => handleDeleteContract(contract.id)} disabled={isDeleting}>
+                            {isDeleting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                            Yes, Cancel Proposal
+                          </AlertDialogAction>
+                        </AlertDialogFooter>
+                      </AlertDialogContent>
+                    </AlertDialog>
+                )}
+            </CardFooter>
         </Card>
   );
 
-  const renderContractsView = (title: string, contractList: Contract[]) => (
+  const renderContractsView = (title: string, contractList: Contract[], emptyMessage: string) => (
     <div className="space-y-4">
         <div className="flex justify-between items-center">
             <h2 className="text-xl font-semibold">{title}</h2>
@@ -239,7 +279,7 @@ export function ContractDashboard({ userType }: ContractDashboardProps) {
                 {contractList.map(renderContractCard)}
             </div>
         ) : (
-             <p className="text-muted-foreground text-center py-4">No {title.toLowerCase()} found.</p>
+             <p className="text-muted-foreground text-center py-4">{emptyMessage}</p>
         )}
     </div>
   );
@@ -265,11 +305,11 @@ export function ContractDashboard({ userType }: ContractDashboardProps) {
             </CardHeader>
         </Card>
       
-       {renderContractsView("Pending Contracts", pendingContracts)}
+       {renderContractsView("Pending Contracts", pendingContracts, "No pending contracts found.")}
        
        <Separator />
        
-       {renderContractsView("Your Contracts", otherContracts)}
+       {renderContractsView("Your Contracts", otherContracts, "No your contracts found.")}
 
 
         {/* Create/Propose Contract Dialog */}
