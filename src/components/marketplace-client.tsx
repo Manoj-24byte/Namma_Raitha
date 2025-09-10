@@ -24,6 +24,7 @@ import { Skeleton } from './ui/skeleton';
 import { deleteListingAction, updateListingAction } from '@/app/actions';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from './ui/dropdown-menu';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from './ui/alert-dialog';
+import { Separator } from './ui/separator';
 
 
 const listingSchema = z.object({
@@ -88,9 +89,12 @@ export function MarketplaceClient() {
     fetchListings();
   }, []);
 
-  const filteredListings = listings
+  const otherListings = listings
+    .filter(listing => listing.sellerId !== user?.id)
     .filter(listing => productType === 'All' || listing.productType === productType)
     .filter(listing => listing.productName.toLowerCase().includes(searchQuery.toLowerCase()));
+
+  const myListings = listings.filter(listing => listing.sellerId === user?.id);
 
   const handleContactSellerClick = (listing: Listing) => {
     setSelectedListing(listing);
@@ -183,172 +187,254 @@ export function MarketplaceClient() {
     setIsDeleteDialogOpen(true);
   }
 
+  const renderListingCard = (listing: Listing) => (
+      <Card key={listing.listingId} className="flex flex-col">
+          <CardHeader className="p-0">
+              <div className="relative w-full h-48">
+                  <Image
+                  src={listing.imageURL}
+                  alt={listing.productName}
+                  fill
+                  className="object-cover rounded-t-lg"
+                  data-ai-hint={listing.dataAiHint}
+                  />
+                  {user?.id === listing.sellerId && (
+                      <div className="absolute top-2 right-2">
+                          <DropdownMenu>
+                              <DropdownMenuTrigger asChild>
+                                  <Button variant="secondary" size="icon" className="rounded-full h-8 w-8">
+                                      <MoreVertical className="h-4 w-4" />
+                                  </Button>
+                              </DropdownMenuTrigger>
+                              <DropdownMenuContent align="end">
+                                  <DropdownMenuItem onClick={() => openEditDialog(listing)}>
+                                      <Pencil className="mr-2 h-4 w-4" />
+                                      Edit
+                                  </DropdownMenuItem>
+                                  <DropdownMenuItem onClick={() => openDeleteDialog(listing)} className="text-destructive">
+                                      <Trash2 className="mr-2 h-4 w-4" />
+                                      Delete
+                                  </DropdownMenuItem>
+                              </DropdownMenuContent>
+                          </DropdownMenu>
+                      </div>
+                  )}
+              </div>
+              <div className="p-4">
+                  <CardTitle className="text-lg">{listing.productName}</CardTitle>
+                  <Badge variant="secondary">{listing.productType}</Badge>
+              </div>
+          </CardHeader>
+          <CardContent className="flex-grow p-4 pt-0">
+          <p className="text-sm text-muted-foreground">{listing.description}</p>
+          <div className="mt-2 text-sm">
+              <strong>{T.available}:</strong> {listing.quantityAvailable}
+          </div>
+          </CardContent>
+          <CardFooter className="p-4 pt-0 flex justify-between items-center mt-auto">
+              <p className="text-xl font-bold text-primary">{listing.unitPrice}</p>
+              {user?.id !== listing.sellerId && (
+                  <Button onClick={() => handleContactSellerClick(listing)}>{T.contactSeller}</Button>
+              )}
+          </CardFooter>
+      </Card>
+  )
+
+  const renderCompanyView = () => (
+    <div className="space-y-6">
+        <div>
+            <h1 className="text-3xl font-bold">{T.title}</h1>
+            <p className="text-muted-foreground">{T.description}</p>
+        </div>
+
+        <div className="flex flex-col sm:flex-row gap-4">
+            <Input
+            placeholder={T.searchPlaceholder}
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="flex-grow"
+            />
+            <Select value={productType} onValueChange={setProductType}>
+            <SelectTrigger className="w-full sm:w-[180px]">
+                <SelectValue placeholder={T.filterPlaceholder} />
+            </SelectTrigger>
+            <SelectContent>
+                <SelectItem value="All">{T.types.all}</SelectItem>
+                <SelectItem value="Crops">{T.types.crops}</SelectItem>
+                <SelectItem value="Seeds">{T.types.seeds}</SelectItem>
+                <SelectItem value="Fertilizers">{T.types.fertilizers}</SelectItem>
+                <SelectItem value="Equipment">{T.types.equipment}</SelectItem>
+            </SelectContent>
+            </Select>
+        </div>
+        
+        {isLoading ? (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                {Array.from({length: 3}).map((_, i) => <Skeleton key={i} className="h-96 w-full" />)}
+            </div>
+        ) : (
+            <>
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                    {otherListings.map(renderListingCard)}
+                </div>
+                {otherListings.length === 0 && !isLoading && (
+                    <div className="text-center text-muted-foreground py-8 col-span-full">
+                        <p>No products found matching your criteria.</p>
+                    </div>
+                )}
+            </>
+        )}
+    </div>
+  )
+
+  const renderFarmerView = () => (
+    <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 items-start">
+        {/* My Listings */}
+        <div className="space-y-4">
+            <div className="flex justify-between items-center">
+                <h2 className="text-2xl font-bold">Your Listings</h2>
+                <Dialog open={isCreateDialogOpen} onOpenChange={(open) => {
+                    setIsCreateDialogOpen(open);
+                    if (!open) {
+                        form.reset();
+                    }
+                }}>
+                    <DialogTrigger asChild>
+                        <Button size="sm">
+                            <PlusCircle className="mr-2 h-4 w-4" />
+                            Sell Product
+                        </Button>
+                    </DialogTrigger>
+                     <DialogContent className="sm:max-w-[425px]">
+                        <DialogHeader>
+                            <DialogTitle>Create New Listing</DialogTitle>
+                            <DialogDescription>
+                                Fill out the form below to sell your product in the marketplace.
+                            </DialogDescription>
+                        </DialogHeader>
+                        <Form {...form}>
+                            <form onSubmit={form.handleSubmit(handleAddListing)} className="space-y-4 py-4">
+                                <FormField control={form.control} name="productName" render={({ field }) => (
+                                    <FormItem><FormLabel>Product Name</FormLabel><FormControl><Input {...field} placeholder="e.g., Fresh Tomatoes" /></FormControl><FormMessage /></FormItem>
+                                )} />
+                                
+                                <FormField control={form.control} name="productType" render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel>Product Type</FormLabel>
+                                        <Select onValueChange={field.onChange} defaultValue={field.value}>
+                                            <FormControl><SelectTrigger><SelectValue placeholder="Select a product type" /></SelectTrigger></FormControl>
+                                            <SelectContent>
+                                                <SelectItem value="Crops">Crops</SelectItem>
+                                                <SelectItem value="Seeds">Seeds</SelectItem>
+                                                <SelectItem value="Fertilizers">Fertilizers</SelectItem>
+                                                <SelectItem value="Equipment">Equipment</SelectItem>
+                                            </SelectContent>
+                                        </Select>
+                                        <FormMessage />
+                                    </FormItem>
+                                )} />
+
+                                <div className="grid grid-cols-2 gap-4">
+                                    <FormField control={form.control} name="quantityAvailable" render={({ field }) => (
+                                        <FormItem><FormLabel>Quantity</FormLabel><FormControl><Input {...field} placeholder="e.g., 50 kg" /></FormControl><FormMessage /></FormItem>
+                                    )} />
+                                    <FormField control={form.control} name="unitPrice" render={({ field }) => (
+                                        <FormItem><FormLabel>Price</FormLabel><FormControl><Input {...field} placeholder="e.g., ₹30/kg" /></FormControl><FormMessage /></FormItem>
+                                    )} />
+                                </div>
+                                
+                                <FormField control={form.control} name="description" render={({ field }) => (
+                                    <FormItem><FormLabel>Description</FormLabel><FormControl><Textarea {...field} placeholder="Describe your product..." /></FormControl><FormMessage /></FormItem>
+                                )} />
+                                
+                                <FormItem>
+                                    <FormLabel>Product Image</FormLabel>
+                                    <FormControl><Input type="file" accept="image/*" onChange={(e) => handleImageChange(e, form)} /></FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                                
+                                <DialogFooter>
+                                    <DialogClose asChild><Button type="button" variant="ghost">Cancel</Button></DialogClose>
+                                    <Button type="submit" disabled={form.formState.isSubmitting}>
+                                        {form.formState.isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                                        Create Listing
+                                    </Button>
+                                </DialogFooter>
+                            </form>
+                        </Form>
+                    </DialogContent>
+                </Dialog>
+            </div>
+            <Separator />
+             {isLoading ? (
+                <div className="space-y-4">
+                    <Skeleton className="h-80 w-full" />
+                    <Skeleton className="h-80 w-full" />
+                </div>
+            ) : myListings.length > 0 ? (
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-1 gap-4">
+                    {myListings.map(renderListingCard)}
+                </div>
+            ) : (
+                <div className="text-center text-muted-foreground py-8">
+                    <p>You haven't listed any products yet.</p>
+                </div>
+            )}
+        </div>
+
+        {/* Browse Others */}
+        <div className="space-y-4">
+             <div>
+                <h2 className="text-2xl font-bold">Marketplace</h2>
+                <p className="text-muted-foreground">Browse products from other sellers</p>
+            </div>
+            <Separator />
+            <div className="flex flex-col sm:flex-row gap-4">
+                <Input
+                    placeholder={T.searchPlaceholder}
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    className="flex-grow"
+                />
+                <Select value={productType} onValueChange={setProductType}>
+                    <SelectTrigger className="w-full sm:w-[180px]">
+                        <SelectValue placeholder={T.filterPlaceholder} />
+                    </SelectTrigger>
+                    <SelectContent>
+                        <SelectItem value="All">{T.types.all}</SelectItem>
+                        <SelectItem value="Crops">{T.types.crops}</SelectItem>
+                        <SelectItem value="Seeds">{T.types.seeds}</SelectItem>
+                        <SelectItem value="Fertilizers">{T.types.fertilizers}</SelectItem>
+                        <SelectItem value="Equipment">{T.types.equipment}</SelectItem>
+                    </SelectContent>
+                </Select>
+            </div>
+
+            {isLoading ? (
+                <div className="space-y-4">
+                    <Skeleton className="h-80 w-full" />
+                    <Skeleton className="h-80 w-full" />
+                </div>
+            ) : (
+                <>
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-1 gap-4">
+                    {otherListings.map(renderListingCard)}
+                </div>
+                {otherListings.length === 0 && !isLoading && (
+                    <div className="text-center text-muted-foreground py-8">
+                        <p>No products found matching your criteria.</p>
+                    </div>
+                )}
+                </>
+            )}
+        </div>
+    </div>
+  )
+
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-3xl font-bold">{T.title}</h1>
-        <p className="text-muted-foreground">{T.description}</p>
-      </div>
-
-      <div className="flex flex-col sm:flex-row gap-4">
-        <Input
-          placeholder={T.searchPlaceholder}
-          value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
-          className="flex-grow"
-        />
-        <Select value={productType} onValueChange={setProductType}>
-          <SelectTrigger className="w-full sm:w-[180px]">
-            <SelectValue placeholder={T.filterPlaceholder} />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="All">{T.types.all}</SelectItem>
-            <SelectItem value="Crops">{T.types.crops}</SelectItem>
-            <SelectItem value="Seeds">{T.types.seeds}</SelectItem>
-            <SelectItem value="Fertilizers">{T.types.fertilizers}</SelectItem>
-            <SelectItem value="Equipment">{T.types.equipment}</SelectItem>
-          </SelectContent>
-        </Select>
-        <Dialog open={isCreateDialogOpen} onOpenChange={(open) => {
-            setIsCreateDialogOpen(open);
-            if (!open) {
-                form.reset();
-            }
-        }}>
-            <DialogTrigger asChild>
-                <Button>
-                    <PlusCircle className="mr-2" />
-                    Sell Your Product
-                </Button>
-            </DialogTrigger>
-            <DialogContent className="sm:max-w-[425px]">
-                <DialogHeader>
-                    <DialogTitle>Create New Listing</DialogTitle>
-                    <DialogDescription>
-                        Fill out the form below to sell your product in the marketplace.
-                    </DialogDescription>
-                </DialogHeader>
-                <Form {...form}>
-                    <form onSubmit={form.handleSubmit(handleAddListing)} className="space-y-4 py-4">
-                        <FormField control={form.control} name="productName" render={({ field }) => (
-                            <FormItem><FormLabel>Product Name</FormLabel><FormControl><Input {...field} placeholder="e.g., Fresh Tomatoes" /></FormControl><FormMessage /></FormItem>
-                        )} />
-                        
-                        <FormField control={form.control} name="productType" render={({ field }) => (
-                            <FormItem>
-                                <FormLabel>Product Type</FormLabel>
-                                <Select onValueChange={field.onChange} defaultValue={field.value}>
-                                    <FormControl><SelectTrigger><SelectValue placeholder="Select a product type" /></SelectTrigger></FormControl>
-                                    <SelectContent>
-                                        <SelectItem value="Crops">Crops</SelectItem>
-                                        <SelectItem value="Seeds">Seeds</SelectItem>
-                                        <SelectItem value="Fertilizers">Fertilizers</SelectItem>
-                                        <SelectItem value="Equipment">Equipment</SelectItem>
-                                    </SelectContent>
-                                </Select>
-                                <FormMessage />
-                            </FormItem>
-                        )} />
-
-                        <div className="grid grid-cols-2 gap-4">
-                             <FormField control={form.control} name="quantityAvailable" render={({ field }) => (
-                                <FormItem><FormLabel>Quantity</FormLabel><FormControl><Input {...field} placeholder="e.g., 50 kg" /></FormControl><FormMessage /></FormItem>
-                            )} />
-                            <FormField control={form.control} name="unitPrice" render={({ field }) => (
-                                <FormItem><FormLabel>Price</FormLabel><FormControl><Input {...field} placeholder="e.g., ₹30/kg" /></FormControl><FormMessage /></FormItem>
-                            )} />
-                        </div>
-                        
-                        <FormField control={form.control} name="description" render={({ field }) => (
-                            <FormItem><FormLabel>Description</FormLabel><FormControl><Textarea {...field} placeholder="Describe your product..." /></FormControl><FormMessage /></FormItem>
-                        )} />
-                        
-                         <FormItem>
-                            <FormLabel>Product Image</FormLabel>
-                            <FormControl><Input type="file" accept="image/*" onChange={(e) => handleImageChange(e, form)} /></FormControl>
-                            <FormMessage />
-                        </FormItem>
-                        
-                        <DialogFooter>
-                            <DialogClose asChild><Button type="button" variant="ghost">Cancel</Button></DialogClose>
-                            <Button type="submit" disabled={form.formState.isSubmitting}>
-                                {form.formState.isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                                Create Listing
-                            </Button>
-                        </DialogFooter>
-                    </form>
-                </Form>
-            </DialogContent>
-        </Dialog>
-      </div>
-
-      {isLoading ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {Array.from({length: 3}).map((_, i) => <Skeleton key={i} className="h-96 w-full" />)}
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {filteredListings.map((listing) => (
-            <Card key={listing.listingId} className="flex flex-col">
-                <CardHeader className="p-0">
-                    <div className="relative w-full h-48">
-                        <Image
-                        src={listing.imageURL}
-                        alt={listing.productName}
-                        fill
-                        className="object-cover rounded-t-lg"
-                        data-ai-hint={listing.dataAiHint}
-                        />
-                        {user?.id === listing.sellerId && (
-                           <div className="absolute top-2 right-2">
-                                <DropdownMenu>
-                                    <DropdownMenuTrigger asChild>
-                                        <Button variant="secondary" size="icon" className="rounded-full h-8 w-8">
-                                            <MoreVertical className="h-4 w-4" />
-                                        </Button>
-                                    </DropdownMenuTrigger>
-                                    <DropdownMenuContent align="end">
-                                        <DropdownMenuItem onClick={() => openEditDialog(listing)}>
-                                            <Pencil className="mr-2 h-4 w-4" />
-                                            Edit
-                                        </DropdownMenuItem>
-                                        <DropdownMenuItem onClick={() => openDeleteDialog(listing)} className="text-destructive">
-                                            <Trash2 className="mr-2 h-4 w-4" />
-                                            Delete
-                                        </DropdownMenuItem>
-                                    </DropdownMenuContent>
-                                </DropdownMenu>
-                            </div>
-                        )}
-                    </div>
-                    <div className="p-4">
-                        <CardTitle className="text-lg">{listing.productName}</CardTitle>
-                        <Badge variant="secondary">{listing.productType}</Badge>
-                    </div>
-                </CardHeader>
-                <CardContent className="flex-grow p-4 pt-0">
-                <p className="text-sm text-muted-foreground">{listing.description}</p>
-                <div className="mt-2 text-sm">
-                    <strong>{T.available}:</strong> {listing.quantityAvailable}
-                </div>
-                </CardContent>
-                <CardFooter className="p-4 pt-0 flex justify-between items-center mt-auto">
-                    <p className="text-xl font-bold text-primary">{listing.unitPrice}</p>
-                    {user?.id !== listing.sellerId && (
-                        <Button onClick={() => handleContactSellerClick(listing)}>{T.contactSeller}</Button>
-                    )}
-                </CardFooter>
-            </Card>
-            ))}
-        </div>
-       )}
-
-       {filteredListings.length === 0 && !isLoading && (
-          <div className="text-center text-muted-foreground py-8 col-span-full">
-            <p>No products found matching your criteria.</p>
-          </div>
-        )}
-
+        {user?.role === 'farmer' ? renderFarmerView() : renderCompanyView()}
+      
         <Dialog open={isContactDialogOpen} onOpenChange={setIsContactDialogOpen}>
             <DialogContent>
                 <DialogHeader>
