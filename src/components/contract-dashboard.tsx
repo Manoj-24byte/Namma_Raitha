@@ -89,7 +89,7 @@ export function ContractDashboard({ userType }: ContractDashboardProps) {
   const loadDashboardData = useCallback(async () => {
     if (!user) return;
     setIsLoading(true);
-    const userContracts = await fetchContractsForUser(user.id, user.role as 'farmer' | 'company');
+    const userContracts = await fetchContractsForUser(user.id);
     setContracts(userContracts);
     setIsLoading(false);
   }, [user]);
@@ -226,7 +226,7 @@ export function ContractDashboard({ userType }: ContractDashboardProps) {
         </Card>
   );
 
-  const renderContractsView = (title: string, contractList: Contract[], noContractsMessage: string) => (
+  const renderContractsView = (title: string, contractList: Contract[]) => (
     <div className="space-y-4">
         <div className="flex justify-between items-center">
             <h2 className="text-xl font-semibold">{title}</h2>
@@ -239,7 +239,7 @@ export function ContractDashboard({ userType }: ContractDashboardProps) {
                 {contractList.map(renderContractCard)}
             </div>
         ) : (
-             <p className="text-muted-foreground text-center py-4">{noContractsMessage}</p>
+             <p className="text-muted-foreground text-center py-4">No {title.toLowerCase()} found.</p>
         )}
     </div>
   );
@@ -265,11 +265,11 @@ export function ContractDashboard({ userType }: ContractDashboardProps) {
             </CardHeader>
         </Card>
       
-       {renderContractsView("Pending Contracts", pendingContracts, "No pending contracts.")}
+       {renderContractsView("Pending Contracts", pendingContracts)}
        
        <Separator />
        
-       {renderContractsView("Your Contracts", otherContracts, "No active or past contracts found.")}
+       {renderContractsView("Your Contracts", otherContracts)}
 
 
         {/* Create/Propose Contract Dialog */}
