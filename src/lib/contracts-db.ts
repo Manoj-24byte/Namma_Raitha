@@ -88,7 +88,7 @@ export const fetchFarmers = async (): Promise<Farmer[]> => {
     }
 };
 
-export const fetchContractsForUser = async (userId: string, userType: 'farmer' | 'company'): Promise<Contract[]> => {
+export const fetchContractsForUser = async (userId: string): Promise<Contract[]> => {
   try {
     const q = query(
         contractsCollection, 
@@ -103,6 +103,7 @@ export const fetchContractsForUser = async (userId: string, userType: 'farmer' |
     const contracts = snapshot.docs.map(doc => {
         const data = doc.data();
         const contract = { id: doc.id, ...data } as Contract;
+        // Ensure timestamp is serialized
         if (contract.createdAt instanceof Timestamp) {
             contract.createdAt = contract.createdAt.toDate().toISOString();
         }

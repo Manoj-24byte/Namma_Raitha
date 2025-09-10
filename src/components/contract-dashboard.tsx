@@ -226,16 +226,10 @@ export function ContractDashboard({ userType }: ContractDashboardProps) {
         </Card>
   );
 
-  const renderContractsView = (title: string, contractList: Contract[], noContractsMessage: string, isCompanyView: boolean = false) => (
+  const renderContractsView = (title: string, contractList: Contract[], noContractsMessage: string) => (
     <div className="space-y-4">
         <div className="flex justify-between items-center">
             <h2 className="text-xl font-semibold">{title}</h2>
-             {isCompanyView && title.includes('Pending') && (
-                 <Button onClick={handleProposeContract}>
-                    <PlusCircle className="mr-2 h-4 w-4"/>
-                    {T.proposeNewContract}
-                </Button>
-            )}
         </div>
         
         {isLoading ? (
@@ -271,11 +265,11 @@ export function ContractDashboard({ userType }: ContractDashboardProps) {
             </CardHeader>
         </Card>
       
-       {renderContractsView("Pending Contracts", pendingContracts, "No pending contracts.", user.role === 'company')}
+       {renderContractsView("Pending Contracts", pendingContracts, "No pending contracts.")}
        
        <Separator />
        
-       {renderContractsView("Your Contracts", otherContracts, "No active or past contracts found.", false)}
+       {renderContractsView("Your Contracts", otherContracts, "No active or past contracts found.")}
 
 
         {/* Create/Propose Contract Dialog */}
@@ -481,4 +475,3 @@ export function ContractDashboard({ userType }: ContractDashboardProps) {
     </div>
   );
 }
-
