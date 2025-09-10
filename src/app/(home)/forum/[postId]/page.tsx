@@ -23,6 +23,7 @@ const commentSchema = z.object({
 });
 
 export default function PostPage({ params }: { params: { postId: string } }) {
+  const { postId } = params;
   const [post, setPost] = useState<ForumPost | null>(null);
   const [comments, setComments] = useState<ForumComment[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -35,12 +36,12 @@ export default function PostPage({ params }: { params: { postId: string } }) {
   });
 
   const fetchPostAndComments = useCallback(async () => {
-    if (!params.postId) return;
+    if (!postId) return;
     setIsLoading(true);
     try {
       const [postRes, commentsRes] = await Promise.all([
-          getPostAction(params.postId),
-          getCommentsAction(params.postId),
+          getPostAction(postId),
+          getCommentsAction(postId),
       ]);
 
       if (postRes.success) {
@@ -58,7 +59,7 @@ export default function PostPage({ params }: { params: { postId: string } }) {
     } finally {
       setIsLoading(false);
     }
-  }, [params.postId, toast]);
+  }, [postId, toast]);
 
   useEffect(() => {
     fetchPostAndComments();
@@ -70,7 +71,7 @@ export default function PostPage({ params }: { params: { postId: string } }) {
         return;
     }
 
-    const res = await addCommentAction(params.postId, {
+    const res = await addCommentAction(postId, {
         authorId: user.id,
         authorName: user.name || user.companyName,
         content: values.content,
