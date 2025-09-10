@@ -1,7 +1,7 @@
 
 'use server';
 
-import { collection, addDoc, getDocs, getDoc, query, orderBy, serverTimestamp, doc, where } from 'firebase/firestore';
+import { collection, addDoc, getDocs, getDoc, query, orderBy, serverTimestamp, doc, where, updateDoc, arrayUnion, arrayRemove } from 'firebase/firestore';
 import { firestore } from './firebase';
 
 export type ForumPost = {
@@ -99,3 +99,28 @@ export const addCommentToDb = async (postId: string, commentData: Omit<ForumComm
         timestamp: data?.timestamp?.toDate ? data.timestamp.toDate().toISOString() : new Date().toISOString(),
     } as ForumComment;
 }
+
+export const togglePostLike = async (postId: string, userId: string): Promise<ForumPost> => {
+    const postRef = doc(firestore, 'forumPosts', postId);
+    const postSnap = await getDoc(postRef);
+
+    if (!postSnap.exists()) {
+        throw new Error("Post not found");
+    }
+
+    const postData = postSnap.data() as ForumPost;
+    const isLiked = postData.likes.includes(userId);
+
+    if (isLiked) {
+        await updateDoc(postRef, {
+            likes: arrayRemove(userId)
+        });
+    } else {
+        await updateDoc(postRef, {
+            likes: arrayUnion(userId)
+        });
+    }
+    
+    const updatedPostSnap = await getDoc(postRef);
+    return { ...updatedPostSnap.data(), postId: updatedPostSnap.id } as ForumPost;
+};

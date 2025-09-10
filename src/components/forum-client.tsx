@@ -4,7 +4,7 @@
 import { useState, useEffect } from 'react';
 import { Button } from './ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from './ui/card';
-import { PlusCircle, Loader2 } from 'lucide-react';
+import { PlusCircle, Loader2, ThumbsUp } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from './ui/dialog';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -17,7 +17,7 @@ import { useLanguage } from '@/context/language-context';
 import { useAuth } from '@/context/auth-context';
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from './ui/skeleton';
-import { getPostsAction, addPostAction } from '@/app/actions';
+import { getPostsAction, addPostAction, togglePostLikeAction } from '@/app/actions';
 import type { ForumPost } from '@/lib/forum-db';
 import Link from 'next/link';
 
@@ -30,6 +30,7 @@ const postSchema = z.object({
 export function ForumClient() {
   const [posts, setPosts] = useState<ForumPost[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [isLiking, setIsLiking] = useState<string | null>(null);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const { getUiText } = useLanguage();
   const { user } = useAuth();
@@ -81,6 +82,21 @@ export function ForumClient() {
         toast({ variant: 'destructive', title: 'Error', description: res.error || 'Could not create post. Please try again.' });
     }
   }
+
+  const handleLikeToggle = async (postId: string) => {
+    if (!user) {
+      toast({ variant: 'destructive', title: 'Not logged in', description: 'You must be logged in to like posts.' });
+      return;
+    }
+    setIsLiking(postId);
+    const result = await togglePostLikeAction(postId, user.id);
+    if (result.success) {
+      fetchPosts(); // Refresh posts to show updated like count
+    } else {
+      toast({ variant: 'destructive', title: 'Error', description: result.error });
+    }
+    setIsLiking(null);
+  };
 
   return (
     <div className="space-y-6">
@@ -179,7 +195,10 @@ export function ForumClient() {
                     <p className="line-clamp-3">{post.content}</p>
                     </CardContent>
                     <CardFooter className="flex justify-between">
-                    <Button variant="ghost">{post.likes.length} {T.likes}</Button>
+                    <Button variant="ghost" onClick={() => handleLikeToggle(post.postId)} disabled={isLiking === post.postId}>
+                        {isLiking === post.postId ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <ThumbsUp className="mr-2 h-4 w-4" />}
+                        {post.likes.length} {T.likes}
+                    </Button>
                     <Button asChild>
                         <Link href={`/forum/${post.postId}`}>{T.viewPost}</Link>
                     </Button>
