@@ -89,7 +89,7 @@ export function ContractDashboard({ userType }: ContractDashboardProps) {
   const loadDashboardData = useCallback(async () => {
     if (!user) return;
     setIsLoading(true);
-    const userContracts = await fetchContractsForUser(user.id, user.role as 'farmer' | 'company');
+    const userContracts = await fetchContractsForUser(user.id);
     setContracts(userContracts);
     setIsLoading(false);
   }, [user]);
@@ -188,93 +188,67 @@ export function ContractDashboard({ userType }: ContractDashboardProps) {
     }
   }
   
-  if (!user) {
+  if (!user || isLoading) {
     return <div className="flex justify-center items-center p-8"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>;
   }
+  
+  const pendingContracts = contracts.filter(c => c.status === 'Pending');
+  const otherContracts = contracts.filter(c => c.status !== 'Pending');
 
-  const renderFarmerView = () => (
-    <>
-      <div className="space-y-4">
-            <h2 className="text-xl font-semibold">{T.yourContracts}</h2>
-            {isLoading ? (
-                <div className="flex justify-center items-center p-8"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>
-            ) : contracts.length > 0 ? (
-                <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-                    {contracts.map(contract => (
-                        <Card key={contract.id}>
-                            <CardHeader>
-                                <div className="flex justify-between items-start">
-                                    <div>
-                                        <CardTitle className="text-lg">{contract.cropType}</CardTitle>
-                                        <CardDescription>{T.with} {contract.companyName}</CardDescription>
-                                    </div>
-                                    <Badge variant={contract.status === 'Active' ? 'default' : (contract.status === 'Rejected' ? 'destructive' : 'secondary')}>{contract.status}</Badge>
-                                </div>
-                            </CardHeader>
-                            <CardContent className="space-y-2 text-sm pt-4">
-                               <p><strong>{T.seed}:</strong> {contract.seedType}</p>
-                               <p><strong>{T.rate}:</strong> Rs {contract.agreedRatePerKg}/kg</p>
-                               <Button className="w-full mt-4" onClick={() => handleViewDetails(contract)}>{T.viewDetails}</Button>
-                            </CardContent>
-                             {contract.status === 'Pending' && (
-                                <CardFooter className="flex gap-2">
-                                    <Button className="w-full" variant="destructive" onClick={() => handleUpdateStatus(contract.id, 'Rejected')}>
-                                        <XIcon className="mr-2 h-4 w-4" /> Reject
-                                    </Button>
-                                    <Button className="w-full" onClick={() => handleUpdateStatus(contract.id, 'Active')}>
-                                        <Check className="mr-2 h-4 w-4" /> Accept
-                                    </Button>
-                                </CardFooter>
-                            )}
-                        </Card>
-                    ))}
+  const renderContractCard = (contract: Contract) => (
+       <Card key={contract.id}>
+            <CardHeader>
+                <div className="flex justify-between items-start">
+                    <div>
+                        <CardTitle className="text-lg">{contract.cropType}</CardTitle>
+                        <CardDescription>{T.with} {user.role === 'farmer' ? contract.companyName : contract.farmerName}</CardDescription>
+                    </div>
+                    <Badge variant={contract.status === 'Active' ? 'default' : (contract.status === 'Rejected' ? 'destructive' : 'secondary')}>{contract.status}</Badge>
                 </div>
-            ) : (
-                <p className="text-muted-foreground text-center py-4">{T.noContracts}</p>
+            </CardHeader>
+            <CardContent className="space-y-2 text-sm pt-4">
+                <p><strong>{T.seed}:</strong> {contract.seedType}</p>
+                <p><strong>{T.rate}:</strong> Rs {contract.agreedRatePerKg}/kg</p>
+                {user.role === 'company' && <p><strong>{T.expectedYield}:</strong> {contract.expectedYieldKg} kg</p>}
+                {user.role === 'company' && <p><strong>{T.period}:</strong> {new Date(contract.startDate).toLocaleDateString()} - {new Date(contract.endDate).toLocaleDateString()}</p>}
+                <Button className="w-full mt-4" onClick={() => handleViewDetails(contract)}>{T.viewDetails}</Button>
+            </CardContent>
+                {contract.status === 'Pending' && user.role === 'farmer' && (
+                <CardFooter className="flex gap-2">
+                    <Button className="w-full" variant="destructive" onClick={() => handleUpdateStatus(contract.id, 'Rejected')}>
+                        <XIcon className="mr-2 h-4 w-4" /> Reject
+                    </Button>
+                    <Button className="w-full" onClick={() => handleUpdateStatus(contract.id, 'Active')}>
+                        <Check className="mr-2 h-4 w-4" /> Accept
+                    </Button>
+                </CardFooter>
             )}
-        </div>
-    </>
+        </Card>
   );
 
-  const renderCompanyView = () => (
+  const renderContractsView = (title: string, contractList: Contract[], noContractsMessage: string, isCompanyView: boolean = false) => (
     <div className="space-y-4">
-            <div className="flex justify-between items-center">
-                <h2 className="text-xl font-semibold">{T.yourContracts}</h2>
-                <Button onClick={handleProposeContract}>
+        <div className="flex justify-between items-center">
+            <h2 className="text-xl font-semibold">{title}</h2>
+             {isCompanyView && title.includes('Pending') && (
+                 <Button onClick={handleProposeContract}>
                     <PlusCircle className="mr-2 h-4 w-4"/>
                     {T.proposeNewContract}
                 </Button>
-            </div>
-            {isLoading ? (
-                <div className="flex justify-center items-center p-8"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>
-            ) : contracts.length > 0 ? (
-                <div className="grid gap-4 md:grid-cols-2">
-                {contracts.map(contract => (
-                    <Card key={contract.id}>
-                        <CardHeader>
-                            <div className="flex justify-between items-start">
-                                <div>
-                                    <CardTitle className="text-lg">{contract.cropType}</CardTitle>
-                                    <CardDescription>{T.with} {contract.farmerName}</CardDescription>
-                                </div>
-                                <Badge variant={contract.status === 'Active' ? 'default' : (contract.status === 'Rejected' ? 'destructive' : 'secondary')}>{contract.status}</Badge>
-                            </div>
-                        </CardHeader>
-                        <CardContent className="space-y-2 text-sm pt-4">
-                           <p><strong>{T.seedType}:</strong> {contract.seedType}</p>
-                           <p><strong>{T.rate}:</strong> Rs {contract.agreedRatePerKg}/kg</p>
-                           <p><strong>{T.expectedYield}:</strong> {contract.expectedYieldKg} kg</p>
-                           <p><strong>{T.period}:</strong> {new Date(contract.startDate).toLocaleDateString()} - {new Date(contract.endDate).toLocaleDateString()}</p>
-                           <Button className="w-full mt-2" onClick={() => handleViewDetails(contract)}>{T.viewDetails}</Button>
-                        </CardContent>
-                    </Card>
-                ))}
-                </div>
-            ) : (
-                <p className="text-muted-foreground text-center py-8">{T.noContractsFound}</p>
             )}
         </div>
-  )
+        
+        {isLoading ? (
+             <div className="flex justify-center items-center p-8"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>
+        ) : contractList.length > 0 ? (
+            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+                {contractList.map(renderContractCard)}
+            </div>
+        ) : (
+             <p className="text-muted-foreground text-center py-4">{noContractsMessage}</p>
+        )}
+    </div>
+  );
 
   return (
     <div className="space-y-6">
@@ -287,11 +261,21 @@ export function ContractDashboard({ userType }: ContractDashboardProps) {
                            {T.viewingAs(user.role)} {T.manageDesc}
                         </CardDescription>
                     </div>
+                     {user.role === 'company' && (
+                         <Button onClick={handleProposeContract}>
+                            <PlusCircle className="mr-2 h-4 w-4"/>
+                            {T.proposeNewContract}
+                        </Button>
+                    )}
                 </div>
             </CardHeader>
         </Card>
       
-        {user.role === 'farmer' ? renderFarmerView() : renderCompanyView()}
+       {renderContractsView("Pending Contracts", pendingContracts, "No pending contracts.", user.role === 'company')}
+       
+       <Separator />
+       
+       {renderContractsView("Your Contracts", otherContracts, "No active or past contracts found.", false)}
 
 
         {/* Create/Propose Contract Dialog */}
@@ -497,3 +481,4 @@ export function ContractDashboard({ userType }: ContractDashboardProps) {
     </div>
   );
 }
+
