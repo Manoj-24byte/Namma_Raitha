@@ -10,6 +10,38 @@ import { diagnoseImage, type DiagnoseImageInput } from '@/ai/flows/diagnose-imag
 import { fetchGuidelines, type Guideline } from '@/lib/guidelines-db';
 import { createContract, type Contract, updateContractStatus, addFarmerUpdate, FarmerUpdate, addCompanyGuideline, CompanyGuideline } from '@/lib/contracts-db';
 import { fetchAllUsers, type User, updateUserInDb, deleteUserFromDb } from '@/lib/users-db';
+import { Timestamp } from 'firebase/firestore';
+
+
+// Helper to serialize any Firestore Timestamps in an object
+function serializeTimestamps(obj: any): any {
+  if (obj === null || typeof obj !== 'object') {
+    return obj;
+  }
+
+  if (obj instanceof Timestamp) {
+    return obj.toDate().toISOString();
+  }
+
+  if (Array.isArray(obj)) {
+    return obj.map(serializeTimestamps);
+  }
+
+  const newObj: { [key: string]: any } = {};
+  for (const key in obj) {
+    if (Object.prototype.hasOwnProperty.call(obj, key)) {
+      const value = obj[key];
+      if (value instanceof Timestamp) {
+        newObj[key] = value.toDate().toISOString();
+      } else if (value && typeof value === 'object') {
+        newObj[key] = serializeTimestamps(value);
+      } else {
+        newObj[key] = value;
+      }
+    }
+  }
+  return newObj;
+}
 
 
 export async function getRemediesAction(input: GenerateRemediesInput) {
@@ -75,7 +107,7 @@ export async function getUsageGuidelinesAction(query: string, filterType: 'All' 
 export async function createContractAction(contractData: Omit<Contract, 'id' | 'status' | 'createdAt'>): Promise<{ success: boolean, data?: Contract, error?: string }> {
     try {
         const result = await createContract(contractData);
-        return { success: true, data: result };
+        return { success: true, data: serializeTimestamps(result) };
     } catch (error) {
         console.error('Error creating contract:', error);
         return { success: false, error: 'Failed to create contract.' };
@@ -85,7 +117,7 @@ export async function createContractAction(contractData: Omit<Contract, 'id' | '
 export async function updateContractStatusAction(contractId: string, status: Contract['status']): Promise<{ success: boolean; data?: Partial<Contract>; error?: string; }> {
     try {
         const result = await updateContractStatus(contractId, status);
-        return { success: true, data: result };
+        return { success: true, data: serializeTimestamps(result) };
     } catch (error) {
         console.error('Error updating contract status:', error);
         return { success: false, error: 'Failed to update contract status.' };
@@ -95,7 +127,7 @@ export async function updateContractStatusAction(contractId: string, status: Con
 export async function addFarmerUpdateAction(contractId: string, updateData: Omit<FarmerUpdate, 'id' | 'timestamp' | 'contractId'>): Promise<{ success: boolean; data?: FarmerUpdate; error?: string; }> {
     try {
         const result = await addFarmerUpdate(contractId, updateData);
-        return { success: true, data: result };
+        return { success: true, data: serializeTimestamps(result) };
     } catch (error) {
         console.error('Error adding farmer update:', error);
         return { success: false, error: 'Failed to add farmer update.' };
@@ -105,7 +137,7 @@ export async function addFarmerUpdateAction(contractId: string, updateData: Omit
 export async function addCompanyGuidelineAction(contractId: string, guidelineData: Omit<CompanyGuideline, 'id' | 'guidelineTimestamp' | 'contractId'>): Promise<{ success: boolean; data?: CompanyGuideline; error?: string; }> {
     try {
         const result = await addCompanyGuideline(contractId, guidelineData);
-        return { success: true, data: result };
+        return { success: true, data: serializeTimestamps(result) };
     } catch (error) {
         console.error('Error adding company guideline:', error);
         return { success: false, error: 'Failed to add company guideline.' };
