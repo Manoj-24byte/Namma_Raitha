@@ -88,10 +88,10 @@ const getCurrentWeather = ai.defineTool(
 
 
         const clientDate = new Date(currentTime);
-        const currentHour = clientDate.getHours();
+        const currentApiTime = new Date(data.current.time);
 
-        // Find the index in the hourly time array that matches the client's current hour
-        const startIndex = data.hourly.time.findIndex(time => new Date(time).getHours() === currentHour);
+        // Find the index in the hourly time array that is closest to the current time
+        const startIndex = data.hourly.time.findIndex((time: string) => new Date(time) >= currentApiTime);
 
         if (startIndex === -1) {
             throw new Error("Could not align forecast with current time.");
@@ -112,10 +112,12 @@ const getCurrentWeather = ai.defineTool(
         const dailyForecast: z.infer<typeof DayForecastSchema>[] = data.daily.time.slice(0, 7).map((time: string, index: number) => {
             const date = new Date(time);
              // Make 'Today' relative to the client's date
-            const today = new Date();
-            const isToday = date.getDate() === today.getDate() && date.getMonth() === today.getMonth();
+            const today = new Date(currentTime); // Use the client's time for comparison
+            const isToday = date.getUTCFullYear() === today.getUTCFullYear() &&
+                          date.getUTCMonth() === today.getUTCMonth() &&
+                          date.getUTCDate() === today.getUTCDate();
             return {
-                day: isToday ? 'Today' : date.toLocaleDateString('en-US', { weekday: 'short', timeZone: data.timezone }),
+                day: isToday ? 'Today' : date.toLocaleDateString('en-US', { weekday: 'short', timeZone: 'UTC' }),
                 condition: mapWeatherCode(data.daily.weather_code[index]),
                 high: `${Math.round(data.daily.temperature_2m_max[index])}°C`,
                 low: `${Math.round(data.daily.temperature_2m_min[index])}°C`,
