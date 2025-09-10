@@ -1,7 +1,7 @@
 
 'use server';
 
-import { collection, getDocs, query, where, addDoc, doc, updateDoc, orderBy, serverTimestamp } from 'firebase/firestore';
+import { collection, getDocs, query, where, addDoc, doc, updateDoc, orderBy, serverTimestamp, Timestamp } from 'firebase/firestore';
 import { firestore } from './firebase';
 
 // Interfaces remain the same
@@ -93,7 +93,14 @@ export const fetchContractsForUser = async (userId: string, userType: 'farmer' |
     const field = userType === 'farmer' ? 'farmerId' : 'companyId';
     const q = query(contractsCollection, where(field, '==', userId), orderBy('createdAt', 'desc'));
     const snapshot = await getDocs(q);
-    return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Contract));
+    return snapshot.docs.map(doc => {
+        const data = doc.data();
+        // Convert Firestore Timestamp to a serializable format (ISO string)
+        if (data.createdAt instanceof Timestamp) {
+            data.createdAt = data.createdAt.toDate().toISOString();
+        }
+        return { id: doc.id, ...data } as Contract;
+    });
   } catch(error) {
       console.error("Error fetching contracts:", error);
       return []; // Return an empty array to prevent the app from crashing.
@@ -105,7 +112,13 @@ export const fetchFarmerUpdates = async (contractId: string): Promise<FarmerUpda
         const updatesCollection = collection(firestore, 'contracts', contractId, 'farmerUpdates');
         const q = query(updatesCollection, orderBy('timestamp', 'desc'));
         const snapshot = await getDocs(q);
-        return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as FarmerUpdate));
+        return snapshot.docs.map(doc => {
+            const data = doc.data();
+             if (data.timestamp instanceof Timestamp) {
+                data.timestamp = data.timestamp.toDate().toISOString();
+            }
+            return { id: doc.id, ...data } as FarmerUpdate
+        });
     } catch (error) {
         console.error("Error fetching farmer updates:", error);
         return [];
@@ -117,7 +130,13 @@ export const fetchCompanyGuidelines = async (contractId: string): Promise<Compan
         const guidelinesCollection = collection(firestore, 'contracts', contractId, 'companyGuidelines');
         const q = query(guidelinesCollection, orderBy('guidelineTimestamp', 'desc'));
         const snapshot = await getDocs(q);
-        return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as CompanyGuideline));
+        return snapshot.docs.map(doc => {
+            const data = doc.data();
+            if (data.guidelineTimestamp instanceof Timestamp) {
+                data.guidelineTimestamp = data.guidelineTimestamp.toDate().toISOString();
+            }
+            return { id: doc.id, ...data } as CompanyGuideline
+        });
     } catch (error) {
         console.error("Error fetching company guidelines:", error);
         return [];
