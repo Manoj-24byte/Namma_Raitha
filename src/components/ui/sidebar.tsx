@@ -134,24 +134,14 @@ const SidebarProvider = React.forwardRef<
 SidebarProvider.displayName = "SidebarProvider"
 
 
-const Sidebar = ({
-  children
-}: {
-  children?: React.ReactNode
-}) => {
+const Sidebar = React.forwardRef<
+  React.ElementRef<typeof Sheet>,
+  React.ComponentPropsWithoutRef<typeof Sheet>
+>(({ children, ...props }, ref) => {
     const { open, setOpen } = useSidebar();
-    const [isMounted, setIsMounted] = React.useState(false);
-
-    React.useEffect(() => {
-        setIsMounted(true);
-    }, []);
-
-    if (!isMounted) {
-        return null; 
-    }
     
     return (
-        <Sheet open={open} onOpenChange={setOpen}>
+        <Sheet open={open} onOpenChange={setOpen} {...props} ref={ref}>
             <SheetContent
                 side="left"
                 showClose={false}
@@ -167,7 +157,7 @@ const Sidebar = ({
             </SheetContent>
         </Sheet>
     );
-};
+});
 Sidebar.displayName = "Sidebar";
 
 
