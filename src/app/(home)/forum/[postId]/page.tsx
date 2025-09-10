@@ -23,12 +23,12 @@ const commentSchema = z.object({
 });
 
 export default function PostPage({ params }: { params: { postId: string } }) {
+  const { postId } = params;
   const [post, setPost] = useState<ForumPost | null>(null);
   const [comments, setComments] = useState<ForumComment[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const { user } = useAuth();
   const { toast } = useToast();
-  const { postId } = params;
 
   const form = useForm({
     resolver: zodResolver(commentSchema),
@@ -38,21 +38,27 @@ export default function PostPage({ params }: { params: { postId: string } }) {
   const fetchPostAndComments = useCallback(async () => {
     if (!postId) return;
     setIsLoading(true);
-    const [postRes, commentsRes] = await Promise.all([
-        getPostAction(postId),
-        getCommentsAction(postId),
-    ]);
+    try {
+      const [postRes, commentsRes] = await Promise.all([
+          getPostAction(postId),
+          getCommentsAction(postId),
+      ]);
 
-    if (postRes.success) {
-      setPost(postRes.data);
-    } else {
-        toast({ variant: 'destructive', title: 'Error', description: 'Failed to load the post.'});
-    }
+      if (postRes.success) {
+        setPost(postRes.data);
+      } else {
+          toast({ variant: 'destructive', title: 'Error', description: 'Failed to load the post.'});
+      }
 
-    if (commentsRes.success) {
-        setComments(commentsRes.data || []);
+      if (commentsRes.success) {
+          setComments(commentsRes.data || []);
+      }
+    } catch (error) {
+      console.error("Error fetching data:", error);
+      toast({ variant: 'destructive', title: 'Error', description: 'An unexpected error occurred while fetching post data.'});
+    } finally {
+      setIsLoading(false);
     }
-    setIsLoading(false);
   }, [postId, toast]);
 
   useEffect(() => {
