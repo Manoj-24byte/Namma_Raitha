@@ -1,5 +1,4 @@
 
-
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -16,38 +15,11 @@ import { Textarea } from './ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
 import { useLanguage } from '@/context/language-context';
 import { useAuth } from '@/context/auth-context';
-import { collection, addDoc, getDocs, query, orderBy, serverTimestamp } from 'firebase/firestore';
-import { firestore } from '@/lib/firebase';
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from './ui/skeleton';
-
-const postsCollection = collection(firestore, 'forumPosts');
-
-const getPosts = async () => {
-    const q = query(postsCollection, orderBy('timestamp', 'desc'));
-    const snapshot = await getDocs(q);
-    return snapshot.docs.map(doc => ({ ...doc.data(), postId: doc.id })) as ForumPost[];
-};
-
-const addPostToDb = async (postData: Omit<ForumPost, 'postId' | 'timestamp' | 'likes'>) => {
-    const docRef = await addDoc(postsCollection, {
-        ...postData,
-        likes: [],
-        timestamp: serverTimestamp(),
-    });
-    return docRef.id;
-};
-
-type ForumPost = {
-  postId: string;
-  authorId: string;
-  authorName: string;
-  topic: string;
-  title: string;
-  content: string;
-  timestamp: any;
-  likes: string[];
-}
+import { getPostsAction, addPostAction } from '@/app/actions';
+import type { ForumPost } from '@/lib/forum-db';
+import Link from 'next/link';
 
 const postSchema = z.object({
   topic: z.string().min(1, 'Topic is required'),
@@ -66,8 +38,12 @@ export function ForumClient() {
 
   const fetchPosts = async () => {
     setIsLoading(true);
-    const dbPosts = await getPosts();
-    setPosts(dbPosts);
+    const res = await getPostsAction();
+    if (res.success && res.data) {
+        setPosts(res.data);
+    } else {
+        toast({ variant: 'destructive', title: 'Error', description: 'Could not fetch posts.' });
+    }
     setIsLoading(false);
   }
 
@@ -90,18 +66,19 @@ export function ForumClient() {
         return;
     }
     
-    try {
-        await addPostToDb({
-            ...values,
-            authorId: user.id,
-            authorName: user.name || user.companyName,
-        });
+    const res = await addPostAction({
+        ...values,
+        authorId: user.id,
+        authorName: user.name || user.companyName,
+    });
+    
+    if (res.success) {
         toast({ title: 'Post Created', description: 'Your post has been added to the forum.' });
         form.reset();
         setIsDialogOpen(false);
         fetchPosts(); // Refresh posts
-    } catch(e) {
-        toast({ variant: 'destructive', title: 'Error', description: 'Could not create post. Please try again.' });
+    } else {
+        toast({ variant: 'destructive', title: 'Error', description: res.error || 'Could not create post. Please try again.' });
     }
   }
 
@@ -195,7 +172,7 @@ export function ForumClient() {
                     <CardHeader>
                     <CardTitle>{post.title}</CardTitle>
                     <CardDescription>
-                        {T.postedBy(post.authorName, post.topic)} - {new Date(post.timestamp?.toDate()).toLocaleDateString()}
+                        {T.postedBy(post.authorName, post.topic)} - {new Date(post.timestamp).toLocaleDateString()}
                     </CardDescription>
                     </CardHeader>
                     <CardContent>
@@ -203,7 +180,9 @@ export function ForumClient() {
                     </CardContent>
                     <CardFooter className="flex justify-between">
                     <Button variant="ghost">{post.likes.length} {T.likes}</Button>
-                    <Button>{T.viewPost}</Button>
+                    <Button asChild>
+                        <Link href={`/forum/${post.postId}`}>{T.viewPost}</Link>
+                    </Button>
                     </CardFooter>
                 </Card>
                 ))}

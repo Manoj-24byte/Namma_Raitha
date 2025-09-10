@@ -11,6 +11,7 @@ import { fetchGuidelines, type Guideline } from '@/lib/guidelines-db';
 import { createContract, type Contract, updateContractStatus, addFarmerUpdate, FarmerUpdate, addCompanyGuideline, CompanyGuideline, deleteContract } from '@/lib/contracts-db';
 import { fetchAllUsers, type User, updateUserInDb, deleteUserFromDb } from '@/lib/users-db';
 import { Timestamp } from 'firebase/firestore';
+import { getPosts, addPostToDb, ForumPost, getPost, getCommentsForPost, addCommentToDb, ForumComment } from '@/lib/forum-db';
 
 
 // Helper to serialize any Firestore Timestamps in an object
@@ -183,5 +184,56 @@ export async function deleteContractAction(contractId: string): Promise<{ succes
     } catch (error) {
         console.error('Error deleting contract:', error);
         return { success: false, error: 'Failed to delete contract.' };
+    }
+}
+
+// Forum Actions
+export async function getPostsAction(): Promise<{ success: boolean; data?: ForumPost[]; error?: string; }> {
+    try {
+        const result = await getPosts();
+        return { success: true, data: result };
+    } catch (error) {
+        console.error('Error fetching posts:', error);
+        return { success: false, error: 'Failed to fetch posts.' };
+    }
+}
+
+export async function getPostAction(postId: string): Promise<{ success: boolean; data?: ForumPost | null; error?: string; }> {
+    try {
+        const result = await getPost(postId);
+        return { success: true, data: result };
+    } catch (error) {
+        console.error('Error fetching post:', error);
+        return { success: false, error: 'Failed to fetch post.' };
+    }
+}
+
+export async function addPostAction(postData: Omit<ForumPost, 'postId' | 'timestamp' | 'likes'>): Promise<{ success: boolean; data?: ForumPost; error?: string; }> {
+    try {
+        const result = await addPostToDb(postData);
+        return { success: true, data: result };
+    } catch (error) {
+        console.error('Error adding post:', error);
+        return { success: false, error: 'Failed to add post.' };
+    }
+}
+
+export async function getCommentsAction(postId: string): Promise<{ success: boolean; data?: ForumComment[]; error?: string; }> {
+    try {
+        const result = await getCommentsForPost(postId);
+        return { success: true, data: result };
+    } catch (error) {
+        console.error('Error fetching comments:', error);
+        return { success: false, error: 'Failed to fetch comments.' };
+    }
+}
+
+export async function addCommentAction(postId: string, commentData: Omit<ForumComment, 'commentId' | 'postId' | 'timestamp'>): Promise<{ success: boolean; data?: ForumComment; error?: string; }> {
+    try {
+        const result = await addCommentToDb(postId, commentData);
+        return { success: true, data: result };
+    } catch (error) {
+        console.error('Error adding comment:', error);
+        return { success: false, error: 'Failed to add comment.' };
     }
 }

@@ -1,0 +1,101 @@
+
+'use server';
+
+import { collection, addDoc, getDocs, getDoc, query, orderBy, serverTimestamp, doc, where } from 'firebase/firestore';
+import { firestore } from './firebase';
+
+export type ForumPost = {
+  postId: string;
+  authorId: string;
+  authorName: string;
+  topic: string;
+  title: string;
+  content: string;
+  timestamp: any;
+  likes: string[];
+}
+
+export type ForumComment = {
+    commentId: string;
+    postId: string;
+    authorId: string;
+    authorName: string;
+    content: string;
+    timestamp: any;
+}
+
+const postsCollection = collection(firestore, 'forumPosts');
+
+export const getPosts = async (): Promise<ForumPost[]> => {
+    const q = query(postsCollection, orderBy('timestamp', 'desc'));
+    const snapshot = await getDocs(q);
+    return snapshot.docs.map(doc => {
+        const data = doc.data();
+        return { 
+            ...data, 
+            postId: doc.id,
+            timestamp: data.timestamp?.toDate ? data.timestamp.toDate().toISOString() : new Date().toISOString(),
+        } as ForumPost;
+    });
+};
+
+export const getPost = async (postId: string): Promise<ForumPost | null> => {
+    const postDocRef = doc(firestore, 'forumPosts', postId);
+    const docSnap = await getDoc(postDocRef);
+
+    if (!docSnap.exists()) {
+        return null;
+    }
+    const data = docSnap.data();
+    return {
+        ...data,
+        postId: docSnap.id,
+        timestamp: data.timestamp?.toDate ? data.timestamp.toDate().toISOString() : new Date().toISOString(),
+    } as ForumPost;
+}
+
+
+export const addPostToDb = async (postData: Omit<ForumPost, 'postId' | 'timestamp' | 'likes'>): Promise<ForumPost> => {
+    const docRef = await addDoc(postsCollection, {
+        ...postData,
+        likes: [],
+        timestamp: serverTimestamp(),
+    });
+    const newPost = await getDoc(docRef);
+    const data = newPost.data();
+    return { 
+        ...data, 
+        postId: docRef.id, 
+        timestamp: data?.timestamp?.toDate ? data.timestamp.toDate().toISOString() : new Date().toISOString(),
+    } as ForumPost;
+};
+
+export const getCommentsForPost = async (postId: string): Promise<ForumComment[]> => {
+    const commentsCollection = collection(firestore, 'forumPosts', postId, 'comments');
+    const q = query(commentsCollection, orderBy('timestamp', 'asc'));
+    const snapshot = await getDocs(q);
+    return snapshot.docs.map(doc => {
+        const data = doc.data();
+        return {
+            ...data,
+            commentId: doc.id,
+            timestamp: data.timestamp?.toDate ? data.timestamp.toDate().toISOString() : new Date().toISOString(),
+        } as ForumComment;
+    });
+}
+
+export const addCommentToDb = async (postId: string, commentData: Omit<ForumComment, 'commentId' | 'postId' | 'timestamp'>): Promise<ForumComment> => {
+    const commentsCollection = collection(firestore, 'forumPosts', postId, 'comments');
+    const docRef = await addDoc(commentsCollection, {
+        ...commentData,
+        postId,
+        timestamp: serverTimestamp(),
+    });
+    const newComment = await getDoc(docRef);
+    const data = newComment.data();
+    return {
+        ...data,
+        commentId: docRef.id,
+        timestamp: data?.timestamp?.toDate ? data.timestamp.toDate().toISOString() : new Date().toISOString(),
+    } as ForumComment;
+}
