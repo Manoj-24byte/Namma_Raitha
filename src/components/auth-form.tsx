@@ -218,6 +218,7 @@ export function AuthForm() {
   
   const [isReady, setIsReady] = useState(false);
   const recaptchaVerifierRef = useRef<RecaptchaVerifier | null>(null);
+  const recaptchaContainerRef = useRef<HTMLDivElement>(null);
   const [confirmationResult, setConfirmationResult] = useState<ConfirmationResult | null>(null);
   const [resendCooldown, setResendCooldown] = useState(false);
   const [timer, setTimer] = useState(60);
@@ -230,24 +231,32 @@ export function AuthForm() {
     }
   }, [user, router]);
   
-  const recaptchaContainerRef = useCallback((node: HTMLDivElement) => {
-    if (node !== null && !recaptchaVerifierRef.current) {
-        try {
-            const verifier = new RecaptchaVerifier(auth, node, {
-                size: 'invisible',
-                callback: () => setIsReady(true),
-                'expired-callback': () => {
-                    setIsReady(false);
-                    recaptchaVerifierRef.current = null; // Reset on expiration
-                },
-            });
-            verifier.render().then(() => setIsReady(true));
-            recaptchaVerifierRef.current = verifier;
-        } catch (error) {
-            console.error("reCAPTCHA Error:", error);
-            toast({ variant: 'destructive', title: 'Error', description: "Could not initialize security check. Please refresh."});
-        }
+  useEffect(() => {
+    if (recaptchaContainerRef.current && !recaptchaVerifierRef.current) {
+      try {
+        const verifier = new RecaptchaVerifier(auth, recaptchaContainerRef.current, {
+          size: 'invisible',
+          callback: () => setIsReady(true),
+          'expired-callback': () => {
+            setIsReady(false);
+            recaptchaVerifierRef.current?.clear();
+            recaptchaVerifierRef.current = null;
+          },
+        });
+        verifier.render().then(() => setIsReady(true));
+        recaptchaVerifierRef.current = verifier;
+      } catch (error) {
+        console.error("reCAPTCHA Error:", error);
+        toast({ variant: 'destructive', title: 'Error', description: "Could not initialize security check. Please refresh."});
+      }
     }
+    
+    // Cleanup on unmount
+    return () => {
+        recaptchaVerifierRef.current?.clear();
+        recaptchaVerifierRef.current = null;
+    }
+
   }, [auth, toast]);
 
   const startResendCooldown = useCallback(() => {
@@ -463,7 +472,6 @@ export function AuthForm() {
   if (showOtpForm) {
     return (
         <Card className="bg-transparent border-0 shadow-none">
-             <div ref={recaptchaContainerRef} className="recaptcha-container"></div>
             <CardHeader className="text-center p-0 mb-6">
                 <CardTitle className="text-3xl font-bold text-card-foreground">{T.otpTitle}</CardTitle>
                 <CardDescription>{T.otpDescription}</CardDescription>
@@ -516,3 +524,4 @@ export function AuthForm() {
     </Card>
   );
 }
+
