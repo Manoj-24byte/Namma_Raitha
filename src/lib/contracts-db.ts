@@ -1,7 +1,7 @@
 
 'use server';
 
-import { collection, getDocs, query, where, addDoc, doc, updateDoc, orderBy, serverTimestamp, Timestamp } from 'firebase/firestore';
+import { collection, getDocs, query, where, addDoc, doc, updateDoc, orderBy, serverTimestamp, Timestamp, or } from 'firebase/firestore';
 import { firestore } from './firebase';
 
 // Interfaces remain the same
@@ -90,11 +90,16 @@ export const fetchFarmers = async (): Promise<Farmer[]> => {
 
 export const fetchContractsForUser = async (userId: string, userType: 'farmer' | 'company'): Promise<Contract[]> => {
   try {
-    const field = userType === 'farmer' ? 'farmerId' : 'companyId';
-    const q = query(contractsCollection, where(field, '==', userId), orderBy('createdAt', 'desc'));
+    const q = query(
+        contractsCollection, 
+        or(
+            where('farmerId', '==', userId),
+            where('companyId', '==', userId)
+        ),
+        orderBy('createdAt', 'desc')
+    );
     const snapshot = await getDocs(q);
     
-    // Convert Firestore Timestamps to serializable format (ISO string)
     const contracts = snapshot.docs.map(doc => {
         const data = doc.data();
         const contract = { id: doc.id, ...data } as Contract;
@@ -108,7 +113,7 @@ export const fetchContractsForUser = async (userId: string, userType: 'farmer' |
 
   } catch(error) {
       console.error("Error fetching contracts:", error);
-      return []; // Return an empty array to prevent the app from crashing.
+      return [];
   }
 };
 
