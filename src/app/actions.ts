@@ -12,6 +12,7 @@ import { createContract, type Contract, updateContractStatus, addFarmerUpdate, F
 import { fetchAllUsers, type User, updateUserInDb, deleteUserFromDb } from '@/lib/users-db';
 import { Timestamp } from 'firebase/firestore';
 import { getPosts, addPostToDb, ForumPost, getPost, getCommentsForPost, addCommentToDb, ForumComment, togglePostLike, updatePost, deletePost } from '@/lib/forum-db';
+import { Listing, deleteListingFromDb, updateListingInDb } from '@/lib/listings-db';
 
 
 // Helper to serialize any Firestore Timestamps in an object
@@ -265,5 +266,26 @@ export async function togglePostLikeAction(postId: string, userId: string): Prom
     } catch (error) {
         console.error('Error toggling post like:', error);
         return { success: false, error: 'Failed to update like status.' };
+    }
+}
+
+// Marketplace Actions
+export async function updateListingAction(listingId: string, listingData: Partial<Listing>): Promise<{ success: boolean, data?: Listing, error?: string }> {
+    try {
+        const result = await updateListingInDb(listingId, listingData);
+        return { success: true, data: serializeTimestamps(result) };
+    } catch (error) {
+        console.error('Error updating listing:', error);
+        return { success: false, error: 'Failed to update listing.' };
+    }
+}
+
+export async function deleteListingAction(listingId: string): Promise<{ success: boolean, error?: string }> {
+    try {
+        await deleteListingFromDb(listingId);
+        return { success: true };
+    } catch (error) {
+        console.error('Error deleting listing:', error);
+        return { success: false, error: 'Failed to delete listing.' };
     }
 }

@@ -1,0 +1,37 @@
+
+
+'use server';
+
+import { collection, addDoc, getDocs, query, orderBy, serverTimestamp } from 'firebase/firestore';
+import { firestore } from './firebase';
+
+export type Listing = {
+    listingId: string;
+    sellerId: string;
+    sellerName: string;
+    contactNumber: string;
+    dateAdded: any;
+    productName: string;
+    productType: 'Crops' | 'Seeds' | 'Fertilizers' | 'Equipment';
+    quantityAvailable: string;
+    unitPrice: string;
+    description: string;
+    imageURL: string;
+    dataAiHint: string;
+};
+
+const listingsCollection = collection(firestore, 'listings');
+
+export const getListings = async (): Promise<Listing[]> => {
+    const q = query(listingsCollection, orderBy('dateAdded', 'desc'));
+    const snapshot = await getDocs(q);
+    return snapshot.docs.map(doc => ({ ...doc.data(), listingId: doc.id })) as Listing[];
+}
+
+export const addListingToDb = async (listingData: Omit<Listing, 'listingId' | 'dateAdded'>) => {
+    const docRef = await addDoc(listingsCollection, {
+        ...listingData,
+        dateAdded: serverTimestamp(),
+    });
+    return docRef.id;
+}

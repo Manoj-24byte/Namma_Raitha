@@ -16,48 +16,15 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { useToast } from '@/hooks/use-toast';
-import { PlusCircle, Loader2, Phone, MessageSquare } from 'lucide-react';
+import { PlusCircle, Loader2, Phone, MessageSquare, MoreVertical, Pencil, Trash2 } from 'lucide-react';
 import { Textarea } from './ui/textarea';
 import { useAuth } from '@/context/auth-context';
-import { collection, addDoc, getDocs, query, orderBy, serverTimestamp } from 'firebase/firestore';
-import { firestore } from '@/lib/firebase';
+import { addListingToDb, getListings, type Listing } from '@/lib/listings-db';
 import { Skeleton } from './ui/skeleton';
+import { deleteListingAction, updateListingAction } from '@/app/actions';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from './ui/dropdown-menu';
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogHeader, AlertDialogTitle } from './ui/alert-dialog';
 
-
-const listingsCollection = collection(firestore, 'listings');
-
-const getListings = async () => {
-    const q = query(listingsCollection, orderBy('dateAdded', 'desc'));
-    const snapshot = await getDocs(q);
-    return snapshot.docs.map(doc => ({ ...doc.data(), listingId: doc.id })) as Listing[];
-}
-
-const addListingToDb = async (listingData: Omit<Listing, 'listingId' | 'dateAdded'>) => {
-    const docRef = await addDoc(listingsCollection, {
-        ...listingData,
-        dateAdded: new Date().toISOString().split('T')[0],
-    });
-    return docRef.id;
-}
-
-
-// Mock data for marketplace listings
-const mockListings: Listing[] = [];
-
-type Listing = {
-    listingId: string;
-    sellerId: string;
-    sellerName: string;
-    contactNumber: string;
-    dateAdded: string;
-    productName: string;
-    productType: 'Crops' | 'Seeds' | 'Fertilizers' | 'Equipment';
-    quantityAvailable: string;
-    unitPrice: string;
-    description: string;
-    imageURL: string;
-    dataAiHint: string;
-};
 
 const listingSchema = z.object({
     productName: z.string().min(3, "Product name is required"),
@@ -76,9 +43,19 @@ export function MarketplaceClient() {
   const [isLoading, setIsLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [productType, setProductType] = useState('All');
+  
+  // Dialog states
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
   const [isContactDialogOpen, setIsContactDialogOpen] = useState(false);
+  const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
+  const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
+
+  // Data for dialogs
   const [selectedListing, setSelectedListing] = useState<Listing | null>(null);
+  const [listingToEdit, setListingToEdit] = useState<Listing | null>(null);
+  const [listingToDelete, setListingToDelete] = useState<Listing | null>(null);
+
   const { getUiText } = useLanguage();
   const { toast } = useToast();
   const { user } = useAuth();
@@ -94,6 +71,10 @@ export function MarketplaceClient() {
         description: '',
         imageURL: '',
     }
+  });
+  
+  const editForm = useForm<ListingFormData>({
+    resolver: zodResolver(listingSchema)
   });
 
   const fetchListings = async () => {
@@ -130,7 +111,7 @@ export function MarketplaceClient() {
         quantityAvailable: data.quantityAvailable,
         unitPrice: data.unitPrice,
         description: data.description,
-        imageURL: data.imageURL || 'https://picsum.photos/seed/placeholder/600/400',
+        imageURL: data.imageURL || `https://picsum.photos/seed/${data.productName.replace(/\s+/g, '')}/600/400`,
         dataAiHint: data.productName.toLowerCase(),
     };
 
@@ -151,16 +132,55 @@ export function MarketplaceClient() {
         });
     }
   }
+  
+  const handleEditListing = async (data: ListingFormData) => {
+    if (!listingToEdit) return;
+    const result = await updateListingAction(listingToEdit.listingId, data);
+    if (result.success) {
+        toast({ title: 'Listing Updated', description: 'Your listing has been successfully updated.' });
+        setIsEditDialogOpen(false);
+        setListingToEdit(null);
+        fetchListings();
+    } else {
+         toast({ variant: 'destructive', title: 'Error', description: result.error });
+    }
+  }
+  
+  const handleDeleteListing = async () => {
+    if (!listingToDelete) return;
+    setIsDeleting(true);
+    const result = await deleteListingAction(listingToDelete.listingId);
+    if (result.success) {
+        toast({ title: 'Listing Deleted', description: 'Your listing has been removed.' });
+        fetchListings();
+    } else {
+         toast({ variant: 'destructive', title: 'Error', description: result.error });
+    }
+    setIsDeleting(false);
+    setIsDeleteDialogOpen(false);
+    setListingToDelete(null);
+  }
 
- const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+ const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>, aForm: typeof form | typeof editForm) => {
     const file = e.target.files?.[0];
     if (file) {
       const reader = new FileReader();
       reader.onloadend = () => {
-        form.setValue('imageURL', reader.result as string);
+        aForm.setValue('imageURL', reader.result as string);
       };
       reader.readAsDataURL(file);
     }
+  }
+
+  const openEditDialog = (listing: Listing) => {
+    setListingToEdit(listing);
+    editForm.reset(listing);
+    setIsEditDialogOpen(true);
+  }
+
+  const openDeleteDialog = (listing: Listing) => {
+    setListingToDelete(listing);
+    setIsDeleteDialogOpen(true);
   }
 
   return (
@@ -245,7 +265,7 @@ export function MarketplaceClient() {
                         
                          <FormItem>
                             <FormLabel>Product Image</FormLabel>
-                            <FormControl><Input type="file" accept="image/*" onChange={handleImageChange} /></FormControl>
+                            <FormControl><Input type="file" accept="image/*" onChange={(e) => handleImageChange(e, form)} /></FormControl>
                             <FormMessage />
                         </FormItem>
                         
@@ -271,19 +291,40 @@ export function MarketplaceClient() {
             {filteredListings.map((listing) => (
             <Card key={listing.listingId} className="flex flex-col">
                 <CardHeader className="p-0">
-                <div className="relative w-full h-48">
-                    <Image
-                    src={listing.imageURL}
-                    alt={listing.productName}
-                    fill
-                    className="object-cover rounded-t-lg"
-                    data-ai-hint={listing.dataAiHint}
-                    />
-                </div>
-                <div className="p-4">
-                    <CardTitle className="text-lg">{listing.productName}</CardTitle>
-                    <Badge variant="secondary">{listing.productType}</Badge>
-                </div>
+                    <div className="relative w-full h-48">
+                        <Image
+                        src={listing.imageURL}
+                        alt={listing.productName}
+                        fill
+                        className="object-cover rounded-t-lg"
+                        data-ai-hint={listing.dataAiHint}
+                        />
+                        {user?.id === listing.sellerId && (
+                           <div className="absolute top-2 right-2">
+                                <DropdownMenu>
+                                    <DropdownMenuTrigger asChild>
+                                        <Button variant="secondary" size="icon" className="rounded-full h-8 w-8">
+                                            <MoreVertical className="h-4 w-4" />
+                                        </Button>
+                                    </DropdownMenuTrigger>
+                                    <DropdownMenuContent align="end">
+                                        <DropdownMenuItem onClick={() => openEditDialog(listing)}>
+                                            <Pencil className="mr-2 h-4 w-4" />
+                                            Edit
+                                        </DropdownMenuItem>
+                                        <DropdownMenuItem onClick={() => openDeleteDialog(listing)} className="text-destructive">
+                                            <Trash2 className="mr-2 h-4 w-4" />
+                                            Delete
+                                        </DropdownMenuItem>
+                                    </DropdownMenuContent>
+                                </DropdownMenu>
+                            </div>
+                        )}
+                    </div>
+                    <div className="p-4">
+                        <CardTitle className="text-lg">{listing.productName}</CardTitle>
+                        <Badge variant="secondary">{listing.productType}</Badge>
+                    </div>
                 </CardHeader>
                 <CardContent className="flex-grow p-4 pt-0">
                 <p className="text-sm text-muted-foreground">{listing.description}</p>
@@ -292,8 +333,10 @@ export function MarketplaceClient() {
                 </div>
                 </CardContent>
                 <CardFooter className="p-4 pt-0 flex justify-between items-center mt-auto">
-                <p className="text-xl font-bold text-primary">{listing.unitPrice}</p>
-                <Button onClick={() => handleContactSellerClick(listing)}>{T.contactSeller}</Button>
+                    <p className="text-xl font-bold text-primary">{listing.unitPrice}</p>
+                    {user?.id !== listing.sellerId && (
+                        <Button onClick={() => handleContactSellerClick(listing)}>{T.contactSeller}</Button>
+                    )}
                 </CardFooter>
             </Card>
             ))}
@@ -321,7 +364,7 @@ export function MarketplaceClient() {
                             <p className="text-muted-foreground">{selectedListing.sellerName}</p>
                         </div>
                         <div>
-                            <p className="font-semibold">Contact Number</p>
+                            <p className="font-semibold">Contact</p>
                             <p className="text-muted-foreground">{selectedListing.contactNumber}</p>
                         </div>
                         <div>
@@ -329,13 +372,13 @@ export function MarketplaceClient() {
                             <p className="text-muted-foreground">{new Date(selectedListing.dateAdded).toLocaleDateString()}</p>
                         </div>
                         <div className="flex gap-4 pt-4">
-                            <Button asChild className="w-full">
+                             <Button asChild className="w-full" disabled={!/^\d+$/.test(selectedListing.contactNumber)}>
                                 <a href={`tel:${selectedListing.contactNumber}`}>
-                                    <Phone className="mr-2" /> Call Farmer
+                                    <Phone className="mr-2" /> Call Seller
                                 </a>
                             </Button>
-                            <Button asChild variant="secondary" className="w-full">
-                                <a href={`https://wa.me/${selectedListing.contactNumber.replace('+', '')}`} target="_blank" rel="noopener noreferrer">
+                            <Button asChild variant="secondary" className="w-full" disabled={!/^\d+$/.test(selectedListing.contactNumber)}>
+                                <a href={`https://wa.me/91${selectedListing.contactNumber.replace(/\D/g, '')}`} target="_blank" rel="noopener noreferrer">
                                     <MessageSquare className="mr-2" /> Message on WhatsApp
                                 </a>
                             </Button>
@@ -349,7 +392,88 @@ export function MarketplaceClient() {
                 </DialogFooter>
             </DialogContent>
         </Dialog>
+
+        {/* Edit Listing Dialog */}
+        <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
+             <DialogContent className="sm:max-w-[425px]">
+                <DialogHeader>
+                    <DialogTitle>Edit Listing</DialogTitle>
+                    <DialogDescription>
+                        Update the details for your product listing.
+                    </DialogDescription>
+                </DialogHeader>
+                <Form {...editForm}>
+                    <form onSubmit={editForm.handleSubmit(handleEditListing)} className="space-y-4 py-4">
+                       <FormField control={editForm.control} name="productName" render={({ field }) => (
+                            <FormItem><FormLabel>Product Name</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+                        )} />
+                        <FormField control={editForm.control} name="productType" render={({ field }) => (
+                            <FormItem>
+                                <FormLabel>Product Type</FormLabel>
+                                <Select onValueChange={field.onChange} defaultValue={field.value}>
+                                    <FormControl><SelectTrigger><SelectValue /></SelectTrigger></FormControl>
+                                    <SelectContent>
+                                        <SelectItem value="Crops">Crops</SelectItem>
+                                        <SelectItem value="Seeds">Seeds</SelectItem>
+                                        <SelectItem value="Fertilizers">Fertilizers</SelectItem>
+                                        <SelectItem value="Equipment">Equipment</SelectItem>
+                                    </SelectContent>
+                                </Select>
+                                <FormMessage />
+                            </FormItem>
+                        )} />
+                        <div className="grid grid-cols-2 gap-4">
+                             <FormField control={editForm.control} name="quantityAvailable" render={({ field }) => (
+                                <FormItem><FormLabel>Quantity</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+                            )} />
+                            <FormField control={editForm.control} name="unitPrice" render={({ field }) => (
+                                <FormItem><FormLabel>Price</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+                            )} />
+                        </div>
+                        <FormField control={editForm.control} name="description" render={({ field }) => (
+                            <FormItem><FormLabel>Description</FormLabel><FormControl><Textarea {...field} /></FormControl><FormMessage /></FormItem>
+                        )} />
+                         <FormItem>
+                            <FormLabel>Product Image</FormLabel>
+                            <FormControl><Input type="file" accept="image/*" onChange={(e) => handleImageChange(e, editForm)} /></FormControl>
+                             {editForm.getValues('imageURL') && (
+                                <div className="relative h-24 w-24 mt-2">
+                                <Image src={editForm.getValues('imageURL')!} alt="Current image" fill className="object-cover rounded-md" />
+                                </div>
+                            )}
+                            <FormMessage />
+                        </FormItem>
+                        <DialogFooter>
+                            <Button type="button" variant="ghost" onClick={() => setIsEditDialogOpen(false)}>Cancel</Button>
+                            <Button type="submit" disabled={editForm.formState.isSubmitting}>
+                                {editForm.formState.isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                                Save Changes
+                            </Button>
+                        </DialogFooter>
+                    </form>
+                </Form>
+            </DialogContent>
+        </Dialog>
+        
+        {/* Delete Confirmation Dialog */}
+        <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
+            <AlertDialogContent>
+                <AlertDialogHeader>
+                    <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
+                    <AlertDialogDescription>
+                        This action cannot be undone. This will permanently delete your listing for <span className="font-bold">{listingToDelete?.productName}</span>.
+                    </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                    <AlertDialogCancel>Cancel</AlertDialogCancel>
+                    <AlertDialogAction onClick={handleDeleteListing} disabled={isDeleting}>
+                        {isDeleting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                        Delete Listing
+                    </AlertDialogAction>
+                </AlertDialogFooter>
+            </AlertDialogContent>
+        </AlertDialog>
+
     </div>
   );
 }
-
