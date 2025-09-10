@@ -88,13 +88,18 @@ const getCurrentWeather = ai.defineTool(
 
 
         const clientDate = new Date(currentTime);
-        const currentApiTime = new Date(data.current.time);
-
-        // Find the index in the hourly time array that is closest to the current time
-        const startIndex = data.hourly.time.findIndex((time: string) => new Date(time) >= currentApiTime);
+        // Find the index in the hourly time array that matches the client's current hour
+        const clientHour = clientDate.getHours();
+        
+        let startIndex = data.hourly.time.findIndex((time: string) => {
+            const apiDate = new Date(time);
+            return apiDate >= clientDate;
+        });
 
         if (startIndex === -1) {
-            throw new Error("Could not align forecast with current time.");
+            // If no future time is found, just use the last few hours of data
+            startIndex = data.hourly.time.length - 12;
+            if (startIndex < 0) startIndex = 0;
         }
 
         // Hourly Forecast
@@ -113,11 +118,14 @@ const getCurrentWeather = ai.defineTool(
             const date = new Date(time);
              // Make 'Today' relative to the client's date
             const today = new Date(currentTime); // Use the client's time for comparison
-            const isToday = date.getUTCFullYear() === today.getUTCFullYear() &&
-                          date.getUTCMonth() === today.getUTCMonth() &&
-                          date.getUTCDate() === today.getUTCDate();
+            today.setHours(0, 0, 0, 0);
+            const forecastDate = new Date(date);
+            forecastDate.setHours(0, 0, 0, 0);
+
+            const isToday = forecastDate.getTime() === today.getTime();
+            
             return {
-                day: isToday ? 'Today' : date.toLocaleDateString('en-US', { weekday: 'short', timeZone: 'UTC' }),
+                day: isToday ? 'Today' : date.toLocaleDateString('en-US', { weekday: 'short', timeZone: data.timezone }),
                 condition: mapWeatherCode(data.daily.weather_code[index]),
                 high: `${Math.round(data.daily.temperature_2m_max[index])}°C`,
                 low: `${Math.round(data.daily.temperature_2m_min[index])}°C`,
