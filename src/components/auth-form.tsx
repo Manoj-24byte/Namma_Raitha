@@ -233,27 +233,30 @@ export function AuthForm() {
   }, [user, router]);
   
   useEffect(() => {
-    if (recaptchaContainerRef.current && !verifierRef.current) {
-        try {
-            auth.languageCode = 'en';
-            const verifier = new RecaptchaVerifier(auth, recaptchaContainerRef.current, {
-                size: 'invisible',
-                callback: () => setIsReady(true),
-                'expired-callback': () => {
-                    setIsReady(false);
-                    verifierRef.current = null; // Reset on expiration
-                },
-            });
-            verifier.render().then(() => {
-              verifierRef.current = verifier;
-              setIsReady(true)
-            });
-        } catch (error) {
-            console.error("reCAPTCHA Error:", error);
-            toast({ variant: 'destructive', title: 'Error', description: "Could not initialize security check. Please refresh."});
+    if (verifierRef.current) return;
+    
+    auth.languageCode = 'en';
+    const verifier = new RecaptchaVerifier(auth, 'recaptcha-container', {
+        'size': 'invisible',
+        'callback': () => {
+            setIsReady(true);
+        },
+        'expired-callback': () => {
+             setIsReady(false);
+             toast({ variant: 'destructive', title: 'reCAPTCHA expired', description: 'Please try again.'});
         }
-    }
-  }, [auth, toast]);
+    });
+
+    verifierRef.current = verifier;
+    
+    verifier.render().then(() => {
+        setIsReady(true);
+    }).catch(error => {
+        console.error("reCAPTCHA render error:", error);
+        toast({ variant: 'destructive', title: 'Error', description: "Could not initialize security check. Please refresh."});
+    });
+
+  }, [toast]);
 
   const startResendCooldown = useCallback(() => {
     setResendCooldown(true);
@@ -489,7 +492,7 @@ export function AuthForm() {
 
   return (
     <Card className="bg-transparent border-0 shadow-none">
-      <div ref={recaptchaContainerRef}></div>
+      <div id="recaptcha-container"></div>
       <CardHeader className="text-center p-0 mb-6">
         <CardTitle className="text-3xl font-bold text-card-foreground">Namma Raitha</CardTitle>
         <CardDescription>
@@ -521,5 +524,6 @@ export function AuthForm() {
     </Card>
   );
 }
+
 
 
