@@ -233,10 +233,9 @@ export function AuthForm() {
   }, [user, router]);
   
   useEffect(() => {
-    if (verifierRef.current) return;
+    if (verifierRef.current || !recaptchaContainerRef.current) return;
     
-    auth.languageCode = 'en';
-    const verifier = new RecaptchaVerifier(auth, 'recaptcha-container', {
+    const verifier = new RecaptchaVerifier(auth, recaptchaContainerRef.current, {
         'size': 'invisible',
         'callback': () => {
             setIsReady(true);
@@ -492,7 +491,7 @@ export function AuthForm() {
 
   return (
     <Card className="bg-transparent border-0 shadow-none">
-      <div id="recaptcha-container"></div>
+      <div ref={recaptchaContainerRef}></div>
       <CardHeader className="text-center p-0 mb-6">
         <CardTitle className="text-3xl font-bold text-card-foreground">Namma Raitha</CardTitle>
         <CardDescription>
@@ -524,6 +523,7 @@ export function AuthForm() {
     </Card>
   );
 }
+
 
 
 
