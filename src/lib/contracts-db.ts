@@ -91,19 +91,9 @@ export const fetchFarmers = async (): Promise<Farmer[]> => {
 export const fetchContractsForUser = async (userId: string, userType: 'farmer' | 'company'): Promise<Contract[]> => {
   try {
     const field = userType === 'farmer' ? 'farmerId' : 'companyId';
-    // Removed orderBy to avoid needing a composite index. Sorting will be done in-app.
-    const q = query(contractsCollection, where(field, '==', userId));
+    const q = query(contractsCollection, where(field, '==', userId), orderBy('createdAt', 'desc'));
     const snapshot = await getDocs(q);
-    const contracts = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Contract));
-
-    // Sort by createdAt date in descending order.
-    contracts.sort((a, b) => {
-        const dateA = a.createdAt?.toDate ? a.createdAt.toDate() : new Date(0);
-        const dateB = b.createdAt?.toDate ? b.createdAt.toDate() : new Date(0);
-        return dateB.getTime() - dateA.getTime();
-    });
-
-    return contracts;
+    return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Contract));
   } catch(error) {
       console.error("Error fetching contracts:", error);
       return []; // Return an empty array to prevent the app from crashing.

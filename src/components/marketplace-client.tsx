@@ -19,7 +19,7 @@ import { useToast } from '@/hooks/use-toast';
 import { PlusCircle, Loader2, Phone, MessageSquare } from 'lucide-react';
 import { Textarea } from './ui/textarea';
 import { useAuth } from '@/context/auth-context';
-import { collection, addDoc, getDocs, query, orderBy } from 'firebase/firestore';
+import { collection, addDoc, getDocs, query, orderBy, serverTimestamp } from 'firebase/firestore';
 import { firestore } from '@/lib/firebase';
 import { Skeleton } from './ui/skeleton';
 
