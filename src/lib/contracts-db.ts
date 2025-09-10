@@ -88,22 +88,19 @@ export const fetchFarmers = async (): Promise<Farmer[]> => {
     }
 };
 
-export const fetchContractsForUser = async (userId: string): Promise<Contract[]> => {
+export const fetchContractsForUser = async (userId: string, userRole: 'farmer' | 'company'): Promise<Contract[]> => {
   try {
+    const fieldToQuery = userRole === 'farmer' ? 'farmerId' : 'companyId';
     const q = query(
-        contractsCollection, 
-        or(
-            where('farmerId', '==', userId),
-            where('companyId', '==', userId)
-        ),
+        contractsCollection,
+        where(fieldToQuery, '==', userId),
         orderBy('createdAt', 'desc')
     );
     const snapshot = await getDocs(q);
-    
+
     const contracts = snapshot.docs.map(doc => {
         const data = doc.data();
         const contract = { id: doc.id, ...data } as Contract;
-        // Ensure timestamp is serialized
         if (contract.createdAt instanceof Timestamp) {
             contract.createdAt = contract.createdAt.toDate().toISOString();
         }

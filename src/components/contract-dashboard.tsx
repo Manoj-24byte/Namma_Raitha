@@ -89,7 +89,7 @@ export function ContractDashboard({ userType }: ContractDashboardProps) {
   const loadDashboardData = useCallback(async () => {
     if (!user) return;
     setIsLoading(true);
-    const userContracts = await fetchContractsForUser(user.id);
+    const userContracts = await fetchContractsForUser(user.id, user.role as 'farmer' | 'company');
     setContracts(userContracts);
     setIsLoading(false);
   }, [user]);
