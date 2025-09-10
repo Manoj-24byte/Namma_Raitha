@@ -217,7 +217,6 @@ export function AuthForm() {
   const { user, loading, login } = useAuth();
   
   const [isReady, setIsReady] = useState(false);
-  const recaptchaVerifierRef = useRef<RecaptchaVerifier | null>(null);
   const recaptchaContainerRef = useRef<HTMLDivElement>(null);
   const [confirmationResult, setConfirmationResult] = useState<ConfirmationResult | null>(null);
   const [resendCooldown, setResendCooldown] = useState(false);
@@ -232,31 +231,27 @@ export function AuthForm() {
   }, [user, router]);
   
   useEffect(() => {
-    if (recaptchaContainerRef.current && !recaptchaVerifierRef.current) {
-      try {
-        const verifier = new RecaptchaVerifier(auth, recaptchaContainerRef.current, {
-          size: 'invisible',
-          callback: () => setIsReady(true),
-          'expired-callback': () => {
-            setIsReady(false);
-            recaptchaVerifierRef.current?.clear();
-            recaptchaVerifierRef.current = null;
-          },
-        });
-        verifier.render().then(() => setIsReady(true));
-        recaptchaVerifierRef.current = verifier;
-      } catch (error) {
-        console.error("reCAPTCHA Error:", error);
-        toast({ variant: 'destructive', title: 'Error', description: "Could not initialize security check. Please refresh."});
-      }
+    let verifier: RecaptchaVerifier | null = null;
+    if (recaptchaContainerRef.current) {
+        try {
+            auth.languageCode = 'en';
+            verifier = new RecaptchaVerifier(auth, recaptchaContainerRef.current, {
+                size: 'invisible',
+                callback: () => setIsReady(true),
+                'expired-callback': () => {
+                    setIsReady(false);
+                },
+            });
+            verifier.render().then(() => setIsReady(true));
+        } catch (error) {
+            console.error("reCAPTCHA Error:", error);
+            toast({ variant: 'destructive', title: 'Error', description: "Could not initialize security check. Please refresh."});
+        }
     }
     
-    // Cleanup on unmount
     return () => {
-        recaptchaVerifierRef.current?.clear();
-        recaptchaVerifierRef.current = null;
+        verifier?.clear();
     }
-
   }, [auth, toast]);
 
   const startResendCooldown = useCallback(() => {
@@ -278,14 +273,15 @@ export function AuthForm() {
   const sendOtp = async (phoneNumber: string) => {
      setIsSubmitting(true);
      try {
-        if (!recaptchaVerifierRef.current) {
+        const appVerifier = (window as any).recaptchaVerifier;
+        if (!appVerifier) {
              toast({ variant: 'destructive', title: 'Error', description: 'Security verifier not ready. Please wait a moment and try again.' });
              setIsSubmitting(false);
              return false;
         }
 
         const fullPhoneNumber = `+91${phoneNumber}`;
-        const result = await signInWithPhoneNumber(auth, fullPhoneNumber, recaptchaVerifierRef.current);
+        const result = await signInWithPhoneNumber(auth, fullPhoneNumber, appVerifier);
 
         setConfirmationResult(result);
         setPhoneToVerify(phoneNumber);
