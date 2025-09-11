@@ -2,7 +2,7 @@
 
 'use client';
 
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -17,8 +17,6 @@ import { Loader2 } from 'lucide-react';
 import { Skeleton } from './ui/skeleton';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/context/auth-context';
-import { signInWithPhoneNumber, type ConfirmationResult, RecaptchaVerifier } from 'firebase/auth';
-import { auth } from '@/lib/firebase';
 import { addUser, findUserByAadhaar, findUserByEmail, findUserByPhone } from '@/lib/users-db';
 
 
@@ -46,18 +44,13 @@ const companyLoginSchema = z.object({
   email: z.string().email("Please enter a valid email."),
 });
 
-const otpSchema = z.object({
-  otp: z.string().length(6, "OTP must be 6 digits."),
-});
-
 type FarmerLoginData = z.infer<typeof farmerLoginSchema>;
 type CompanyLoginData = z.infer<typeof companyLoginSchema>;
 type FarmerRegisterData = z.infer<typeof farmerRegisterSchema>;
 type CompanyRegisterData = z.infer<typeof companyRegisterSchema>;
-type OtpData = z.infer<typeof otpSchema>;
 
 
-const FarmerLoginForm = ({ onSubmit, isSubmitting, T, isReady }) => {
+const FarmerLoginForm = ({ onSubmit, isSubmitting, T }) => {
     const form = useForm<FarmerLoginData>({
         resolver: zodResolver(farmerLoginSchema),
         defaultValues: { phoneNumber: '' },
@@ -68,9 +61,8 @@ const FarmerLoginForm = ({ onSubmit, isSubmitting, T, isReady }) => {
                 <FormField control={form.control} name="phoneNumber" render={({ field }) => (
                     <FormItem><FormLabel>{T.phone}</FormLabel><FormControl><Input type="tel" {...field} /></FormControl><FormMessage /></FormItem>
                 )} />
-                <Button type="submit" className="w-full mt-4" disabled={isSubmitting || !isReady}>
-                    {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-                    {isReady ? T.sendOtp : T.pleaseWait}
+                <Button type="submit" className="w-full mt-4" disabled={isSubmitting}>
+                    {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : T.login}
                 </Button>
             </form>
         </Form>
@@ -120,7 +112,7 @@ const CompanyRegisterForm = ({ onSubmit, isSubmitting, T }) => {
     );
 };
 
-const FarmerRegisterForm = ({ onSubmit, isSubmitting, T, isReady }) => {
+const FarmerRegisterForm = ({ onSubmit, isSubmitting, T }) => {
     const form = useForm<FarmerRegisterData>({
         resolver: zodResolver(farmerRegisterSchema),
         defaultValues: {
@@ -158,51 +150,13 @@ const FarmerRegisterForm = ({ onSubmit, isSubmitting, T, isReady }) => {
                        <FormItem><FormLabel>{T.landSize}</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>
                    )} />
                </div>
-                <Button type="submit" className="w-full mt-4" disabled={isSubmitting || !isReady}>
-                    {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-                    {isReady ? T.register : T.pleaseWait}
+                <Button type="submit" className="w-full mt-4" disabled={isSubmitting}>
+                    {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : T.register}
                 </Button>
             </form>
         </Form>
     );
 };
-
-
-const OtpForm = ({ onSubmit, isSubmitting, T, onResend, canResend, timer }) => {
-    const form = useForm<OtpData>({
-        resolver: zodResolver(otpSchema),
-        defaultValues: { otp: '' }
-    });
-    return (
-        <Form {...form}>
-            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4 pt-4">
-                <FormField control={form.control} name="otp" render={({ field }) => (
-                    <FormItem>
-                        <FormLabel>{T.otpInput}</FormLabel>
-                        <FormControl><Input {...field} type="number" /></FormControl>
-                        <FormMessage />
-                    </FormItem>
-                )} />
-                <Button type="submit" className="w-full mt-4" disabled={isSubmitting}>
-                    {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                    {isSubmitting ? T.verifying : T.verify}
-                </Button>
-                 <div className="text-center text-sm">
-                    <Button
-                        type="button"
-                        variant="link"
-                        onClick={onResend}
-                        disabled={!canResend}
-                        className="p-0 h-auto"
-                    >
-                        Resend OTP
-                    </Button>
-                    {!canResend && <span className="text-muted-foreground ml-2">(in {timer}s)</span>}
-                </div>
-            </form>
-        </Form>
-    );
-}
 
 export function AuthForm() {
   const { getUiText } = useLanguage();
@@ -210,19 +164,8 @@ export function AuthForm() {
   const [activeTab, setActiveTab] = useState<'farmer' | 'company'>('farmer');
   const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [showOtpForm, setShowOtpForm] = useState(false);
-  const [phoneToVerify, setPhoneToVerify] = useState<string | null>(null);
-  const [registrationData, setRegistrationData] = useState<FarmerRegisterData | null>(null);
   const router = useRouter();
   const { user, loading, login } = useAuth();
-  
-  const [isReady, setIsReady] = useState(false);
-  const recaptchaContainerRef = useRef<HTMLDivElement>(null);
-  const verifierRef = useRef<RecaptchaVerifier | null>(null);
-
-  const [confirmationResult, setConfirmationResult] = useState<ConfirmationResult | null>(null);
-  const [resendCooldown, setResendCooldown] = useState(false);
-  const [timer, setTimer] = useState(60);
   
   const T = getUiText().auth;
 
@@ -232,79 +175,6 @@ export function AuthForm() {
     }
   }, [user, router]);
   
-  useEffect(() => {
-    if (verifierRef.current || !recaptchaContainerRef.current) return;
-    
-    auth.languageCode = 'en';
-    const verifier = new RecaptchaVerifier(auth, recaptchaContainerRef.current, {
-        'size': 'invisible',
-        'callback': () => {},
-        'expired-callback': () => {
-             toast({ variant: 'destructive', title: 'reCAPTCHA expired', description: 'Please try sending the OTP again.'});
-        }
-    });
-
-    verifierRef.current = verifier;
-    
-    verifier.render().then(() => {
-        setIsReady(true);
-    }).catch(error => {
-        console.error("reCAPTCHA render error:", error);
-        toast({ variant: 'destructive', title: 'Error', description: "Could not initialize security check. Please refresh."});
-    });
-
-    return () => {
-      verifierRef.current?.clear();
-    };
-  }, [toast]);
-
-  const startResendCooldown = useCallback(() => {
-    setResendCooldown(true);
-    setTimer(60);
-    const interval = setInterval(() => {
-        setTimer(prev => {
-            if (prev <= 1) {
-                clearInterval(interval);
-                setResendCooldown(false);
-                return 0;
-            }
-            return prev - 1;
-        });
-    }, 1000);
-    return () => clearInterval(interval);
-  }, []);
-
-  const sendOtp = async (phoneNumber: string) => {
-     setIsSubmitting(true);
-     try {
-        const appVerifier = verifierRef.current;
-        if (!appVerifier) {
-             toast({ variant: 'destructive', title: 'Error', description: 'Security verifier not ready. Please wait a moment and try again.' });
-             setIsSubmitting(false);
-             return false;
-        }
-
-        const fullPhoneNumber = `+91${phoneNumber}`;
-        const result = await signInWithPhoneNumber(auth, fullPhoneNumber, appVerifier);
-
-        setConfirmationResult(result);
-        setPhoneToVerify(phoneNumber);
-        toast({ title: T.otpSent, description: T.otpSentDesc });
-        startResendCooldown();
-        setShowOtpForm(true);
-        return true;
-     } catch(error: any) {
-        console.error("Firebase Auth Error: ", error);
-        toast({
-          variant: 'destructive',
-          title: T.error,
-          description: error.message || 'Failed to send OTP. Please check the phone number and try again.',
-        });
-        return false;
-     } finally {
-        setIsSubmitting(false);
-     }
-  }
 
   const handleFarmerRegistration = async (data: FarmerRegisterData) => {
     setIsSubmitting(true);
@@ -322,12 +192,11 @@ export function AuthForm() {
             setIsSubmitting(false);
             return;
         }
-      
-      setRegistrationData({ ...data, role: 'farmer' } as any);
-      const otpSent = await sendOtp(data.phoneNumber);
-      if(!otpSent){
-         setRegistrationData(null);
-      }
+
+        const newUser = await addUser({ ...data, role: 'farmer' } as any);
+        login(newUser);
+        toast({ title: T.regSuccess, description: T.loginSuccessDesc });
+        router.push('/home');
 
     } catch (error: any) {
        toast({
@@ -335,14 +204,13 @@ export function AuthForm() {
           title: T.error,
           description: error.message || 'An unexpected error occurred.',
         });
-       setIsSubmitting(false);
+    } finally {
+        setIsSubmitting(false);
     }
   }
 
   const handleCompanyRegistration = async (data: CompanyRegisterData) => {
     setIsSubmitting(true);
-    toast({ title: "Registration in progress...", description: "Please wait while we create your account." });
-
     try {
         const emailExists = await findUserByEmail(data.email);
         if (emailExists) {
@@ -385,73 +253,25 @@ export function AuthForm() {
   }
 
   const handleFarmerLogin = async (data: FarmerLoginData) => {
-    setRegistrationData(null); 
-    await sendOtp(data.phoneNumber);
+    setIsSubmitting(true);
+    try {
+        const user = await findUserByPhone(data.phoneNumber);
+        if (!user || user.role !== 'farmer') {
+             toast({ variant: 'destructive', title: 'Login Failed', description: 'This phone number is not registered. Please register first.' });
+             return;
+        }
+
+        login(user);
+        toast({ title: T.loginSuccess, description: T.loginSuccessDesc });
+        router.push('/home');
+    } catch (error) {
+        console.error("Error logging in: ", error);
+        toast({ variant: 'destructive', title: T.error, description: 'An unexpected error occurred during login.' });
+    } finally {
+        setIsSubmitting(false);
+    }
   };
   
-  const handleOtpSubmit = async (data: OtpData) => {
-     setIsSubmitting(true);
-     if (!confirmationResult || !phoneToVerify) {
-        toast({ variant: 'destructive', title: T.error, description: "Verification session expired. Please try again." });
-        setIsSubmitting(false);
-        return;
-     }
-
-     try {
-        await confirmationResult.confirm(data.otp);
-        
-        let userToLogin;
-        
-        // After OTP is confirmed, always check if user exists.
-        const existingUser = await findUserByPhone(phoneToVerify);
-
-        if (existingUser) {
-            // User exists, so log them in.
-            userToLogin = existingUser;
-            toast({ title: T.loginSuccess, description: T.loginSuccessDesc });
-        } else if (registrationData && registrationData.phoneNumber === phoneToVerify) {
-            // User does not exist AND we have registration data, so create the user.
-            const newUser = await addUser(registrationData);
-            userToLogin = newUser;
-            toast({ title: T.regSuccess, description: T.loginSuccessDesc });
-        } else {
-            // User does not exist and we are in a login flow.
-            toast({ variant: 'destructive', title: 'Login Failed', description: 'This phone number is not registered. Please register first.' });
-            setShowOtpForm(false);
-            setAuthMode('register');
-            setIsSubmitting(false);
-            return;
-        }
-        
-        // If we found or created a user, log them in.
-        if (userToLogin) {
-            login(userToLogin as any);
-            router.push('/home');
-        }
-
-        // Cleanup state
-        setShowOtpForm(false);
-        setAuthMode('login');
-        setRegistrationData(null);
-        setPhoneToVerify(null);
-        setConfirmationResult(null);
-
-     } catch(error: any) {
-        console.error("Firebase OTP Error:", error);
-        toast({
-          variant: 'destructive',
-          title: T.error,
-          description: error.code === 'auth/invalid-verification-code' ? T.invalidOtp : 'OTP verification failed.',
-        });
-     } finally {
-        setIsSubmitting(false);
-     }
-  };
-
-  const handleResendOtp = async () => {
-    if (!phoneToVerify || resendCooldown) return;
-    await sendOtp(phoneToVerify);
-  };
 
   if (loading || user) {
     return (
@@ -469,30 +289,8 @@ export function AuthForm() {
     )
   }
   
-  if (showOtpForm) {
-    return (
-        <Card className="bg-transparent border-0 shadow-none">
-            <CardHeader className="text-center p-0 mb-6">
-                <CardTitle className="text-3xl font-bold text-card-foreground">{T.otpTitle}</CardTitle>
-                <CardDescription>{T.otpDescription}</CardDescription>
-            </CardHeader>
-            <CardContent className="p-0">
-                <OtpForm 
-                    onSubmit={handleOtpSubmit} 
-                    isSubmitting={isSubmitting} 
-                    T={T} 
-                    onResend={handleResendOtp}
-                    canResend={!resendCooldown}
-                    timer={timer}
-                />
-            </CardContent>
-        </Card>
-    );
-  }
-
   return (
     <Card className="bg-transparent border-0 shadow-none">
-      <div ref={recaptchaContainerRef}></div>
       <CardHeader className="text-center p-0 mb-6">
         <CardTitle className="text-3xl font-bold text-card-foreground">Namma Raitha</CardTitle>
         <CardDescription>
@@ -509,11 +307,11 @@ export function AuthForm() {
         
         {authMode === 'login' ? (
             activeTab === 'farmer' 
-                ? <FarmerLoginForm onSubmit={handleFarmerLogin} isSubmitting={isSubmitting} T={T} isReady={isReady} /> 
+                ? <FarmerLoginForm onSubmit={handleFarmerLogin} isSubmitting={isSubmitting} T={T} /> 
                 : <CompanyLoginForm onSubmit={handleCompanyLogin} isSubmitting={isSubmitting} T={T} />
         ) : (
             activeTab === 'farmer' 
-                ? <FarmerRegisterForm onSubmit={handleFarmerRegistration} isSubmitting={isSubmitting} T={T} isReady={isReady} />
+                ? <FarmerRegisterForm onSubmit={handleFarmerRegistration} isSubmitting={isSubmitting} T={T} />
                 : <CompanyRegisterForm onSubmit={handleCompanyRegistration} isSubmitting={isSubmitting} T={T} />
         )}
         
@@ -530,3 +328,6 @@ export function AuthForm() {
 
 
 
+
+
+      
