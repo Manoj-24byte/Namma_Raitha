@@ -7,11 +7,13 @@ import { MessageSquareText, X } from "lucide-react";
 import { useForum } from "@/context/forum-context";
 import { Card } from "./ui/card";
 import { ForumClient } from "./forum-client";
+import { useAIAssistant } from "@/context/ai-assistant-context";
 
 
 export function ForumWidget() {
     const { user } = useAuth();
     const { isOpen, setOpen } = useForum();
+    const { isOpen: isAIAssistantOpen } = useAIAssistant();
 
     if (!user) {
         return null;
@@ -34,6 +36,10 @@ export function ForumWidget() {
                 </div>
             </Card>
         )
+    }
+
+    if (isAIAssistantOpen) {
+        return null;
     }
 
     return (

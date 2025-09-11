@@ -6,9 +6,22 @@ import { Header } from '@/components/header';
 import { CartSheet } from '@/components/cart-sheet';
 import { NavigationMenu } from '@/components/navigation-menu';
 import { AIAssistantWidget } from '@/components/ai-assistant-widget';
-import { AIAssistantProvider } from '@/context/ai-assistant-context';
-import { ForumProvider } from '@/context/forum-context';
+import { AIAssistantProvider, useAIAssistant } from '@/context/ai-assistant-context';
+import { ForumProvider, useForum } from '@/context/forum-context';
 import { ForumWidget } from '@/components/forum-widget';
+
+function WidgetContainer() {
+  const { isOpen: isAIAssistantOpen } = useAIAssistant();
+  const { isOpen: isForumOpen } = useForum();
+
+  return (
+      <div className="fixed bottom-6 right-6 z-50 flex flex-col gap-4">
+        {!isAIAssistantOpen && <ForumWidget />}
+        {!isForumOpen && <AIAssistantWidget />}
+      </div>
+  )
+}
+
 
 export default function HomeLayout({
   children,
@@ -33,10 +46,7 @@ export default function HomeLayout({
                           </main>
                       </SidebarInset>
                   </div>
-                  <div className="fixed bottom-6 right-6 z-50 flex flex-col gap-4">
-                    <ForumWidget />
-                    <AIAssistantWidget />
-                  </div>
+                  <WidgetContainer />
               </div>
           </CartSheet>
         </SidebarProvider>
