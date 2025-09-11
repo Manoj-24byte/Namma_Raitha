@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useAIAssistant } from "@/context/ai-assistant-context";
@@ -18,14 +17,12 @@ export function AIAssistantWidget() {
     
     if (isOpen) {
         return (
-            <div className="fixed bottom-6 right-6 z-50">
-                <Card className="w-[400px] h-[70vh] shadow-2xl rounded-2xl overflow-hidden flex flex-col">
-                    <button onClick={() => setOpen(false)} className="absolute top-2 right-2 p-1 bg-muted rounded-full hover:bg-muted/80 z-20">
-                        <X className="h-5 w-5" />
-                    </button>
-                    <AIAssistant />
-                </Card>
-            </div>
+            <Card className="w-[400px] h-[70vh] shadow-2xl rounded-2xl overflow-hidden flex flex-col">
+                <button onClick={() => setOpen(false)} className="absolute top-2 right-2 p-1 bg-muted rounded-full hover:bg-muted/80 z-20">
+                    <X className="h-5 w-5" />
+                </button>
+                <AIAssistant />
+            </Card>
         )
     }
 
