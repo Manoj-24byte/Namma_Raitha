@@ -1,3 +1,4 @@
+
 'use client';
 
 import { Sidebar, SidebarProvider, SidebarInset } from '@/components/ui/sidebar';
@@ -16,6 +17,7 @@ export default function HomeLayout({
 }>) {
 
   return (
+    <AIAssistantProvider>
       <SidebarProvider>
         <CartSheet>
             <div className="flex min-h-screen flex-col">
@@ -34,12 +36,11 @@ export default function HomeLayout({
                   <ForumProvider>
                     <ForumWidget />
                   </ForumProvider>
-                  <AIAssistantProvider>
-                    <AIAssistantWidget />
-                  </AIAssistantProvider>
+                  <AIAssistantWidget />
                 </div>
             </div>
         </CartSheet>
       </SidebarProvider>
+    </AIAssistantProvider>
   );
 }
