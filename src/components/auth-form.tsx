@@ -233,16 +233,18 @@ export function AuthForm() {
   }, [user, router]);
   
   useEffect(() => {
+    // This effect runs once on mount to initialize RecaptchaVerifier
     if (verifierRef.current || !recaptchaContainerRef.current) return;
     
+    auth.languageCode = 'en';
     const verifier = new RecaptchaVerifier(auth, recaptchaContainerRef.current, {
         'size': 'invisible',
         'callback': () => {
-            setIsReady(true);
+            // reCAPTCHA solved, allow sending OTP
         },
         'expired-callback': () => {
-             setIsReady(false);
-             toast({ variant: 'destructive', title: 'reCAPTCHA expired', description: 'Please try again.'});
+             // Response expired. Ask user to solve reCAPTCHA again.
+             toast({ variant: 'destructive', title: 'reCAPTCHA expired', description: 'Please try sending the OTP again.'});
         }
     });
 
@@ -255,6 +257,10 @@ export function AuthForm() {
         toast({ variant: 'destructive', title: 'Error', description: "Could not initialize security check. Please refresh."});
     });
 
+    return () => {
+      // Cleanup verifier
+      verifierRef.current?.clear();
+    };
   }, [toast]);
 
   const startResendCooldown = useCallback(() => {
@@ -523,6 +529,7 @@ export function AuthForm() {
     </Card>
   );
 }
+
 
 
 
