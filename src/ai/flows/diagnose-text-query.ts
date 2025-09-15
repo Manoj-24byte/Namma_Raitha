@@ -25,7 +25,7 @@ const DiagnoseTextQueryOutputSchema = z.object({
 });
 export type DiagnoseTextQueryOutput = z.infer<typeof DiagnoseTextQueryOutputSchema>;
 
-export async function diagnoseTextQuery(input: DiagnoseTextQueryInput): Promise<DiagnoseTextQueryOutput> {
+export async function diagnoseTextQuery(input: DiagnoseTextQueryInput & {sessionId: string, userId: string}): Promise<DiagnoseTextQueryOutput> {
   return diagnoseTextQueryFlow(input);
 }
 
@@ -58,7 +58,7 @@ Provide the following:
 const diagnoseTextQueryFlow = ai.defineFlow(
   {
     name: 'diagnoseTextQueryFlow',
-    inputSchema: DiagnoseTextQueryInputSchema,
+    inputSchema: z.intersection(DiagnoseTextQueryInputSchema, z.object({sessionId: z.string(), userId: z.string()})),
     outputSchema: DiagnoseTextQueryOutputSchema,
   },
   async input => {

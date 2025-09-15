@@ -1,3 +1,4 @@
+
 'use server';
 
 /**
@@ -26,7 +27,7 @@ const GenerateRemediesOutputSchema = z.object({
 });
 export type GenerateRemediesOutput = z.infer<typeof GenerateRemediesOutputSchema>;
 
-export async function generateRemedies(input: GenerateRemediesInput): Promise<GenerateRemediesOutput> {
+export async function generateRemedies(input: GenerateRemediesInput & {sessionId: string, userId: string}): Promise<GenerateRemediesOutput> {
   return generateRemediesFlow(input);
 }
 
@@ -51,7 +52,7 @@ Provide the following:
 const generateRemediesFlow = ai.defineFlow(
   {
     name: 'generateRemediesFlow',
-    inputSchema: GenerateRemediesInputSchema,
+    inputSchema: z.intersection(GenerateRemediesInputSchema, z.object({sessionId: z.string(), userId: z.string()})),
     outputSchema: GenerateRemediesOutputSchema,
   },
   async input => {

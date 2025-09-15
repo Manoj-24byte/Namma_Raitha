@@ -27,7 +27,7 @@ const DiagnoseImageOutputSchema = z.object({
 });
 export type DiagnoseImageOutput = z.infer<typeof DiagnoseImageOutputSchema>;
 
-export async function diagnoseImage(input: DiagnoseImageInput): Promise<DiagnoseImageOutput> {
+export async function diagnoseImage(input: DiagnoseImageInput & {sessionId: string, userId: string}): Promise<DiagnoseImageOutput> {
   return diagnoseImageFlow(input);
 }
 
@@ -47,7 +47,7 @@ Photo: {{media url=photoDataUri}}`,
 const diagnoseImageFlow = ai.defineFlow(
   {
     name: 'diagnoseImageFlow',
-    inputSchema: DiagnoseImageInputSchema,
+    inputSchema: z.intersection(DiagnoseImageInputSchema, z.object({sessionId: z.string(), userId: z.string()})),
     outputSchema: DiagnoseImageOutputSchema,
   },
   async input => {

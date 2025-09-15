@@ -7,7 +7,7 @@ import { UploadCloud, Mic, Loader2, Waves, Send, Leaf, MessageSquare, Plus, Tras
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
-import { getRemediesAction, getTextQueryAction, diagnoseImageAction, summarizeHistoryAction } from '@/app/actions';
+import { getRemediesAction, getTextQueryAction, diagnoseImageAction, getChatSessionsAction, getMessagesAction, createNewChatAction, deleteChatAction } from '@/app/actions';
 import { RemedyDisplay, type RemedyDisplayProps } from '@/components/remedy-display';
 import { Textarea } from './ui/textarea';
 import { ScrollArea } from './ui/scroll-area';
@@ -17,19 +17,8 @@ import { useAuth } from '@/context/auth-context';
 import { v4 as uuidv4 } from 'uuid';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { cn } from '@/lib/utils';
-
-interface Message {
-    type: 'user' | 'bot' | 'remedy';
-    content: string | RemedyDisplayProps;
-    imageUrl?: string;
-}
-
-interface ChatSession {
-  id: string;
-  title: string;
-  messages: Message[];
-  timestamp: number;
-}
+import type { ChatMessage, ChatSession } from '@/lib/chat-db';
+import { Skeleton } from './ui/skeleton';
 
 const uiText = {
   en: {
@@ -57,6 +46,9 @@ const uiText = {
     cancel: "Cancel",
     delete: "Delete",
     toggleHistory: "Toggle chat history",
+    loadingHistory: "Loading chat history...",
+    noHistory: "No past conversations.",
+    loadingChat: "Loading chat...",
   },
   kn: {
     title: "ಎಐ ಸಹಾಯಕ",
@@ -83,16 +75,22 @@ const uiText = {
     cancel: "ರದ್ದುಮಾಡಿ",
     delete: "ಅಳಿಸಿ",
     toggleHistory: "ಚಾಟ್ ಇತಿಹಾಸವನ್ನು ಟಾಗಲ್ ಮಾಡಿ",
+    loadingHistory: "ಚಾಟ್ ಇತಿಹಾಸವನ್ನು ಲೋಡ್ ಮಾಡಲಾಗುತ್ತಿದೆ...",
+    noHistory: "ಹಿಂದಿನ ಸಂಭಾಷಣೆಗಳಿಲ್ಲ.",
+    loadingChat: "ಚಾಟ್ ಲೋಡ್ ಆಗುತ್ತಿದೆ...",
   },
 }
 
 
 export function AIAssistant() {
   const [isLoading, setIsLoading] = useState(false);
+  const [isHistoryLoading, setIsHistoryLoading] = useState(true);
+  const [isMessagesLoading, setIsMessagesLoading] = useState(false);
   const [isListening, setIsListening] = useState(false);
   const [textQuery, setTextQuery] = useState('');
   const [sessions, setSessions] = useState<ChatSession[]>([]);
   const [activeSessionId, setActiveSessionId] = useState<string | null>(null);
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [sessionToDelete, setSessionToDelete] = useState<ChatSession | null>(null);
   const [isHistoryOpen, setIsHistoryOpen] = useState(true);
 
@@ -103,129 +101,104 @@ export function AIAssistant() {
   const recognitionRef = useRef<any>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const viewportRef = useRef<HTMLDivElement>(null);
-  const lastUserId = useRef(user?.id);
-
-  const currentUiText = uiText[language];
-  const activeSession = sessions.find(s => s.id === activeSessionId);
-  const messages = activeSession?.messages || [];
-
-  // This effect now handles clearing state when the user logs out or changes.
-  useEffect(() => {
-    if (user && user.id !== lastUserId.current) {
-        // User has changed, so clear all existing sessions from state
-        setSessions([]);
-        setActiveSessionId(null);
-    }
-    lastUserId.current = user?.id;
-  }, [user]);
-
   
-  // Load sessions from localStorage
-  useEffect(() => {
+  const currentUiText = uiText[language];
+  
+  const fetchSessions = useCallback(async () => {
     if (!user) return;
-    try {
-      const storedSessions = localStorage.getItem(`ai-chat-sessions-${user.id}`);
-      if (storedSessions) {
-        const parsedSessions: ChatSession[] = JSON.parse(storedSessions);
-        setSessions(parsedSessions);
-        if (parsedSessions.length > 0) {
-            const sortedSessions = parsedSessions.sort((a,b) => b.timestamp - a.timestamp);
-            setActiveSessionId(sortedSessions[0].id);
-        } else {
-           createNewSession();
+    setIsHistoryLoading(true);
+    const res = await getChatSessionsAction(user.id);
+    if (res.success && res.data) {
+        setSessions(res.data);
+        if (res.data.length > 0 && !activeSessionId) {
+            setActiveSessionId(res.data[0].id);
+        } else if (res.data.length === 0) {
+            // If no sessions, create one
+            createNewSession();
         }
-      } else {
-          createNewSession();
-      }
-    } catch (e) {
-      console.error("Failed to load sessions from localStorage", e);
-      createNewSession();
+    } else {
+        toast({ variant: 'destructive', title: 'Error', description: 'Could not load chat history.'});
+        // If loading fails, create a local fallback
+        if (sessions.length === 0) createNewSession(true);
     }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user]);
+    setIsHistoryLoading(false);
+  }, [user, activeSessionId, sessions.length, toast]);
 
-  // Save sessions to localStorage
+  // Load sessions on user change
   useEffect(() => {
-    if (!user || sessions.length === 0) return;
-    try {
-        localStorage.setItem(`ai-chat-sessions-${user.id}`, JSON.stringify(sessions));
-    } catch (e) {
-      console.error("Failed to save sessions to localStorage", e);
-    }
-  }, [sessions, user]);
+    fetchSessions();
+  }, [user, fetchSessions]);
+
+  // Load messages when active session changes
+  useEffect(() => {
+    const fetchMessages = async () => {
+        if (!activeSessionId) return;
+        setIsMessagesLoading(true);
+        setMessages([]); // Clear previous messages
+        const res = await getMessagesAction(activeSessionId);
+        if (res.success && res.data) {
+            setMessages(res.data);
+        } else {
+            toast({ variant: 'destructive', title: 'Error', description: 'Could not load messages for this chat.' });
+        }
+        setIsMessagesLoading(false);
+    };
+    fetchMessages();
+  }, [activeSessionId, toast]);
 
 
   useEffect(() => {
     if (viewportRef.current) {
         viewportRef.current.scrollTop = viewportRef.current.scrollHeight;
     }
-  }, [messages]);
+  }, [messages, isLoading]);
 
-  const createNewSession = useCallback(() => {
-    const newSession: ChatSession = {
-      id: uuidv4(),
-      title: currentUiText.untitledChat,
-      messages: [{ type: 'bot', content: currentUiText.welcome }],
-      timestamp: Date.now(),
-    };
-    setSessions(prev => [newSession, ...prev.filter(s => s.messages.length > 1 || s.title !== currentUiText.untitledChat)]);
-    setActiveSessionId(newSession.id);
-  }, [currentUiText.untitledChat, currentUiText.welcome]);
-
-
-  const updateMessages = (newMessages: Message[]) => {
-      setSessions(prev => prev.map(s => 
-          s.id === activeSessionId ? { ...s, messages: newMessages, timestamp: Date.now() } : s
-      ));
-  };
-
-  const addMessage = useCallback((type: Message['type'], content: Message['content'], imageUrl?: string) => {
-      const currentMessages = sessions.find(s => s.id === activeSessionId)?.messages || [];
-      const newMessages = [...currentMessages, { type, content, imageUrl }];
-      updateMessages(newMessages);
-  }, [sessions, activeSessionId]);
-
-
-  const generateTitleForSession = async (sessionId: string, relevantMessages: Message[]) => {
-    const history = relevantMessages.slice(0, 2).map(m => {
-        let textContent = '';
-        if (typeof m.content === 'string') {
-            textContent = m.content;
-        } else if ('diseaseName' in m.content) {
-            textContent = `Diagnosis: ${m.content.diseaseName}`;
-        }
-        return {
-            role: m.type === 'user' ? 'user' : 'model',
-            content: [{ text: textContent }],
+  const createNewSession = useCallback(async (localOnly = false) => {
+    if (!user) return;
+    if (localOnly) {
+         const newSession: ChatSession = {
+            id: uuidv4(),
+            userId: user.id,
+            title: currentUiText.untitledChat,
+            createdAt: new Date().toISOString(),
+            messages: [{ role: 'bot', content: currentUiText.welcome, type: 'text' }],
         };
-    }).filter(m => m.content[0].text);
-    
-    if (history.length > 0) {
-        const res = await summarizeHistoryAction(history as any);
-        if (res.success && res.data) {
-             setSessions(prev => prev.map(s => 
-                s.id === sessionId ? { ...s, title: res.data! } : s
-            ));
-        }
+        setSessions([newSession]);
+        setActiveSessionId(newSession.id);
+        setMessages(newSession.messages as ChatMessage[]);
+        return;
     }
-  };
+
+    const res = await createNewChatAction(user.id, currentUiText.untitledChat, currentUiText.welcome);
+    if (res.success && res.data) {
+        setSessions(prev => [res.data!, ...prev]);
+        setActiveSessionId(res.data!.id);
+    } else {
+         toast({ variant: 'destructive', title: 'Error', description: 'Could not create a new chat.' });
+    }
+  }, [user, currentUiText.untitledChat, currentUiText.welcome, toast]);
+
+
+  const addMessage = useCallback((message: ChatMessage) => {
+      setMessages(prev => [...prev, message]);
+  }, []);
 
 
   const handleTextQuerySubmit = useCallback(async (query: string) => {
-    if (!query.trim() || !activeSessionId) return;
+    if (!query.trim() || !activeSessionId || !user) return;
     
-    const currentMessages = sessions.find(s => s.id === activeSessionId)?.messages || [];
-    const isFirstUserMessage = currentMessages.filter(m => m.type === 'user').length === 0;
-
     setIsLoading(true);
-    addMessage('user', query);
+    
+    const userMessage: ChatMessage = { role: 'user', content: query, type: 'text' };
+    addMessage(userMessage);
     setTextQuery('');
     
     try {
-      const diagnosisResponse = await getTextQueryAction({ query, userLocation: 'Bengaluru, India' });
+      const diagnosisResponse = await getTextQueryAction({ query, userLocation: 'Bengaluru, India', sessionId: activeSessionId, userId: user.id });
       
       if (!diagnosisResponse.success || !diagnosisResponse.data) {
-        addMessage('bot', currentUiText.diagnosisError(diagnosisResponse.error));
+        const botMessage: ChatMessage = { role: 'bot', content: currentUiText.diagnosisError(diagnosisResponse.error), type: 'text' };
+        addMessage(botMessage);
         setIsLoading(false);
         return;
       }
@@ -235,7 +208,9 @@ export function AIAssistant() {
       const remedyResponse = await getRemediesAction({
         diseaseName: disease,
         symptoms: symptoms,
-        userLocation: 'Bengaluru, India'
+        userLocation: 'Bengaluru, India',
+        sessionId: activeSessionId, 
+        userId: user.id
       });
 
       if (remedyResponse.success && remedyResponse.data) {
@@ -248,24 +223,25 @@ export function AIAssistant() {
           pesticideRecommendation: remedyResponse.data.vendorInfo.includes('pesticide') ? remedyResponse.data.vendorInfo : "Please consult with a local expert for specific pesticide recommendations.",
           vendorInfo: remedyResponse.data.vendorInfo,
         };
-        addMessage('remedy', remedyContent);
+         const botMessage: ChatMessage = { role: 'bot', content: remedyContent, type: 'remedy' };
+         addMessage(botMessage);
+         
+         // After a successful flow, the backend actions will have created the messages in the DB.
+         // Let's refetch sessions to get the updated title.
+         fetchSessions();
 
-        if (isFirstUserMessage) {
-            generateTitleForSession(activeSessionId, [
-                { type: 'user', content: query },
-                { type: 'remedy', content: remedyContent }
-            ]);
-        }
       } else {
-         addMessage('bot', currentUiText.remedyError(remedyResponse.error));
+         const botMessage: ChatMessage = { role: 'bot', content: currentUiText.remedyError(remedyResponse.error), type: 'text'};
+         addMessage(botMessage);
       }
     } catch (e) {
       console.error(e);
-      addMessage('bot', currentUiText.unexpectedError);
+      const botMessage: ChatMessage = { role: 'bot', content: currentUiText.unexpectedError, type: 'text'};
+      addMessage(botMessage);
     } finally {
       setIsLoading(false);
     }
-  }, [addMessage, currentUiText, activeSessionId, sessions]);
+  }, [addMessage, currentUiText, activeSessionId, user, fetchSessions]);
 
   useEffect(() => {
     if (typeof window !== 'undefined' && ('SpeechRecognition' in window || 'webkitSpeechRecognition' in window)) {
@@ -320,19 +296,18 @@ export function AIAssistant() {
   }, [textQuery, handleTextQuerySubmit]);
 
   const handleDiagnose = useCallback(async (photoDataUri: string) => {
-    if (!activeSessionId) return;
-
-    const currentMessages = sessions.find(s => s.id === activeSessionId)?.messages || [];
-    const isFirstUserMessage = currentMessages.filter(m => m.type === 'user').length === 0;
+    if (!activeSessionId || !user) return;
 
     setIsLoading(true);
-    addMessage('user', '', photoDataUri);
+    const userMessage: ChatMessage = { role: 'user', type: 'image', content: photoDataUri };
+    addMessage(userMessage);
 
     try {
-      const imageDiagnosisResponse = await diagnoseImageAction({ photoDataUri });
+      const imageDiagnosisResponse = await diagnoseImageAction({ photoDataUri, sessionId: activeSessionId, userId: user.id });
       
       if (!imageDiagnosisResponse.success || !imageDiagnosisResponse.data) {
-        addMessage('bot', currentUiText.imageAnalysisFailed(imageDiagnosisResponse.error));
+        const botMessage: ChatMessage = { role: 'bot', content: currentUiText.imageAnalysisFailed(imageDiagnosisResponse.error), type: 'text' };
+        addMessage(botMessage);
         setIsLoading(false);
         return;
       }
@@ -342,7 +317,9 @@ export function AIAssistant() {
       const remedyResponse = await getRemediesAction({
         diseaseName: disease,
         symptoms: symptoms,
-        userLocation: 'Bengaluru, India'
+        userLocation: 'Bengaluru, India',
+        sessionId: activeSessionId,
+        userId: user.id,
       });
 
       if (remedyResponse.success && remedyResponse.data) {
@@ -355,24 +332,22 @@ export function AIAssistant() {
           pesticideRecommendation: "Please consult with a local expert for specific pesticide recommendations.",
           vendorInfo: remedyResponse.data.vendorInfo,
         };
-        addMessage('remedy', remedyContent);
-
-        if (isFirstUserMessage) {
-             generateTitleForSession(activeSessionId, [
-                { type: 'user', content: `Image: ${disease}` },
-                { type: 'remedy', content: remedyContent }
-            ]);
-        }
+         const botMessage: ChatMessage = { role: 'bot', content: remedyContent, type: 'remedy' };
+         addMessage(botMessage);
+        // Refetch sessions to get updated title
+        fetchSessions();
       } else {
-         addMessage('bot', currentUiText.remedyError(remedyResponse.error));
+         const botMessage: ChatMessage = { role: 'bot', content: currentUiText.remedyError(remedyResponse.error), type: 'text'};
+         addMessage(botMessage);
       }
     } catch (e) {
         console.error(e);
-        addMessage('bot', currentUiText.unexpectedError);
+        const botMessage: ChatMessage = { role: 'bot', content: currentUiText.unexpectedError, type: 'text'};
+        addMessage(botMessage);
     } finally {
         setIsLoading(false);
     }
-  }, [addMessage, currentUiText, activeSessionId, sessions]);
+  }, [addMessage, currentUiText, activeSessionId, user, fetchSessions]);
 
   const handleFileChange = useCallback(async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -389,29 +364,32 @@ export function AIAssistant() {
     }
   }, [handleDiagnose]);
 
-  const handleDeleteSession = () => {
+  const handleDeleteSession = async () => {
     if (!sessionToDelete) return;
     
-    setSessions(prev => {
-        const newSessions = prev.filter(s => s.id !== sessionToDelete.id);
-        
-        if (activeSessionId === sessionToDelete.id) {
-            if (newSessions.length > 0) {
-                const sorted = [...newSessions].sort((a,b) => b.timestamp - a.timestamp);
-                setActiveSessionId(sorted[0].id);
-            } else {
-                setActiveSessionId(null);
-                createNewSession();
+    const res = await deleteChatAction(sessionToDelete.id);
+
+    if (res.success) {
+        setSessions(prev => {
+            const newSessions = prev.filter(s => s.id !== sessionToDelete.id);
+            if (activeSessionId === sessionToDelete.id) {
+                if (newSessions.length > 0) {
+                    setActiveSessionId(newSessions[0].id);
+                } else {
+                    setActiveSessionId(null);
+                    createNewSession();
+                }
             }
-        }
-        
-        return newSessions;
-    });
+            return newSessions;
+        });
+        toast({ title: "Chat Deleted" });
+    } else {
+        toast({ variant: 'destructive', title: "Error", description: "Failed to delete chat." });
+    }
 
     setSessionToDelete(null);
   }
 
-  const sortedSessions = [...sessions].sort((a,b) => b.timestamp - a.timestamp);
 
   return (
     <div className="flex h-full bg-card text-card-foreground">
@@ -423,38 +401,49 @@ export function AIAssistant() {
           )}
         >
              <header className="p-2 border-b">
-                <Button variant="outline" className="w-full" onClick={createNewSession}>
+                <Button variant="outline" className="w-full" onClick={() => createNewSession()}>
                     <Plus className="h-4 w-4 mr-2" />
                     {currentUiText.newChat}
                 </Button>
             </header>
             <ScrollArea className="flex-1">
                 <nav className="p-2 space-y-1">
-                    {sortedSessions.map(session => (
-                        <div key={session.id} className="relative group">
-                            <Button
-                                variant={activeSessionId === session.id ? 'secondary' : 'ghost'}
-                                className="w-full justify-start h-auto pr-8"
-                                onClick={() => setActiveSessionId(session.id)}
-                            >
-                            <MessageSquare className="h-4 w-4 mr-2 flex-shrink-0"/>
-                            <span className="truncate">{session.title}</span>
-                            </Button>
-                            <div className="absolute right-1 top-1/2 -translate-y-1/2 opacity-0 group-hover:opacity-100 transition-opacity">
-                                <Button
-                                    variant="ghost"
-                                    size="icon"
-                                    className="h-7 w-7 text-muted-foreground hover:text-destructive"
-                                    onClick={(e) => {
-                                        e.stopPropagation();
-                                        setSessionToDelete(session);
-                                    }}
-                                >
-                                    <Trash2 className="h-4 w-4"/>
-                                </Button>
-                            </div>
+                    {isHistoryLoading ? (
+                         <div className="p-4 text-center text-sm text-muted-foreground space-y-2">
+                            <Loader2 className="h-4 w-4 animate-spin mx-auto" />
+                            <span>{currentUiText.loadingHistory}</span>
                         </div>
-                    ))}
+                    ) : sessions.length > 0 ? (
+                        sessions.map(session => (
+                            <div key={session.id} className="relative group">
+                                <Button
+                                    variant={activeSessionId === session.id ? 'secondary' : 'ghost'}
+                                    className="w-full justify-start h-auto pr-8"
+                                    onClick={() => setActiveSessionId(session.id)}
+                                >
+                                <MessageSquare className="h-4 w-4 mr-2 flex-shrink-0"/>
+                                <span className="truncate">{session.title}</span>
+                                </Button>
+                                <div className="absolute right-1 top-1/2 -translate-y-1/2 opacity-0 group-hover:opacity-100 transition-opacity">
+                                    <Button
+                                        variant="ghost"
+                                        size="icon"
+                                        className="h-7 w-7 text-muted-foreground hover:text-destructive"
+                                        onClick={(e) => {
+                                            e.stopPropagation();
+                                            setSessionToDelete(session);
+                                        }}
+                                    >
+                                        <Trash2 className="h-4 w-4"/>
+                                    </Button>
+                                </div>
+                            </div>
+                        ))
+                    ) : (
+                         <div className="p-4 text-center text-sm text-muted-foreground">
+                            {currentUiText.noHistory}
+                        </div>
+                    )}
                 </nav>
             </ScrollArea>
         </div>
@@ -482,26 +471,35 @@ export function AIAssistant() {
             </header>
 
             <div className="flex-1 overflow-hidden">
-                <ScrollArea className="h-full p-4" viewportRef={viewportRef}>
-                    <div className="space-y-4">
-                        {messages.map((msg, index) => (
-                            <div key={index} className={`flex ${msg.type === 'user' ? 'justify-end' : 'justify-start'}`}>
-                                {msg.type === 'remedy' ? (
-                                    <div className="w-full">
-                                        <RemedyDisplay {...(msg.content as RemedyDisplayProps)} />
-                                    </div>
-                                ) : (
-                                    <div className={`rounded-lg px-4 py-2 max-w-[90%] break-words ${msg.type === 'user' ? 'bg-primary text-primary-foreground' : 'bg-muted'}`}>
-                                        {msg.imageUrl && (
-                                            <div className="mb-2">
-                                                <Image src={msg.imageUrl} alt="User upload" width={200} height={200} className="rounded-md" />
-                                            </div>
-                                        )}
-                                        {typeof msg.content === 'string' && msg.content}
-                                    </div>
-                                )}
-                            </div>
-                        ))}
+                <ScrollArea className="h-full" viewportRef={viewportRef}>
+                    <div className="p-4 space-y-4">
+                        {isMessagesLoading ? (
+                             <div className="flex justify-center items-center h-full p-8">
+                                <div className="flex items-center gap-2 text-muted-foreground">
+                                    <Loader2 className="h-5 w-5 animate-spin" />
+                                    <span>{currentUiText.loadingChat}</span>
+                                </div>
+                             </div>
+                        ) : (
+                            messages.map((msg, index) => (
+                                <div key={index} className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
+                                    {msg.type === 'remedy' ? (
+                                        <div className="w-full">
+                                            <RemedyDisplay {...(msg.content as RemedyDisplayProps)} />
+                                        </div>
+                                    ) : (
+                                        <div className={`rounded-lg px-4 py-2 max-w-[90%] break-words ${msg.role === 'user' ? 'bg-primary text-primary-foreground' : 'bg-muted'}`}>
+                                            {msg.type === 'image' && typeof msg.content === 'string' && (
+                                                <div className="mb-2">
+                                                    <Image src={msg.content} alt="User upload" width={200} height={200} className="rounded-md" />
+                                                </div>
+                                            )}
+                                            {msg.type === 'text' && typeof msg.content === 'string' && msg.content}
+                                        </div>
+                                    )}
+                                </div>
+                            ))
+                        )}
                         {isLoading && (
                             <div className="flex justify-start">
                                 <div className="rounded-lg px-4 py-2 bg-muted flex items-center gap-2">

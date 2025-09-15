@@ -2,11 +2,11 @@
 
 'use server';
 
-import { generateRemedies, type GenerateRemediesInput } from '@/ai/flows/generate-remedies';
-import { diagnoseTextQuery, type DiagnoseTextQueryInput } from '@/ai/flows/diagnose-text-query';
+import { generateRemedies, type GenerateRemediesInput as GenRemediesInput } from '@/ai/flows/generate-remedies';
+import { diagnoseTextQuery, type DiagnoseTextQueryInput as GenTextQueryInput } from '@/ai/flows/diagnose-text-query';
 import { translateText, type TranslateTextInput } from '@/ai/flows/translate-text';
 import { getWeatherInfo, type GetWeatherInfoInput } from '@/ai/flows/get-weather-info';
-import { diagnoseImage, type DiagnoseImageInput } from '@/ai/flows/diagnose-image-query';
+import { diagnoseImage, type DiagnoseImageInput as GenImageInput } from '@/ai/flows/diagnose-image-query';
 import { summarizeHistory } from '@/ai/flows/summarize-history';
 import { fetchGuidelines, type Guideline } from '@/lib/guidelines-db';
 import { createContract, type Contract, updateContractStatus, addFarmerUpdate, FarmerUpdate, addCompanyGuideline, CompanyGuideline, deleteContract } from '@/lib/contracts-db';
@@ -14,7 +14,8 @@ import { fetchAllUsers, type User, updateUserInDb, deleteUserFromDb } from '@/li
 import { Timestamp } from 'firebase/firestore';
 import { getPosts, addPostToDb, ForumPost, getPost, getCommentsForPost, addCommentToDb, ForumComment, togglePostLike, updatePost, deletePost } from '@/lib/forum-db';
 import { Listing, deleteListingFromDb, updateListingInDb } from '@/lib/listings-db';
-
+import { getChatSessionsForUser, getMessagesForSession, createNewChatSession, deleteChatSession, saveMessage } from '@/lib/chat-db';
+import type { ChatSession, ChatMessage } from '@/lib/chat-db';
 
 // Helper to serialize any Firestore Timestamps in an object
 function serializeTimestamps(obj: any): any {
@@ -46,23 +47,41 @@ function serializeTimestamps(obj: any): any {
   return newObj;
 }
 
+// AI Actions now save messages
+interface DiagnoseTextQueryInput extends GenTextQueryInput {
+    sessionId: string;
+    userId: string;
+}
+interface DiagnoseImageInput extends GenImageInput {
+    sessionId: string;
+    userId: string;
+}
+interface GenerateRemediesInput extends GenRemediesInput {
+    sessionId: string;
+    userId: string;
+}
+
 
 export async function getRemediesAction(input: GenerateRemediesInput) {
   try {
     const result = await generateRemedies(input);
+    await saveMessage(input.sessionId, { role: 'bot', type: 'remedy', content: { ...result, diseaseName: input.diseaseName } }, input.userId);
     return { success: true, data: result };
   } catch (error) {
     console.error('Error generating remedies:', error);
+    await saveMessage(input.sessionId, { role: 'bot', type: 'text', content: 'Failed to generate remedies.' }, input.userId);
     return { success: false, error: 'Failed to generate remedies.' };
   }
 }
 
 export async function getTextQueryAction(input: DiagnoseTextQueryInput) {
     try {
+        await saveMessage(input.sessionId, { role: 'user', type: 'text', content: input.query }, input.userId);
         const result = await diagnoseTextQuery(input);
         return { success: true, data: result };
     } catch (error) {
         console.error('Error diagnosing text query:', error);
+        await saveMessage(input.sessionId, { role: 'bot', type: 'text', content: 'Failed to process your query.' }, input.userId);
         return { success: false, error: 'Failed to process your query.' };
     }
 }
@@ -89,13 +108,65 @@ export async function getWeatherInfoAction(input: GetWeatherInfoInput) {
 
 export async function diagnoseImageAction(input: DiagnoseImageInput) {
     try {
+        // The image data URI is saved on the client side optimistically,
+        // and replaced by a URL by the saveMessage function in the backend.
+        const { updatedTitle } = await saveMessage(input.sessionId, { role: 'user', type: 'image', content: input.photoDataUri }, input.userId);
+        if (updatedTitle) {
+            // Optionally, you could return the title to update the UI immediately
+        }
+
         const result = await diagnoseImage(input);
         return { success: true, data: result };
     } catch (error) {
         console.error('Error diagnosing image:', error);
+        await saveMessage(input.sessionId, { role: 'bot', type: 'text', content: 'Failed to process your image.' }, input.userId);
         return { success: false, error: 'Failed to process your image.' };
     }
 }
+
+// Chat DB Actions
+export async function getChatSessionsAction(userId: string): Promise<{ success: boolean; data?: ChatSession[]; error?: string }> {
+    try {
+        const sessions = await getChatSessionsForUser(userId);
+        return { success: true, data: sessions };
+    } catch (error) {
+        console.error('Error fetching chat sessions:', error);
+        return { success: false, error: 'Failed to fetch chat history.' };
+    }
+}
+
+export async function getMessagesAction(sessionId: string): Promise<{ success: boolean; data?: ChatMessage[]; error?: string }> {
+    try {
+        const messages = await getMessagesForSession(sessionId);
+        return { success: true, data: messages };
+    } catch (error) {
+        console.error('Error fetching messages:', error);
+        return { success: false, error: 'Failed to fetch messages.' };
+    }
+}
+
+export async function createNewChatAction(userId: string, title: string, welcomeMessage: string): Promise<{ success: boolean; data?: ChatSession; error?: string }> {
+    try {
+        const newSession = await createNewChatSession(userId, title, welcomeMessage);
+        return { success: true, data: newSession };
+    } catch (error) {
+        console.error('Error creating new chat:', error);
+        return { success: false, error: 'Failed to create new chat.' };
+    }
+}
+
+export async function deleteChatAction(sessionId: string): Promise<{ success: boolean; error?: string }> {
+    try {
+        await deleteChatSession(sessionId);
+        return { success: true };
+    } catch (error) {
+        console.error('Error deleting chat:', error);
+        return { success: false, error: 'Failed to delete chat.' };
+    }
+}
+
+
+// Other existing actions...
 
 export async function getUsageGuidelinesAction(query: string, filterType: 'All' | 'Fertilizer' | 'Pesticide' | 'Seed' | 'Tool' | 'id'): Promise<{ success: boolean, data?: Guideline[], error?: string }> {
     try {
