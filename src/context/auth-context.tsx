@@ -60,9 +60,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const logout = useCallback(() => {
+    const role = user?.role;
     localStorage.removeItem('loggedInUser');
     setUser(null);
-  }, []);
+    
+    // Redirect to the correct login page after state is cleared.
+    if (role === 'admin') {
+        router.push('/admin/login');
+    } else {
+        router.push('/');
+    }
+
+    // Force a full reload to clear all component states
+    window.location.reload();
+
+  }, [user, router]);
 
   const updateUser = useCallback((newUserData: Partial<User>) => {
     setUser(prevUser => {
@@ -87,3 +99,5 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
+
+    

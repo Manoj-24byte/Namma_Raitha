@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import { useState, type ChangeEvent, type FormEvent, useEffect, useRef, useCallback } from 'react';
@@ -102,10 +103,22 @@ export function AIAssistant() {
   const recognitionRef = useRef<any>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const viewportRef = useRef<HTMLDivElement>(null);
+  const lastUserId = useRef(user?.id);
 
   const currentUiText = uiText[language];
   const activeSession = sessions.find(s => s.id === activeSessionId);
   const messages = activeSession?.messages || [];
+
+  // This effect now handles clearing state when the user logs out or changes.
+  useEffect(() => {
+    if (user && user.id !== lastUserId.current) {
+        // User has changed, so clear all existing sessions from state
+        setSessions([]);
+        setActiveSessionId(null);
+    }
+    lastUserId.current = user?.id;
+  }, [user]);
+
   
   // Load sessions from localStorage
   useEffect(() => {
@@ -562,3 +575,5 @@ export function AIAssistant() {
     </div>
   );
 }
+
+    
