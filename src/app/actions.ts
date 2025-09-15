@@ -65,7 +65,14 @@ interface GenerateRemediesInput extends GenRemediesInput {
 export async function getRemediesAction(input: GenerateRemediesInput) {
   try {
     const result = await generateRemedies(input);
-    await saveMessage(input.sessionId, { role: 'bot', type: 'remedy', content: { ...result, diseaseName: input.diseaseName } }, input.userId);
+    const remedyContent = {
+        ...result,
+        diseaseName: input.diseaseName,
+        // These are not returned by generateRemedies but are part of the remedy display
+        confidence: (input as any).confidence || 0.9,
+        pesticideRecommendation: result.vendorInfo.includes('pesticide') ? result.vendorInfo : "Please consult with a local expert for specific pesticide recommendations.",
+    };
+    await saveMessage(input.sessionId, { role: 'bot', type: 'remedy', content: remedyContent }, input.userId);
     return { success: true, data: result };
   } catch (error) {
     console.error('Error generating remedies:', error);
@@ -77,10 +84,25 @@ export async function getRemediesAction(input: GenerateRemediesInput) {
 export async function getTextQueryAction(input: DiagnoseTextQueryInput) {
     try {
         await saveMessage(input.sessionId, { role: 'user', type: 'text', content: input.query }, input.userId);
-        const result = await diagnoseTextQuery(input);
-        return { success: true, data: result };
+        const diagnosisResult = await diagnoseTextQuery(input);
+        
+        // After diagnosis, immediately call for remedies
+        const remediesResult = await getRemediesAction({
+            ...input,
+            diseaseName: diagnosisResult.disease,
+            symptoms: diagnosisResult.symptoms,
+            confidence: 0.9, // Default for text queries
+        });
+
+        if (remediesResult.success) {
+             return { success: true, data: { ...diagnosisResult, ...remediesResult.data } };
+        } else {
+            // If remedies fail, still return the diagnosis but with an error
+            await saveMessage(input.sessionId, { role: 'bot', type: 'text', content: `I found the disease '${diagnosisResult.disease}', but could not get remedies.` }, input.userId);
+            return { success: false, error: remediesResult.error };
+        }
     } catch (error) {
-        console.error('Error diagnosing text query:', error);
+        console.error('Error in text query flow:', error);
         await saveMessage(input.sessionId, { role: 'bot', type: 'text', content: 'Failed to process your query.' }, input.userId);
         return { success: false, error: 'Failed to process your query.' };
     }
@@ -108,19 +130,30 @@ export async function getWeatherInfoAction(input: GetWeatherInfoInput) {
 
 export async function diagnoseImageAction(input: DiagnoseImageInput) {
     try {
-        // The image data URI is saved on the client side optimistically,
-        // and replaced by a URL by the saveMessage function in the backend.
-        const { updatedTitle } = await saveMessage(input.sessionId, { role: 'user', type: 'image', content: input.photoDataUri }, input.userId);
-        if (updatedTitle) {
-            // Optionally, you could return the title to update the UI immediately
-        }
+        await saveMessage(input.sessionId, { role: 'user', type: 'image', content: input.photoDataUri }, input.userId);
+        
+        const diagnosisResult = await diagnoseImage(input);
 
-        const result = await diagnoseImage(input);
-        return { success: true, data: result };
+        // After diagnosis, immediately call for remedies
+        const remediesResult = await getRemediesAction({
+            ...input,
+            diseaseName: diagnosisResult.disease,
+            symptoms: diagnosisResult.symptoms,
+            confidence: diagnosisResult.confidence,
+        });
+        
+        if (remediesResult.success) {
+            return { success: true, data: { ...diagnosisResult, ...remediesResult.data } };
+        } else {
+             // If remedies fail, still return the diagnosis but with an error
+            await saveMessage(input.sessionId, { role: 'bot', type: 'text', content: `I found the disease '${diagnosisResult.disease}', but could not get remedies.` }, input.userId);
+            return { success: false, error: remediesResult.error };
+        }
     } catch (error) {
-        console.error('Error diagnosing image:', error);
-        await saveMessage(input.sessionId, { role: 'bot', type: 'text', content: 'Failed to process your image.' }, input.userId);
-        return { success: false, error: 'Failed to process your image.' };
+        console.error('Error in image diagnosis flow:', error);
+        const errorMessage = error instanceof Error ? error.message : 'Failed to process your image.';
+        await saveMessage(input.sessionId, { role: 'bot', type: 'text', content: errorMessage }, input.userId);
+        return { success: false, error: errorMessage };
     }
 }
 

@@ -7,18 +7,18 @@ import { UploadCloud, Mic, Loader2, Waves, Send, Leaf, MessageSquare, Plus, Tras
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
-import { getRemediesAction, getTextQueryAction, diagnoseImageAction, getChatSessionsAction, getMessagesAction, createNewChatAction, deleteChatAction } from '@/app/actions';
+import { getTextQueryAction, diagnoseImageAction, getChatSessionsAction, getMessagesAction, createNewChatAction, deleteChatAction } from '@/app/actions';
 import { RemedyDisplay, type RemedyDisplayProps } from '@/components/remedy-display';
 import { Textarea } from './ui/textarea';
 import { ScrollArea } from './ui/scroll-area';
 import { useLanguage } from '@/context/language-context';
 import Image from 'next/image';
 import { useAuth } from '@/context/auth-context';
-import { v4 as uuidv4 } from 'uuid';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { cn } from '@/lib/utils';
 import type { ChatMessage, ChatSession } from '@/lib/chat-db';
-import { Skeleton } from './ui/skeleton';
+import { onSnapshot, query, collection, orderBy } from 'firebase/firestore';
+import { firestore } from '@/lib/firebase';
 
 const uiText = {
   en: {
@@ -109,11 +109,11 @@ export function AIAssistant() {
     setIsHistoryLoading(true);
     const res = await getChatSessionsAction(user.id);
     if (res.success && res.data) {
-        setSessions(res.data);
-        if (activeSessionId === null && res.data.length > 0) {
-            setActiveSessionId(res.data[0].id);
+        const sortedSessions = res.data.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+        setSessions(sortedSessions);
+        if (activeSessionId === null && sortedSessions.length > 0) {
+            setActiveSessionId(sortedSessions[0].id);
         } else if (res.data.length === 0) {
-            // If no sessions, create one
             await createNewSession();
         }
     } else {
@@ -131,23 +131,36 @@ export function AIAssistant() {
         setMessages([]);
         setActiveSessionId(null);
     }
-  }, [user, fetchSessions]);
+  }, [user]);
 
-  // Load messages when active session changes
+  // Real-time listener for messages
   useEffect(() => {
-    const fetchMessages = async () => {
-        if (!activeSessionId) return;
-        setIsMessagesLoading(true);
-        setMessages([]); // Clear previous messages
-        const res = await getMessagesAction(activeSessionId);
-        if (res.success && res.data) {
-            setMessages(res.data);
-        } else {
-            toast({ variant: 'destructive', title: 'Error', description: 'Could not load messages for this chat.' });
-        }
-        setIsMessagesLoading(false);
+    if (!activeSessionId) {
+        setMessages([]);
+        return;
     };
-    fetchMessages();
+
+    setIsMessagesLoading(true);
+    const messagesCollectionRef = collection(firestore, 'chatSessions', activeSessionId, 'messages');
+    const q = query(messagesCollectionRef, orderBy('createdAt', 'asc'));
+
+    const unsubscribe = onSnapshot(q, 
+        (snapshot) => {
+            const newMessages = snapshot.docs.map(doc => ({
+                ...doc.data(),
+                createdAt: doc.data().createdAt?.toDate()
+            } as ChatMessage));
+            setMessages(newMessages);
+            setIsMessagesLoading(false);
+        },
+        (error) => {
+            console.error("Error listening to messages:", error);
+            toast({ variant: 'destructive', title: 'Error', description: 'Could not load messages for this chat.' });
+            setIsMessagesLoading(false);
+        }
+    );
+
+    return () => unsubscribe();
   }, [activeSessionId, toast]);
 
 
@@ -157,85 +170,42 @@ export function AIAssistant() {
     }
   }, [messages, isLoading]);
 
-  const createNewSession = useCallback(async () => {
+  const createNewSession = async () => {
     if (!user) return;
-    setIsHistoryLoading(true); // Show loading while creating
+    setIsHistoryLoading(true); 
     const res = await createNewChatAction(user.id, currentUiText.untitledChat, currentUiText.welcome);
     if (res.success && res.data) {
-        // Fetch sessions again to get the complete and sorted list
         await fetchSessions();
-        // Set the new session as active immediately
         setActiveSessionId(res.data.id);
     } else {
          toast({ variant: 'destructive', title: 'Error', description: 'Could not create a new chat.' });
     }
     setIsHistoryLoading(false);
-  }, [user, currentUiText.untitledChat, currentUiText.welcome, toast, fetchSessions]);
+  };
 
 
-  const addMessage = useCallback((message: ChatMessage) => {
-      setMessages(prev => [...prev, message]);
-  }, []);
-
-
-  const handleTextQuerySubmit = useCallback(async (query: string) => {
+  const handleTextQuerySubmit = async (query: string) => {
     if (!query.trim() || !activeSessionId || !user) return;
     
     setIsLoading(true);
-    
-    const userMessage: ChatMessage = { role: 'user', content: query, type: 'text' };
-    addMessage(userMessage);
     setTextQuery('');
     
     try {
       const diagnosisResponse = await getTextQueryAction({ query, userLocation: 'Bengaluru, India', sessionId: activeSessionId, userId: user.id });
       
-      if (!diagnosisResponse.success || !diagnosisResponse.data) {
-        const botMessage: ChatMessage = { role: 'bot', content: currentUiText.diagnosisError(diagnosisResponse.error), type: 'text' };
-        addMessage(botMessage);
-        setIsLoading(false);
-        return;
+      if (!diagnosisResponse.success) {
+        toast({ variant: 'destructive', title: 'Error', description: diagnosisResponse.error });
       }
       
-      const { disease, symptoms } = diagnosisResponse.data;
+      await fetchSessions(); // Refetch to get updated session title and order
 
-      const remedyResponse = await getRemediesAction({
-        diseaseName: disease,
-        symptoms: symptoms,
-        userLocation: 'Bengaluru, India',
-        sessionId: activeSessionId, 
-        userId: user.id
-      });
-
-      if (remedyResponse.success && remedyResponse.data) {
-        const remedyContent = {
-          diseaseName: disease,
-          confidence: 0.9, // Default confidence for text queries
-          remedies: remedyResponse.data.remedies,
-          prevention: remedyResponse.data.prevention,
-          fertilizerRecommendation: remedyResponse.data.fertilizerRecommendation,
-          pesticideRecommendation: remedyResponse.data.vendorInfo.includes('pesticide') ? remedyResponse.data.vendorInfo : "Please consult with a local expert for specific pesticide recommendations.",
-          vendorInfo: remedyResponse.data.vendorInfo,
-        };
-         const botMessage: ChatMessage = { role: 'bot', content: remedyContent, type: 'remedy' };
-         addMessage(botMessage);
-         
-         // After a successful flow, the backend actions will have created the messages in the DB.
-         // Let's refetch sessions to get the updated title.
-         fetchSessions();
-
-      } else {
-         const botMessage: ChatMessage = { role: 'bot', content: currentUiText.remedyError(remedyResponse.error), type: 'text'};
-         addMessage(botMessage);
-      }
     } catch (e) {
       console.error(e);
-      const botMessage: ChatMessage = { role: 'bot', content: currentUiText.unexpectedError, type: 'text'};
-      addMessage(botMessage);
+      toast({ variant: 'destructive', title: currentUiText.unexpectedError });
     } finally {
       setIsLoading(false);
     }
-  }, [addMessage, currentUiText, activeSessionId, user, fetchSessions]);
+  };
 
   useEffect(() => {
     if (typeof window !== 'undefined' && ('SpeechRecognition' in window || 'webkitSpeechRecognition' in window)) {
@@ -283,65 +253,33 @@ export function AIAssistant() {
     }
   }, [isListening, toast, currentUiText]);
 
-  const handleTextFormSubmit = useCallback(async (event: FormEvent) => {
+  const handleTextFormSubmit = async (event: FormEvent) => {
     event.preventDefault();
     if (!textQuery.trim()) return;
     await handleTextQuerySubmit(textQuery);
-  }, [textQuery, handleTextQuerySubmit]);
+  };
 
-  const handleDiagnose = useCallback(async (photoDataUri: string) => {
+  const handleDiagnose = async (photoDataUri: string) => {
     if (!activeSessionId || !user) return;
 
     setIsLoading(true);
-    const userMessage: ChatMessage = { role: 'user', type: 'image', content: photoDataUri };
-    addMessage(userMessage);
 
     try {
       const imageDiagnosisResponse = await diagnoseImageAction({ photoDataUri, sessionId: activeSessionId, userId: user.id });
       
-      if (!imageDiagnosisResponse.success || !imageDiagnosisResponse.data) {
-        const botMessage: ChatMessage = { role: 'bot', content: currentUiText.imageAnalysisFailed(imageDiagnosisResponse.error), type: 'text' };
-        addMessage(botMessage);
-        setIsLoading(false);
-        return;
+      if (!imageDiagnosisResponse.success) {
+        toast({ variant: 'destructive', title: 'Error', description: imageDiagnosisResponse.error });
       }
+      
+      await fetchSessions(); // Refetch to get updated session title and order
 
-      const { disease, symptoms, confidence } = imageDiagnosisResponse.data;
-
-      const remedyResponse = await getRemediesAction({
-        diseaseName: disease,
-        symptoms: symptoms,
-        userLocation: 'Bengaluru, India',
-        sessionId: activeSessionId,
-        userId: user.id,
-      });
-
-      if (remedyResponse.success && remedyResponse.data) {
-        const remedyContent = {
-          diseaseName: disease,
-          confidence: confidence,
-          remedies: remedyResponse.data.remedies,
-          prevention: remedyResponse.data.prevention,
-          fertilizerRecommendation: remedyResponse.data.fertilizerRecommendation,
-          pesticideRecommendation: "Please consult with a local expert for specific pesticide recommendations.",
-          vendorInfo: remedyResponse.data.vendorInfo,
-        };
-         const botMessage: ChatMessage = { role: 'bot', content: remedyContent, type: 'remedy' };
-         addMessage(botMessage);
-        // Refetch sessions to get updated title
-        fetchSessions();
-      } else {
-         const botMessage: ChatMessage = { role: 'bot', content: currentUiText.remedyError(remedyResponse.error), type: 'text'};
-         addMessage(botMessage);
-      }
     } catch (e) {
         console.error(e);
-        const botMessage: ChatMessage = { role: 'bot', content: currentUiText.unexpectedError, type: 'text'};
-        addMessage(botMessage);
+        toast({ variant: 'destructive', title: currentUiText.unexpectedError });
     } finally {
         setIsLoading(false);
     }
-  }, [addMessage, currentUiText, activeSessionId, user, fetchSessions]);
+  };
 
   const handleFileChange = useCallback(async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -395,7 +333,7 @@ export function AIAssistant() {
           )}
         >
              <header className="p-2 border-b">
-                <Button variant="outline" className="w-full" onClick={() => createNewSession()}>
+                <Button variant="outline" className="w-full" onClick={createNewSession}>
                     <Plus className="h-4 w-4 mr-2" />
                     {currentUiText.newChat}
                 </Button>
@@ -488,7 +426,6 @@ export function AIAssistant() {
                                                     <Image src={msg.content} alt="User upload" width={200} height={200} className="rounded-md" />
                                                 </div>
                                             )}
-                                            {typeof msg.content === 'string' && msg.type !== 'image' && msg.content}
                                              {msg.type === 'text' && typeof msg.content === 'string' && msg.content}
                                         </div>
                                     )}
