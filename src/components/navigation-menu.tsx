@@ -1,3 +1,4 @@
+
 'use client';
 
 import Link from 'next/link';
@@ -22,7 +23,6 @@ import { Button } from './ui/button';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/context/auth-context';
 import { useAIAssistant } from '@/context/ai-assistant-context';
-import { useForum } from '@/context/forum-context';
 
 type UserRole = 'farmer' | 'company';
 
@@ -31,7 +31,7 @@ const navItems: Record<UserRole, { href?: string; label: string; icon: React.Rea
     { href: '/home', label: 'Home', icon: <Home className="h-5 w-5" /> },
     { label: 'AI Assistant', icon: <Bot className="h-5 w-5" />, action: 'toggleAIAssistant' },
     { href: '/chats', label: 'My Chats', icon: <MessagesSquare className="h-5 w-5" /> },
-    { label: 'Community Forum', icon: <MessageSquareText className="h-5 w-5" />, action: 'toggleForum' },
+    { href: '/forum', label: 'Community Forum', icon: <MessageSquareText className="h-5 w-5" /> },
     { href: '/marketplace', label: 'Marketplace', icon: <Store className="h-5 w-5" /> },
     { href: '/contracts', label: 'Contracts', icon: <FileText className="h-5 w-5" /> },
     { href: '/fertilizers', label: 'Fertilizers', icon: <Wheat className="h-5 w-5" /> },
@@ -52,7 +52,6 @@ const navItems: Record<UserRole, { href?: string; label: string; icon: React.Rea
 export function NavigationMenu() {
   const { setOpen: setSidebarOpen } = useSidebar();
   const { setOpen: setAIAssistantOpen } = useAIAssistant();
-  const { setOpen: setForumOpen } = useForum();
   const router = useRouter();
   const { user, logout, loading } = useAuth();
   
@@ -71,9 +70,6 @@ export function NavigationMenu() {
   const handleAction = (actionName: string) => {
     if (actionName === 'toggleAIAssistant') {
         setAIAssistantOpen(true);
-    }
-    if (actionName === 'toggleForum') {
-        setForumOpen(true);
     }
     setSidebarOpen(false);
   }

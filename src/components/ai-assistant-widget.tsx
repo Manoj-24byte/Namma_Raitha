@@ -7,12 +7,10 @@ import { Button } from "./ui/button";
 import { Bot, X } from "lucide-react";
 import { AIAssistant } from "./ai-assistant";
 import { Card } from "./ui/card";
-import { useForum } from "@/context/forum-context";
 
 export function AIAssistantWidget() {
     const { user } = useAuth();
     const { isOpen, setOpen } = useAIAssistant();
-    const { isOpen: isForumOpen } = useForum();
 
     if (user?.role !== 'farmer') {
         return null;
@@ -27,10 +25,6 @@ export function AIAssistantWidget() {
                 <AIAssistant />
             </Card>
         )
-    }
-
-    if (isForumOpen) {
-      return null;
     }
 
     return (
