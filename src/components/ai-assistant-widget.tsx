@@ -10,16 +10,24 @@ import { Card } from "./ui/card";
 
 export function AIAssistantWidget() {
     const { user } = useAuth();
-    const { isOpen, setOpen } = useAIAssistant();
+    const { isOpen: isAIAssistantOpen, setOpen: setAIAssistantOpen } = useAIAssistant();
+
+    const handleOpen = () => {
+      setAIAssistantOpen(true);
+    }
+    
+    const handleClose = () => {
+      setAIAssistantOpen(false);
+    }
 
     if (user?.role !== 'farmer') {
         return null;
     }
     
-    if (isOpen) {
+    if (isAIAssistantOpen) {
         return (
-            <Card className="w-[400px] h-[70vh] shadow-2xl rounded-2xl overflow-hidden flex flex-col">
-                <button onClick={() => setOpen(false)} className="absolute top-2 right-2 p-1 bg-muted rounded-full hover:bg-muted/80 z-20">
+            <Card className="w-[500px] h-[80vh] shadow-2xl rounded-2xl overflow-hidden flex flex-col">
+                <button onClick={handleClose} className="absolute top-2 right-2 p-1 bg-muted rounded-full hover:bg-muted/80 z-20">
                     <X className="h-5 w-5" />
                 </button>
                 <AIAssistant />
@@ -31,7 +39,7 @@ export function AIAssistantWidget() {
         <Button
             size="lg"
             className="rounded-full h-16 w-16 shadow-lg"
-            onClick={() => setOpen(true)}
+            onClick={handleOpen}
         >
             <Bot className="h-8 w-8" />
             <span className="sr-only">AI Assistant</span>
