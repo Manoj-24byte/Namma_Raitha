@@ -2,6 +2,7 @@
 import { config } from 'dotenv';
 config();
 
+import '@/ai/genkit';
 import admin from 'firebase-admin';
 import { firebaseConfig } from '@/lib/firebase-config';
 
