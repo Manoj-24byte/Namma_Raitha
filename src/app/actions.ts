@@ -14,7 +14,7 @@ import { fetchAllUsers, type User, updateUserInDb, deleteUserFromDb } from '@/li
 import { Timestamp } from 'firebase/firestore';
 import { getPosts, addPostToDb, ForumPost, getPost, getCommentsForPost, addCommentToDb, ForumComment, togglePostLike, updatePost, deletePost } from '@/lib/forum-db';
 import { Listing, deleteListingFromDb, updateListingInDb } from '@/lib/listings-db';
-import { getChatSessionsForUser, getMessagesForSession, createNewChatSession, deleteChatSession, saveMessage } from '@/lib/chat-db';
+import { getChatSessionsForUser, getMessagesForSession, createNewChatSession, deleteChatSession, saveMessage, uploadImageToStorage } from '@/lib/chat-db';
 import type { ChatSession, ChatMessage } from '@/lib/chat-db';
 
 // Helper to serialize any Firestore Timestamps in an object
@@ -24,7 +24,7 @@ function serializeTimestamps(obj: any): any {
   }
 
   // Handle Firestore Timestamps
-  if (obj instanceof Timestamp) {
+  if (typeof obj.toDate === 'function') {
     return obj.toDate().toISOString();
   }
 
@@ -62,7 +62,6 @@ interface GenerateRemediesInput extends GenRemediesInput {
     sessionId: string;
     userId: string;
 }
-
 
 export async function getRemediesAction(input: GenerateRemediesInput) {
   try {
@@ -132,9 +131,11 @@ export async function getWeatherInfoAction(input: GetWeatherInfoInput) {
 
 export async function diagnoseImageAction(input: DiagnoseImageInput) {
     try {
-        await saveMessage(input.sessionId, { role: 'user', type: 'image', content: input.photoDataUri }, input.userId);
+        const imageUrl = await uploadImageToStorage(input.sessionId, input.photoDataUri);
         
-        const diagnosisResult = await diagnoseImage(input);
+        await saveMessage(input.sessionId, { role: 'user', type: 'image', content: imageUrl }, input.userId);
+        
+        const diagnosisResult = await diagnoseImage({ ...input, photoDataUri: imageUrl });
 
         // After diagnosis, immediately call for remedies
         const remediesResult = await getRemediesAction({
@@ -257,7 +258,7 @@ export async function addCompanyGuidelineAction(contractId: string, guidelineDat
 export async function getUsersAction(): Promise<{ success: boolean; data?: User[]; error?: string; }> {
     try {
         const result = await fetchAllUsers();
-        return { success: true, data: result };
+        return { success: true, data: serializeTimestamps(result) };
     } catch (error) {
         console.error('Error fetching users:', error);
         return { success: false, error: 'Failed to fetch users.' };
@@ -267,7 +268,7 @@ export async function getUsersAction(): Promise<{ success: boolean; data?: User[
 export async function updateUserAction(userId: string, userData: Partial<User>): Promise<{ success: boolean; data?: User; error?: string; }> {
     try {
         const result = await updateUserInDb(userId, userData);
-        return { success: true, data: result };
+        return { success: true, data: serializeTimestamps(result) };
     } catch (error) {
         console.error('Error updating user:', error);
         return { success: false, error: 'Failed to update user.' };

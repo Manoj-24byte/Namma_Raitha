@@ -2,11 +2,11 @@
 'use server';
 
 import { collection, addDoc, getDocs, query, orderBy, serverTimestamp, doc, where, updateDoc, deleteDoc, writeBatch, getDoc, Timestamp } from 'firebase/firestore';
-import { getDownloadURL, ref, uploadString } from 'firebase/storage';
-import { firestore, storage, adminStorage } from './firebase';
-import { v4 as uuidv4 } from 'uuid';
+import { firestore, adminStorage } from './firebase';
 import { summarizeHistory } from '@/ai/flows/summarize-history';
+import { v4 as uuidv4 } from 'uuid';
 import { Readable } from 'stream';
+
 
 // TypeScript Interfaces
 export interface ChatMessage {
@@ -27,6 +27,53 @@ export interface ChatSession {
 // Collection References
 const getSessionsCollection = () => collection(firestore, 'chatSessions');
 const getMessagesCollection = (sessionId: string) => collection(firestore, 'chatSessions', sessionId, 'messages');
+
+
+/**
+ * Uploads a base64 data URI image to Firebase Storage using the Admin SDK.
+ * This is a server-only function.
+ */
+export const uploadImageToStorage = async (sessionId: string, dataUri: string): Promise<string> => {
+    const bucket = adminStorage.bucket();
+    const filePath = `chat-images/${sessionId}/${uuidv4()}`;
+    const file = bucket.file(filePath);
+
+    // Extract content type and base64 data from data URI
+    const match = dataUri.match(/^data:(image\/[a-z]+);base64,(.*)$/);
+    if (!match) {
+        throw new Error('Invalid data URI format');
+    }
+    const contentType = match[1];
+    const base64Data = match[2];
+    const buffer = Buffer.from(base64Data, 'base64');
+    
+    // Create a readable stream from the buffer
+    const stream = new Readable();
+    stream.push(buffer);
+    stream.push(null);
+
+    return new Promise((resolve, reject) => {
+        const writeStream = file.createWriteStream({
+            metadata: {
+                contentType: contentType,
+            },
+        });
+
+        writeStream.on('error', (err) => {
+            console.error('Error uploading to Firebase Storage:', err);
+            reject(err);
+        });
+
+        writeStream.on('finish', async () => {
+            // Make the file public to get a downloadable URL
+            await file.makePublic();
+            const publicUrl = `https://storage.googleapis.com/${bucket.name}/${filePath}`;
+            resolve(publicUrl);
+        });
+
+        stream.pipe(writeStream);
+    });
+};
 
 
 // Main Functions
@@ -115,12 +162,6 @@ export const saveMessage = async (sessionId: string, message: ChatMessage, userI
         shouldUpdateTitle = true;
     }
 
-    // Handle image upload if message is of type image
-    if (message.type === 'image' && typeof message.content === 'string' && message.content.startsWith('data:image')) {
-        const imageUrl = await uploadImageToStorage(sessionId, message.content);
-        finalMessage.content = imageUrl; // Replace data URI with storage URL
-    }
-
     // Add message to the database
     await addDoc(getMessagesCollection(sessionId), {
         ...finalMessage,
@@ -165,51 +206,3 @@ export const deleteChatSession = async (sessionId: string): Promise<void> => {
     // Delete the session document
     await deleteDoc(sessionRef);
 }
-
-
-// Helper Functions
-
-/**
- * Uploads a base64 data URI image to Firebase Storage using the Admin SDK.
- */
-const uploadImageToStorage = async (sessionId: string, dataUri: string): Promise<string> => {
-    const bucket = adminStorage.bucket();
-    const filePath = `chat-images/${sessionId}/${uuidv4()}`;
-    const file = bucket.file(filePath);
-
-    // Extract content type and base64 data from data URI
-    const match = dataUri.match(/^data:(image\/[a-z]+);base64,(.*)$/);
-    if (!match) {
-        throw new Error('Invalid data URI format');
-    }
-    const contentType = match[1];
-    const base64Data = match[2];
-    const buffer = Buffer.from(base64Data, 'base64');
-    
-    // Create a readable stream from the buffer
-    const stream = new Readable();
-    stream.push(buffer);
-    stream.push(null);
-
-    return new Promise((resolve, reject) => {
-        const writeStream = file.createWriteStream({
-            metadata: {
-                contentType: contentType,
-            },
-        });
-
-        writeStream.on('error', (err) => {
-            console.error('Error uploading to Firebase Storage:', err);
-            reject(err);
-        });
-
-        writeStream.on('finish', async () => {
-            // Make the file public to get a downloadable URL
-            await file.makePublic();
-            const publicUrl = `https://storage.googleapis.com/${bucket.name}/${filePath}`;
-            resolve(publicUrl);
-        });
-
-        stream.pipe(writeStream);
-    });
-};
