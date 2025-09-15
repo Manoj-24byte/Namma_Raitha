@@ -12,6 +12,7 @@ import { Textarea } from './ui/textarea';
 import { ScrollArea } from './ui/scroll-area';
 import { useLanguage } from '@/context/language-context';
 import Image from 'next/image';
+import { useAuth } from '@/context/auth-context';
 
 interface Message {
     type: 'user' | 'bot' | 'remedy';
@@ -66,19 +67,51 @@ export function AIAssistant() {
   const [messages, setMessages] = useState<Message[]>([]);
   const { toast } = useToast();
   const { language } = useLanguage();
+  const { user } = useAuth();
   
   const recognitionRef = useRef<any>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const viewportRef = useRef<HTMLDivElement>(null);
 
   const currentUiText = uiText[language];
-
+  
+  // Load messages from localStorage when component mounts
   useEffect(() => {
-    setMessages([{
-        type: 'bot',
-        content: currentUiText.welcome
-    }]);
-  }, [currentUiText.welcome]);
+    if (!user) return;
+    try {
+        const storedMessages = localStorage.getItem(`ai-chat-history-${user.id}`);
+        if (storedMessages) {
+            setMessages(JSON.parse(storedMessages));
+        } else {
+            setMessages([{
+                type: 'bot',
+                content: currentUiText.welcome
+            }]);
+        }
+    } catch(e) {
+        console.error("Failed to load messages from localStorage", e);
+         setMessages([{
+            type: 'bot',
+            content: currentUiText.welcome
+        }]);
+    }
+  }, [user, currentUiText.welcome]);
+
+
+  // Save messages to localStorage whenever they change
+  useEffect(() => {
+    if (!user || messages.length === 0) return;
+     // Don't save the initial welcome message by itself
+    if (messages.length === 1 && messages[0].type === 'bot') {
+        const initialMessageContent = typeof messages[0].content === 'string' ? messages[0].content : '';
+        if (initialMessageContent === currentUiText.welcome) return;
+    }
+    try {
+        localStorage.setItem(`ai-chat-history-${user.id}`, JSON.stringify(messages));
+    } catch (e) {
+        console.error("Failed to save messages to localStorage", e);
+    }
+  }, [messages, user, currentUiText.welcome]);
 
   useEffect(() => {
     if (viewportRef.current) {
