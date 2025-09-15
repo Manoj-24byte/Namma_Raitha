@@ -6,7 +6,7 @@ import Image from 'next/image';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Contract, fetchContractsForUser, Company, fetchCompanies, Farmer, fetchFarmers, FarmerUpdate, fetchFarmerUpdates, CompanyGuideline, fetchCompanyGuidelines } from '@/lib/contracts-db';
-import { Loader2, Send, Upload, Check, XIcon, PlusCircle, Trash2 } from 'lucide-react';
+import { Loader2, Send, Upload, Check, XIcon, PlusCircle, Trash2, MessageSquare } from 'lucide-react';
 import { Badge } from './ui/badge';
 import { Separator } from './ui/separator';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogClose } from '@/components/ui/dialog';
@@ -22,6 +22,7 @@ import { useLanguage } from '@/context/language-context';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
 import { useAuth } from '@/context/auth-context';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from './ui/alert-dialog';
+import { useRouter } from 'next/navigation';
 
 const contractSchema = z.object({
     companyId: z.string(),
@@ -59,6 +60,7 @@ interface ContractDashboardProps {
 
 export function ContractDashboard({ userType }: ContractDashboardProps) {
   const { user } = useAuth();
+  const router = useRouter();
   const [contracts, setContracts] = useState<Contract[]>([]);
   const [dialogFarmers, setDialogFarmers] = useState<Farmer[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -202,6 +204,11 @@ export function ContractDashboard({ userType }: ContractDashboardProps) {
     }
   }
   
+  const handleChatNavigation = (partnerId: string) => {
+      setIsDetailsOpen(false);
+      router.push(`/chats?userId=${partnerId}`);
+  }
+
   if (!user || isLoading) {
     return <div className="flex justify-center items-center p-8"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>;
   }
@@ -387,10 +394,21 @@ export function ContractDashboard({ userType }: ContractDashboardProps) {
                 {selectedContract && (
                     <>
                     <DialogHeader>
-                        <DialogTitle>{T.contractDetails}: {selectedContract.cropType}</DialogTitle>
-                        <DialogDescription>
-                            {user.role === 'farmer' ? `${T.with} ${selectedContract.companyName}` : `${T.with} ${selectedContract.farmerName}`}
-                        </DialogDescription>
+                        <div className="flex justify-between items-center">
+                            <div>
+                                <DialogTitle>{T.contractDetails}: {selectedContract.cropType}</DialogTitle>
+                                <DialogDescription>
+                                    {user.role === 'farmer' ? `${T.with} ${selectedContract.companyName}` : `${T.with} ${selectedContract.farmerName}`}
+                                </DialogDescription>
+                            </div>
+                            <Button
+                                variant="outline"
+                                onClick={() => handleChatNavigation(user.role === 'farmer' ? selectedContract.companyId : selectedContract.farmerId)}
+                            >
+                                <MessageSquare className="mr-2 h-4 w-4" />
+                                Chat with Partner
+                            </Button>
+                        </div>
                     </DialogHeader>
                     {isDetailsLoading ? (
                         <div className="flex-1 flex items-center justify-center"><Loader2 className="h-8 w-8 animate-spin" /></div>
@@ -515,3 +533,5 @@ export function ContractDashboard({ userType }: ContractDashboardProps) {
     </div>
   );
 }
+
+    

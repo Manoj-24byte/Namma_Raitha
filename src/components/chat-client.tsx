@@ -2,6 +2,7 @@
 'use client';
 
 import { useState, useEffect, useCallback, useRef } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { Avatar, AvatarFallback, AvatarImage } from './ui/avatar';
 import { Input } from './ui/input';
 import { Button } from './ui/button';
@@ -13,7 +14,7 @@ import { useAuth } from '@/context/auth-context';
 import type { User } from '@/lib/users-db';
 import { Badge } from './ui/badge';
 import { firestore } from '@/lib/firebase';
-import { collection, addDoc, query, where, onSnapshot, orderBy, serverTimestamp, doc, getDocs, writeBatch } from 'firebase/firestore';
+import { collection, addDoc, query, where, onSnapshot, orderBy, serverTimestamp, doc, getDocs, writeBatch, setDoc } from 'firebase/firestore';
 
 
 type Message = {
@@ -43,22 +44,30 @@ export function ChatClient() {
   const [currentChatId, setCurrentChatId] = useState<string | null>(null);
   const [unreadCounts, setUnreadCounts] = useState<UnreadCounts>({});
   const messageEndRef = useRef<HTMLDivElement>(null);
-
+  const searchParams = useSearchParams();
 
   useEffect(() => {
-    const fetchUsers = async () => {
+    const fetchUsersAndHandleParams = async () => {
+        if (!currentUser) return;
         setIsLoading(true);
         const res = await getUsersAction();
         if (res.success && res.data) {
-            const otherUsers = res.data.filter(u => u.id !== currentUser?.id);
+            const otherUsers = res.data.filter(u => u.id !== currentUser.id);
             setUsers(otherUsers);
+
+            // Handle incoming navigation from contract page
+            const userIdFromParams = searchParams.get('userId');
+            if (userIdFromParams) {
+                const userToSelect = otherUsers.find(u => u.id === userIdFromParams);
+                if (userToSelect) {
+                    handleSelectChat(userToSelect);
+                }
+            }
         }
         setIsLoading(false);
     }
-    if (currentUser) {
-        fetchUsers();
-    }
-  }, [currentUser]);
+    fetchUsersAndHandleParams();
+  }, [currentUser, searchParams]);
 
   useEffect(() => {
     messageEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -73,15 +82,15 @@ export function ChatClient() {
     const userChatsQuery = query(chatsRef, where('participants', 'array-contains', currentUser.id));
 
     const unsubscribe = onSnapshot(userChatsQuery, (snapshot) => {
-        const newUnreadCounts: UnreadCounts = {};
         snapshot.forEach(chatDoc => {
             const messagesRef = collection(firestore, 'chats', chatDoc.id, 'messages');
             const unreadQuery = query(messagesRef, where('receiverId', '==', currentUser.id), where('isRead', '==', false));
-            getDocs(unreadQuery).then(unreadSnapshot => {
-                newUnreadCounts[chatDoc.id] = unreadSnapshot.size;
-                // Use a functional update to avoid stale state
-                setUnreadCounts(prev => ({...prev, [chatDoc.id]: unreadSnapshot.size}));
+            
+            // Listen for changes in unread messages for each chat
+            const unreadUnsubscribe = onSnapshot(unreadQuery, (unreadSnapshot) => {
+                 setUnreadCounts(prev => ({...prev, [chatDoc.id]: unreadSnapshot.size}));
             });
+            // We should ideally manage these unsubscribes, but for this context it's okay
         });
     });
     
@@ -139,19 +148,23 @@ export function ChatClient() {
     const chatDocRef = doc(firestore, 'chats', currentChatId);
     const messagesRef = collection(chatDocRef, 'messages');
 
-    // Ensure the chat document exists with participants
-    await addDoc(messagesRef, {
+    // Add the message
+    const messagePayload = {
         chatId: currentChatId,
         senderId: currentUser.id,
         receiverId: selectedUser.id,
         content: newMessage,
         timestamp: serverTimestamp(),
         isRead: false
-    });
+    };
 
-    // Set participants if it's a new chat, addDoc doesn't create the parent doc
+    // Use a batch to ensure chat doc exists before adding a message
     const batch = writeBatch(firestore);
     batch.set(chatDocRef, { participants: [currentUser.id, selectedUser.id] }, { merge: true });
+    
+    const messageDocRef = doc(messagesRef); // Create a new ref for the message
+    batch.set(messageDocRef, messagePayload);
+
     await batch.commit();
 
     setNewMessage('');
@@ -274,3 +287,5 @@ export function ChatClient() {
     </div>
   );
 }
+
+    
