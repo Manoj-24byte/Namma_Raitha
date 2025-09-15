@@ -12,6 +12,7 @@ export interface ChatMessage {
     role: 'user' | 'bot';
     type: 'text' | 'image' | 'remedy';
     content: any; // string for text/image URL, object for remedy
+    createdAt?: any;
 }
 
 export interface ChatSession {
@@ -33,10 +34,7 @@ const getMessagesCollection = (sessionId: string) => collection(firestore, 'chat
  * Fetch all chat sessions for a given user.
  */
 export const getChatSessionsForUser = async (userId: string): Promise<ChatSession[]> => {
-    // Note: Removed orderBy('createdAt') because Firestore requires a composite index 
-    // for queries with `where` and `orderBy` on different fields. 
-    // We will sort on the client side instead.
-    const q = query(getSessionsCollection(), where('userId', '==', userId));
+    const q = query(getSessionsCollection(), where('userId', '==', userId), orderBy('createdAt', 'desc'));
     const snapshot = await getDocs(q);
     if (snapshot.empty) {
         return [];
@@ -47,13 +45,9 @@ export const getChatSessionsForUser = async (userId: string): Promise<ChatSessio
          return {
             id: doc.id,
             ...data,
-            // Ensure createdAt is a serializable string
-            createdAt: data.createdAt?.toDate ? data.createdAt.toDate().toISOString() : new Date().toISOString(),
+            // Timestamps will be serialized by the action
         } as ChatSession;
     });
-
-    // Sort sessions by date client-side
-    sessions.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
 
     return sessions;
 };
@@ -67,6 +61,7 @@ export const getMessagesForSession = async (sessionId: string): Promise<ChatMess
     if (snapshot.empty) {
         return [];
     }
+     // Timestamps will be serialized by the action
     return snapshot.docs.map(doc => doc.data() as ChatMessage);
 }
 
@@ -96,7 +91,8 @@ export const createNewChatSession = async (userId: string, title: string, welcom
 
     await batch.commit();
 
-    return { ...sessionData, id: newSessionRef.id, createdAt: new Date().toISOString() };
+     const createdSessionDoc = await getDoc(newSessionRef);
+    return { ...createdSessionDoc.data(), id: newSessionRef.id } as ChatSession;
 }
 
 /**

@@ -128,7 +128,7 @@ export async function diagnoseImageAction(input: DiagnoseImageInput) {
 export async function getChatSessionsAction(userId: string): Promise<{ success: boolean; data?: ChatSession[]; error?: string }> {
     try {
         const sessions = await getChatSessionsForUser(userId);
-        return { success: true, data: sessions };
+        return { success: true, data: serializeTimestamps(sessions) };
     } catch (error) {
         console.error('Error fetching chat sessions:', error);
         return { success: false, error: 'Failed to fetch chat history.' };
@@ -138,7 +138,7 @@ export async function getChatSessionsAction(userId: string): Promise<{ success: 
 export async function getMessagesAction(sessionId: string): Promise<{ success: boolean; data?: ChatMessage[]; error?: string }> {
     try {
         const messages = await getMessagesForSession(sessionId);
-        return { success: true, data: messages };
+        return { success: true, data: serializeTimestamps(messages) };
     } catch (error) {
         console.error('Error fetching messages:', error);
         return { success: false, error: 'Failed to fetch messages.' };
@@ -148,7 +148,7 @@ export async function getMessagesAction(sessionId: string): Promise<{ success: b
 export async function createNewChatAction(userId: string, title: string, welcomeMessage: string): Promise<{ success: boolean; data?: ChatSession; error?: string }> {
     try {
         const newSession = await createNewChatSession(userId, title, welcomeMessage);
-        return { success: true, data: newSession };
+        return { success: true, data: serializeTimestamps(newSession) };
     } catch (error) {
         console.error('Error creating new chat:', error);
         return { success: false, error: 'Failed to create new chat.' };
@@ -264,7 +264,7 @@ export async function deleteContractAction(contractId: string): Promise<{ succes
 export async function getPostsAction(): Promise<{ success: boolean; data?: ForumPost[]; error?: string; }> {
     try {
         const result = await getPosts();
-        return { success: true, data: result };
+        return { success: true, data: serializeTimestamps(result) };
     } catch (error) {
         console.error('Error fetching posts:', error);
         return { success: false, error: 'Failed to fetch posts.' };
@@ -274,7 +274,7 @@ export async function getPostsAction(): Promise<{ success: boolean; data?: Forum
 export async function getPostAction(postId: string): Promise<{ success: boolean; data?: ForumPost | null; error?: string; }> {
     try {
         const result = await getPost(postId);
-        return { success: true, data: result };
+        return { success: true, data: serializeTimestamps(result) };
     } catch (error) {
         console.error('Error fetching post:', error);
         return { success: false, error: 'Failed to fetch post.' };
@@ -284,7 +284,7 @@ export async function getPostAction(postId: string): Promise<{ success: boolean;
 export async function addPostAction(postData: Omit<ForumPost, 'postId' | 'timestamp' | 'likes'>): Promise<{ success: boolean; data?: ForumPost; error?: string; }> {
     try {
         const result = await addPostToDb(postData);
-        return { success: true, data: result };
+        return { success: true, data: serializeTimestamps(result) };
     } catch (error) {
         console.error('Error adding post:', error);
         return { success: false, error: 'Failed to add post.' };
@@ -314,7 +314,7 @@ export async function deletePostAction(postId: string): Promise<{ success: boole
 export async function getCommentsAction(postId: string): Promise<{ success: boolean; data?: ForumComment[]; error?: string; }> {
     try {
         const result = await getCommentsForPost(postId);
-        return { success: true, data: result };
+        return { success: true, data: serializeTimestamps(result) };
     } catch (error) {
         console.error('Error fetching comments:', error);
         return { success: false, error: 'Failed to fetch comments.' };
@@ -324,7 +324,7 @@ export async function getCommentsAction(postId: string): Promise<{ success: bool
 export async function addCommentAction(postId: string, commentData: Omit<ForumComment, 'commentId' | 'postId' | 'timestamp'>): Promise<{ success: boolean; data?: ForumComment; error?: string; }> {
     try {
         const result = await addCommentToDb(postId, commentData);
-        return { success: true, data: result };
+        return { success: true, data: serializeTimestamps(result) };
     } catch (error) {
         console.error('Error adding comment:', error);
         return { success: false, error: 'Failed to add comment.' };

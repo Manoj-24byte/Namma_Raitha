@@ -110,23 +110,27 @@ export function AIAssistant() {
     const res = await getChatSessionsAction(user.id);
     if (res.success && res.data) {
         setSessions(res.data);
-        if (res.data.length > 0 && !activeSessionId) {
+        if (activeSessionId === null && res.data.length > 0) {
             setActiveSessionId(res.data[0].id);
         } else if (res.data.length === 0) {
             // If no sessions, create one
-            createNewSession();
+            await createNewSession();
         }
     } else {
-        toast({ variant: 'destructive', title: 'Error', description: 'Could not load chat history.'});
-        // If loading fails, create a local fallback
-        if (sessions.length === 0) createNewSession(true);
+        toast({ variant: 'destructive', title: 'Error', description: res.error || 'Could not load chat history.'});
     }
     setIsHistoryLoading(false);
-  }, [user, activeSessionId, sessions.length, toast]);
+  }, [user, toast, activeSessionId]);
 
-  // Load sessions on user change
+  // Load sessions on user change, or clear them if user logs out
   useEffect(() => {
-    fetchSessions();
+    if (user) {
+        fetchSessions();
+    } else {
+        setSessions([]);
+        setMessages([]);
+        setActiveSessionId(null);
+    }
   }, [user, fetchSessions]);
 
   // Load messages when active session changes
@@ -153,30 +157,20 @@ export function AIAssistant() {
     }
   }, [messages, isLoading]);
 
-  const createNewSession = useCallback(async (localOnly = false) => {
+  const createNewSession = useCallback(async () => {
     if (!user) return;
-    if (localOnly) {
-         const newSession: ChatSession = {
-            id: uuidv4(),
-            userId: user.id,
-            title: currentUiText.untitledChat,
-            createdAt: new Date().toISOString(),
-            messages: [{ role: 'bot', content: currentUiText.welcome, type: 'text' }],
-        };
-        setSessions([newSession]);
-        setActiveSessionId(newSession.id);
-        setMessages(newSession.messages as ChatMessage[]);
-        return;
-    }
-
+    setIsHistoryLoading(true); // Show loading while creating
     const res = await createNewChatAction(user.id, currentUiText.untitledChat, currentUiText.welcome);
     if (res.success && res.data) {
-        setSessions(prev => [res.data!, ...prev]);
-        setActiveSessionId(res.data!.id);
+        // Fetch sessions again to get the complete and sorted list
+        await fetchSessions();
+        // Set the new session as active immediately
+        setActiveSessionId(res.data.id);
     } else {
          toast({ variant: 'destructive', title: 'Error', description: 'Could not create a new chat.' });
     }
-  }, [user, currentUiText.untitledChat, currentUiText.welcome, toast]);
+    setIsHistoryLoading(false);
+  }, [user, currentUiText.untitledChat, currentUiText.welcome, toast, fetchSessions]);
 
 
   const addMessage = useCallback((message: ChatMessage) => {
@@ -494,7 +488,8 @@ export function AIAssistant() {
                                                     <Image src={msg.content} alt="User upload" width={200} height={200} className="rounded-md" />
                                                 </div>
                                             )}
-                                            {msg.type === 'text' && typeof msg.content === 'string' && msg.content}
+                                            {typeof msg.content === 'string' && msg.type !== 'image' && msg.content}
+                                             {msg.type === 'text' && typeof msg.content === 'string' && msg.content}
                                         </div>
                                     )}
                                 </div>
