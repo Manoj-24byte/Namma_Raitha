@@ -2,7 +2,7 @@
 'use client';
 
 import { useState, type ChangeEvent, type FormEvent, useEffect, useRef, useCallback } from 'react';
-import { UploadCloud, Mic, Loader2, Waves, Send, Leaf, MessageSquare, Plus } from 'lucide-react';
+import { UploadCloud, Mic, Loader2, Waves, Send, Leaf, MessageSquare, Plus, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
@@ -14,6 +14,7 @@ import { useLanguage } from '@/context/language-context';
 import Image from 'next/image';
 import { useAuth } from '@/context/auth-context';
 import { v4 as uuidv4 } from 'uuid';
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 
 interface Message {
     type: 'user' | 'bot' | 'remedy';
@@ -49,6 +50,10 @@ const uiText = {
     newChat: "New Chat",
     chatHistory: "Chat History",
     untitledChat: "Untitled Chat",
+    deleteChatTitle: "Are you sure?",
+    deleteChatDesc: "This will permanently delete this chat session.",
+    cancel: "Cancel",
+    delete: "Delete",
   },
   kn: {
     title: "ಎಐ ಸಹಾಯಕ",
@@ -70,6 +75,10 @@ const uiText = {
     newChat: "ಹೊಸ ಚಾಟ್",
     chatHistory: "ಚಾಟ್ ಇತಿಹಾಸ",
     untitledChat: "ಶೀರ್ಷಿಕೆರಹಿತ ಚಾಟ್",
+    deleteChatTitle: "ನೀವು ಖಚಿತವಾಗಿರುವಿರಾ?",
+    deleteChatDesc: "ಇದು ಈ ಚಾಟ್ ಸೆಶನ್ ಅನ್ನು ಶಾಶ್ವತವಾಗಿ ಅಳಿಸುತ್ತದೆ.",
+    cancel: "ರದ್ದುಮಾಡಿ",
+    delete: "ಅಳಿಸಿ",
   },
 }
 
@@ -80,6 +89,7 @@ export function AIAssistant() {
   const [textQuery, setTextQuery] = useState('');
   const [sessions, setSessions] = useState<ChatSession[]>([]);
   const [activeSessionId, setActiveSessionId] = useState<string | null>(null);
+  const [sessionToDelete, setSessionToDelete] = useState<ChatSession | null>(null);
 
   const { toast } = useToast();
   const { language } = useLanguage();
@@ -113,9 +123,14 @@ export function AIAssistant() {
 
   // Save sessions to localStorage
   useEffect(() => {
-    if (!user || sessions.length === 0) return;
+    if (!user) return;
     try {
-      localStorage.setItem(`ai-chat-sessions-${user.id}`, JSON.stringify(sessions));
+        if (sessions.length > 0) {
+            localStorage.setItem(`ai-chat-sessions-${user.id}`, JSON.stringify(sessions));
+        } else {
+            // If all sessions are deleted, remove the item from localStorage
+            localStorage.removeItem(`ai-chat-sessions-${user.id}`);
+        }
     } catch (e) {
       console.error("Failed to save sessions to localStorage", e);
     }
@@ -141,10 +156,10 @@ export function AIAssistant() {
 
   useEffect(() => {
     // If there are no sessions, create one.
-    if (user && sessions.length === 0) {
+    if (user && sessions.length === 0 && !isLoading) { // prevent creating session while loading
         createNewSession();
     }
-  }, [user, sessions.length, createNewSession]);
+  }, [user, sessions, createNewSession, isLoading]);
 
   const updateMessages = (newMessages: Message[]) => {
       setSessions(prev => prev.map(s => 
@@ -358,6 +373,30 @@ export function AIAssistant() {
     }
   }, [handleDiagnose]);
 
+  const handleDeleteSession = () => {
+    if (!sessionToDelete) return;
+    
+    setSessions(prev => {
+        const newSessions = prev.filter(s => s.id !== sessionToDelete.id);
+        
+        // If the deleted session was the active one, find a new active session
+        if (activeSessionId === sessionToDelete.id) {
+            if (newSessions.length > 0) {
+                // Find the most recent session to make active
+                const sorted = [...newSessions].sort((a,b) => b.timestamp - a.timestamp);
+                setActiveSessionId(sorted[0].id);
+            } else {
+                // No sessions left, so set active to null (a new one will be created by useEffect)
+                setActiveSessionId(null);
+            }
+        }
+        
+        return newSessions;
+    });
+
+    setSessionToDelete(null); // Close the dialog
+  }
+
   const sortedSessions = [...sessions].sort((a,b) => b.timestamp - a.timestamp);
 
   return (
@@ -373,15 +412,29 @@ export function AIAssistant() {
             <ScrollArea className="flex-1">
                 <nav className="p-2 space-y-1">
                     {sortedSessions.map(session => (
-                        <Button
-                            key={session.id}
-                            variant={activeSessionId === session.id ? 'secondary' : 'ghost'}
-                            className="w-full justify-start h-auto"
-                            onClick={() => setActiveSessionId(session.id)}
-                        >
-                           <MessageSquare className="h-4 w-4 mr-2 flex-shrink-0"/>
-                           <span className="truncate">{session.title}</span>
-                        </Button>
+                        <div key={session.id} className="relative group">
+                            <Button
+                                variant={activeSessionId === session.id ? 'secondary' : 'ghost'}
+                                className="w-full justify-start h-auto pr-8"
+                                onClick={() => setActiveSessionId(session.id)}
+                            >
+                            <MessageSquare className="h-4 w-4 mr-2 flex-shrink-0"/>
+                            <span className="truncate">{session.title}</span>
+                            </Button>
+                            <div className="absolute right-1 top-1/2 -translate-y-1/2 opacity-0 group-hover:opacity-100 transition-opacity">
+                                <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    className="h-7 w-7 text-muted-foreground hover:text-destructive"
+                                    onClick={(e) => {
+                                        e.stopPropagation();
+                                        setSessionToDelete(session);
+                                    }}
+                                >
+                                    <Trash2 className="h-4 w-4"/>
+                                </Button>
+                            </div>
+                        </div>
                     ))}
                 </nav>
             </ScrollArea>
@@ -467,6 +520,25 @@ export function AIAssistant() {
                 </form>
             </div>
         </div>
+
+         <AlertDialog open={!!sessionToDelete} onOpenChange={() => setSessionToDelete(null)}>
+            <AlertDialogContent>
+                <AlertDialogHeader>
+                    <AlertDialogTitle>{currentUiText.deleteChatTitle}</AlertDialogTitle>
+                    <AlertDialogDescription>
+                        {currentUiText.deleteChatDesc}
+                    </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                    <AlertDialogCancel onClick={() => setSessionToDelete(null)}>{currentUiText.cancel}</AlertDialogCancel>
+                    <AlertDialogAction onClick={handleDeleteSession}>
+                        {currentUiText.delete}
+                    </AlertDialogAction>
+                </AlertDialogFooter>
+            </AlertDialogContent>
+        </AlertDialog>
     </div>
   );
 }
+
+    
