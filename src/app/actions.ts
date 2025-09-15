@@ -19,33 +19,35 @@ import type { ChatSession, ChatMessage } from '@/lib/chat-db';
 
 // Helper to serialize any Firestore Timestamps in an object
 function serializeTimestamps(obj: any): any {
-  if (obj === null || typeof obj !== 'object') {
+  if (obj === null || obj === undefined) {
     return obj;
   }
 
+  // Handle Firestore Timestamps
   if (obj instanceof Timestamp) {
     return obj.toDate().toISOString();
   }
 
+  // Handle arrays by mapping over them
   if (Array.isArray(obj)) {
     return obj.map(serializeTimestamps);
   }
 
-  const newObj: { [key: string]: any } = {};
-  for (const key in obj) {
-    if (Object.prototype.hasOwnProperty.call(obj, key)) {
-      const value = obj[key];
-      if (value instanceof Timestamp) {
-        newObj[key] = value.toDate().toISOString();
-      } else if (value && typeof value === 'object') {
-        newObj[key] = serializeTimestamps(value);
-      } else {
-        newObj[key] = value;
+  // Handle objects by iterating over their keys
+  if (typeof obj === 'object') {
+    const newObj: { [key: string]: any } = {};
+    for (const key in obj) {
+      if (Object.prototype.hasOwnProperty.call(obj, key)) {
+        newObj[key] = serializeTimestamps(obj[key]);
       }
     }
+    return newObj;
   }
-  return newObj;
+  
+  // Return primitives as is
+  return obj;
 }
+
 
 // AI Actions now save messages
 interface DiagnoseTextQueryInput extends GenTextQueryInput {
@@ -406,3 +408,6 @@ export async function summarizeHistoryAction(
     return { success: false, error: 'Failed to summarize history.' };
   }
 }
+
+
+    

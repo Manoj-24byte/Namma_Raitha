@@ -1,4 +1,5 @@
 
+
 'use server';
 
 import { collection, addDoc, getDocs, query, orderBy, serverTimestamp, doc, where, updateDoc, deleteDoc, writeBatch, getDoc, Timestamp } from 'firebase/firestore';
@@ -45,7 +46,6 @@ export const getChatSessionsForUser = async (userId: string): Promise<ChatSessio
          return {
             id: doc.id,
             ...data,
-            // Timestamps will be serialized by the action
         } as ChatSession;
     });
 
@@ -61,7 +61,6 @@ export const getMessagesForSession = async (sessionId: string): Promise<ChatMess
     if (snapshot.empty) {
         return [];
     }
-     // Timestamps will be serialized by the action
     return snapshot.docs.map(doc => doc.data() as ChatMessage);
 }
 
@@ -94,12 +93,11 @@ export const createNewChatSession = async (userId: string, title: string, welcom
     const createdSessionDoc = await getDoc(newSessionRef);
     const docData = createdSessionDoc.data();
     
-    // We need to return a serializable object, so we create a plain object.
     return { 
         id: createdSessionDoc.id,
         userId: docData?.userId,
         title: docData?.title,
-        createdAt: docData?.createdAt.toDate().toISOString() // Serialize timestamp
+        createdAt: docData?.createdAt // Keep as Timestamp for server-side serialization
     } as ChatSession;
 }
 
@@ -180,3 +178,6 @@ const uploadImageToStorage = async (sessionId: string, dataUri: string): Promise
     const snapshot = await uploadString(storageRef, dataUri, 'data_url');
     return await getDownloadURL(snapshot.ref);
 };
+
+
+    

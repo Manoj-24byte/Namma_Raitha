@@ -113,7 +113,7 @@ export function AIAssistant() {
         setSessions(sortedSessions);
         if (activeSessionId === null && sortedSessions.length > 0) {
             setActiveSessionId(sortedSessions[0].id);
-        } else if (res.data.length === 0) {
+        } else if (sortedSessions.length === 0) {
             await createNewSession();
         }
     } else {
@@ -175,8 +175,14 @@ export function AIAssistant() {
     setIsHistoryLoading(true); 
     const res = await createNewChatAction(user.id, currentUiText.untitledChat, currentUiText.welcome);
     if (res.success && res.data) {
-        await fetchSessions();
-        setActiveSessionId(res.data.id);
+        // After creating, refetch all sessions to get the latest list
+        const sessionsRes = await getChatSessionsAction(user.id);
+        if (sessionsRes.success && sessionsRes.data) {
+            const sorted = sessionsRes.data.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+            setSessions(sorted);
+            // Set the new session as active
+            setActiveSessionId(res.data.id);
+        }
     } else {
          toast({ variant: 'destructive', title: 'Error', description: 'Could not create a new chat.' });
     }
@@ -502,3 +508,6 @@ export function AIAssistant() {
     </div>
   );
 }
+
+
+    
