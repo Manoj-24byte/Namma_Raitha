@@ -1,3 +1,4 @@
+
 import {genkit} from 'genkit';
 import {googleAI as googleAIPlugin} from '@genkit-ai/googleai';
 import {googleCloud as googleCloudPlugin} from '@genkit-ai/google-cloud';
