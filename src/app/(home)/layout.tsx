@@ -6,18 +6,7 @@ import { Header } from '@/components/header';
 import { CartSheet } from '@/components/cart-sheet';
 import { NavigationMenu } from '@/components/navigation-menu';
 import { AIAssistantWidget } from '@/components/ai-assistant-widget';
-import { AIAssistantProvider, useAIAssistant } from '@/context/ai-assistant-context';
-
-function WidgetContainer() {
-  const { isOpen: isAIAssistantOpen } = useAIAssistant();
-
-  return (
-      <div className="fixed bottom-6 right-6 z-50 flex flex-col gap-4">
-        <AIAssistantWidget />
-      </div>
-  )
-}
-
+import { AIAssistantProvider } from '@/context/ai-assistant-context';
 
 export default function HomeLayout({
   children,
@@ -41,7 +30,9 @@ export default function HomeLayout({
                           </main>
                       </SidebarInset>
                   </div>
-                  <WidgetContainer />
+                  <div className="fixed bottom-6 right-6 z-50 flex flex-col gap-4">
+                    <AIAssistantWidget />
+                  </div>
               </div>
           </CartSheet>
         </SidebarProvider>
