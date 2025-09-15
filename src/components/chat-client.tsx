@@ -1,12 +1,11 @@
 
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { Avatar, AvatarFallback, AvatarImage } from './ui/avatar';
 import { Input } from './ui/input';
 import { Button } from './ui/button';
-import { Send, Loader2, User as UserIcon, Building } from 'lucide-react';
-import { Card } from './ui/card';
+import { Send, Loader2, User as UserIcon, Building, CheckCheck } from 'lucide-react';
 import { ScrollArea } from './ui/scroll-area';
 import { useLanguage } from '@/context/language-context';
 import { getUsersAction } from '@/app/actions';
@@ -14,15 +13,21 @@ import { useAuth } from '@/context/auth-context';
 import type { User } from '@/lib/users-db';
 import { Badge } from './ui/badge';
 import { firestore } from '@/lib/firebase';
-import { collection, addDoc, query, where, onSnapshot, orderBy, serverTimestamp, doc, getDoc } from 'firebase/firestore';
+import { collection, addDoc, query, where, onSnapshot, orderBy, serverTimestamp, doc, getDocs, writeBatch } from 'firebase/firestore';
 
 
 type Message = {
+    id: string;
     chatId: string;
     senderId: string;
     receiverId: string;
     content: string;
     timestamp: any;
+    isRead: boolean;
+}
+
+type UnreadCounts = {
+    [chatId: string]: number;
 }
 
 export function ChatClient() {
@@ -36,6 +41,8 @@ export function ChatClient() {
   const { getUiText } = useLanguage();
   const T = getUiText();
   const [currentChatId, setCurrentChatId] = useState<string | null>(null);
+  const [unreadCounts, setUnreadCounts] = useState<UnreadCounts>({});
+  const messageEndRef = useRef<HTMLDivElement>(null);
 
 
   useEffect(() => {
@@ -54,20 +61,68 @@ export function ChatClient() {
   }, [currentUser]);
 
   useEffect(() => {
-    if (!currentChatId) return;
+    messageEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [messages]);
+
+  useEffect(() => {
+    if (!currentUser) return;
+    
+    // Listen for unread messages across all chats
+    const chatsRef = collection(firestore, 'chats');
+    // Query for all chats where the current user is a participant
+    const userChatsQuery = query(chatsRef, where('participants', 'array-contains', currentUser.id));
+
+    const unsubscribe = onSnapshot(userChatsQuery, (snapshot) => {
+        const newUnreadCounts: UnreadCounts = {};
+        snapshot.forEach(chatDoc => {
+            const messagesRef = collection(firestore, 'chats', chatDoc.id, 'messages');
+            const unreadQuery = query(messagesRef, where('receiverId', '==', currentUser.id), where('isRead', '==', false));
+            getDocs(unreadQuery).then(unreadSnapshot => {
+                newUnreadCounts[chatDoc.id] = unreadSnapshot.size;
+                // Use a functional update to avoid stale state
+                setUnreadCounts(prev => ({...prev, [chatDoc.id]: unreadSnapshot.size}));
+            });
+        });
+    });
+    
+    return () => unsubscribe();
+
+  }, [currentUser]);
+
+  const markMessagesAsRead = useCallback(async (chatId: string) => {
+    if (!currentUser) return;
+    const messagesRef = collection(firestore, 'chats', chatId, 'messages');
+    const q = query(messagesRef, where('receiverId', '==', currentUser.id), where('isRead', '==', false));
+    const snapshot = await getDocs(q);
+    
+    if (snapshot.empty) return;
+    
+    const batch = writeBatch(firestore);
+    snapshot.docs.forEach(doc => {
+        batch.update(doc.ref, { isRead: true });
+    });
+
+    await batch.commit();
+
+  }, [currentUser]);
+
+
+  useEffect(() => {
+    if (!currentChatId || !currentUser) return;
     
     setIsChatLoading(true);
     const messagesRef = collection(firestore, 'chats', currentChatId, 'messages');
     const q = query(messagesRef, orderBy('timestamp'));
 
     const unsubscribe = onSnapshot(q, (querySnapshot) => {
-        const msgs = querySnapshot.docs.map(doc => doc.data() as Message);
+        const msgs = querySnapshot.docs.map(doc => ({ ...doc.data(), id: doc.id } as Message));
         setMessages(msgs);
+        markMessagesAsRead(currentChatId);
         setIsChatLoading(false);
     });
 
     return () => unsubscribe();
-  }, [currentChatId]);
+  }, [currentChatId, currentUser, markMessagesAsRead]);
 
   const handleSelectChat = (user: User) => {
     if (!currentUser) return;
@@ -77,22 +132,36 @@ export function ChatClient() {
     setCurrentChatId(chatId);
   };
 
-  const handleSendMessage = async (e) => {
+  const handleSendMessage = async (e: React.FormEvent) => {
     e.preventDefault();
     if (newMessage.trim() === '' || !currentUser || !selectedUser || !currentChatId) return;
 
-    const messagesRef = collection(firestore, 'chats', currentChatId, 'messages');
+    const chatDocRef = doc(firestore, 'chats', currentChatId);
+    const messagesRef = collection(chatDocRef, 'messages');
 
+    // Ensure the chat document exists with participants
     await addDoc(messagesRef, {
         chatId: currentChatId,
         senderId: currentUser.id,
         receiverId: selectedUser.id,
         content: newMessage,
-        timestamp: serverTimestamp()
+        timestamp: serverTimestamp(),
+        isRead: false
     });
+
+    // Set participants if it's a new chat, addDoc doesn't create the parent doc
+    const batch = writeBatch(firestore);
+    batch.set(chatDocRef, { participants: [currentUser.id, selectedUser.id] }, { merge: true });
+    await batch.commit();
 
     setNewMessage('');
   };
+  
+  const getUnreadCountForUser = (userId: string): number => {
+    if (!currentUser) return 0;
+    const chatId = [currentUser.id, userId].sort().join('_');
+    return unreadCounts[chatId] || 0;
+  }
 
   return (
     <div className="grid grid-cols-1 md:grid-cols-3 h-full border rounded-lg">
@@ -107,25 +176,32 @@ export function ChatClient() {
                 <Loader2 className="h-6 w-6 animate-spin" />
              </div>
           ) : (
-            users.map((user) => (
-            <div
-              key={user.id}
-              className={`p-4 border-b cursor-pointer flex items-center gap-4 ${selectedUser?.id === user.id ? 'bg-muted' : 'hover:bg-muted/50'}`}
-              onClick={() => handleSelectChat(user)}
-            >
-              <Avatar>
-                <AvatarImage src={user.avatarUrl} />
-                <AvatarFallback>{(user.name || user.companyName || 'U').charAt(0)}</AvatarFallback>
-              </Avatar>
-              <div className="flex-1 overflow-hidden">
-                <p className="font-semibold truncate">{user.name || user.companyName}</p>
-                <Badge variant="outline" className="capitalize mt-1 text-xs">
-                    {user.role === 'farmer' ? <UserIcon className="mr-1 h-3 w-3" /> : <Building className="mr-1 h-3 w-3" />}
-                    {user.role}
-                </Badge>
-              </div>
-            </div>
-          )))}
+            users.map((user) => {
+                const unreadCount = getUnreadCountForUser(user.id);
+                return (
+                 <div
+                    key={user.id}
+                    className={`p-4 border-b cursor-pointer flex items-center gap-4 ${selectedUser?.id === user.id ? 'bg-muted' : 'hover:bg-muted/50'}`}
+                    onClick={() => handleSelectChat(user)}
+                    >
+                    <Avatar>
+                        <AvatarImage src={user.avatarUrl} />
+                        <AvatarFallback>{(user.name || user.companyName || 'U').charAt(0)}</AvatarFallback>
+                    </Avatar>
+                    <div className="flex-1 overflow-hidden">
+                        <p className="font-semibold truncate">{user.name || user.companyName}</p>
+                        <Badge variant="outline" className="capitalize mt-1 text-xs">
+                            {user.role === 'farmer' ? <UserIcon className="mr-1 h-3 w-3" /> : <Building className="mr-1 h-3 w-3" />}
+                            {user.role}
+                        </Badge>
+                    </div>
+                    {unreadCount > 0 && (
+                        <Badge className="bg-primary text-primary-foreground">{unreadCount}</Badge>
+                    )}
+                    </div>
+                )
+            })
+          )}
         </ScrollArea>
       </div>
 
@@ -146,14 +222,14 @@ export function ChatClient() {
                         <Loader2 className="h-6 w-6 animate-spin" />
                     </div>
                 ) : (
-                    <div className="p-4 space-y-4">
-                        {messages.map((msg, index) => (
+                    <div className="p-4 space-y-1">
+                        {messages.map((msg) => (
                         <div
-                            key={index}
-                            className={`flex ${msg.senderId === currentUser.id ? 'justify-end' : 'justify-start'}`}
+                            key={msg.id}
+                            className={`flex flex-col ${msg.senderId === currentUser.id ? 'items-end' : 'items-start'}`}
                         >
                             <div
-                            className={`rounded-lg px-4 py-2 max-w-[80%] break-words ${
+                            className={`rounded-lg px-3 py-2 max-w-[80%] break-words ${
                                 msg.senderId === currentUser.id
                                 ? 'bg-primary text-primary-foreground'
                                 : 'bg-muted'
@@ -161,8 +237,18 @@ export function ChatClient() {
                             >
                             {msg.content}
                             </div>
+                             {msg.senderId === currentUser.id && (
+                                <div className="flex items-center gap-1 text-xs text-muted-foreground mt-1">
+                                    {msg.isRead ? (
+                                        <CheckCheck className="h-4 w-4 text-blue-500" />
+                                    ) : (
+                                        <CheckCheck className="h-4 w-4" />
+                                    )}
+                                </div>
+                            )}
                         </div>
                         ))}
+                         <div ref={messageEndRef} />
                     </div>
                 )}
             </ScrollArea>
