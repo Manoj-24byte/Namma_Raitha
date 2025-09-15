@@ -2,7 +2,7 @@
 'use client';
 
 import { useState, type ChangeEvent, type FormEvent, useEffect, useRef, useCallback } from 'react';
-import { UploadCloud, Mic, Loader2, Waves, Send, Leaf, MessageSquare, Plus, Trash2 } from 'lucide-react';
+import { UploadCloud, Mic, Loader2, Waves, Send, Leaf, MessageSquare, Plus, Trash2, PanelLeft, PanelLeftClose } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
@@ -15,6 +15,7 @@ import Image from 'next/image';
 import { useAuth } from '@/context/auth-context';
 import { v4 as uuidv4 } from 'uuid';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
+import { cn } from '@/lib/utils';
 
 interface Message {
     type: 'user' | 'bot' | 'remedy';
@@ -54,6 +55,7 @@ const uiText = {
     deleteChatDesc: "This will permanently delete this chat session.",
     cancel: "Cancel",
     delete: "Delete",
+    toggleHistory: "Toggle chat history",
   },
   kn: {
     title: "ಎಐ ಸಹಾಯಕ",
@@ -79,6 +81,7 @@ const uiText = {
     deleteChatDesc: "ಇದು ಈ ಚಾಟ್ ಸೆಶನ್ ಅನ್ನು ಶಾಶ್ವತವಾಗಿ ಅಳಿಸುತ್ತದೆ.",
     cancel: "ರದ್ದುಮಾಡಿ",
     delete: "ಅಳಿಸಿ",
+    toggleHistory: "ಚಾಟ್ ಇತಿಹಾಸವನ್ನು ಟಾಗಲ್ ಮಾಡಿ",
   },
 }
 
@@ -90,6 +93,7 @@ export function AIAssistant() {
   const [sessions, setSessions] = useState<ChatSession[]>([]);
   const [activeSessionId, setActiveSessionId] = useState<string | null>(null);
   const [sessionToDelete, setSessionToDelete] = useState<ChatSession | null>(null);
+  const [isHistoryOpen, setIsHistoryOpen] = useState(true);
 
   const { toast } = useToast();
   const { language } = useLanguage();
@@ -402,7 +406,12 @@ export function AIAssistant() {
   return (
     <div className="flex h-full bg-card text-card-foreground">
         {/* Session History Sidebar */}
-        <div className="w-1/3 border-r flex flex-col bg-muted/50">
+        <div
+          className={cn(
+            'flex flex-col bg-muted/50 border-r transition-all duration-300 ease-in-out',
+            isHistoryOpen ? 'w-1/3' : 'w-0 overflow-hidden'
+          )}
+        >
              <header className="p-2 border-b">
                 <Button variant="outline" className="w-full" onClick={createNewSession}>
                     <Plus className="h-4 w-4 mr-2" />
@@ -441,12 +450,25 @@ export function AIAssistant() {
         </div>
 
         {/* Main Chat Area */}
-        <div className="w-2/3 flex flex-col">
-            <header className="p-4 border-b flex items-center justify-between sticky top-0 bg-card z-10">
-                <h2 className="text-lg font-semibold flex items-center gap-2">
-                    <Leaf className="text-primary"/>
-                    {currentUiText.title}
-                </h2>
+        <div className={cn(
+            "flex flex-col transition-all duration-300 ease-in-out",
+            isHistoryOpen ? 'w-2/3' : 'w-full'
+        )}>
+            <header className="p-2 border-b flex items-center justify-between sticky top-0 bg-card z-10">
+                 <div className="flex items-center gap-2">
+                    <Button
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => setIsHistoryOpen(!isHistoryOpen)}
+                        title={currentUiText.toggleHistory}
+                    >
+                        {isHistoryOpen ? <PanelLeftClose /> : <PanelLeft />}
+                    </Button>
+                    <h2 className="text-lg font-semibold flex items-center gap-2">
+                        <Leaf className="text-primary"/>
+                        {currentUiText.title}
+                    </h2>
+                </div>
             </header>
 
             <div className="flex-1 overflow-hidden">
@@ -540,7 +562,3 @@ export function AIAssistant() {
     </div>
   );
 }
-
-    
-
-    
