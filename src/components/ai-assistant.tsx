@@ -131,7 +131,7 @@ export function AIAssistant() {
         setMessages([]);
         setActiveSessionId(null);
     }
-  }, [user]);
+  }, [user, fetchSessions]);
 
   // Real-time listener for messages
   useEffect(() => {

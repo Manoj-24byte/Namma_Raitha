@@ -91,8 +91,16 @@ export const createNewChatSession = async (userId: string, title: string, welcom
 
     await batch.commit();
 
-     const createdSessionDoc = await getDoc(newSessionRef);
-    return { ...createdSessionDoc.data(), id: newSessionRef.id } as ChatSession;
+    const createdSessionDoc = await getDoc(newSessionRef);
+    const docData = createdSessionDoc.data();
+    
+    // We need to return a serializable object, so we create a plain object.
+    return { 
+        id: createdSessionDoc.id,
+        userId: docData?.userId,
+        title: docData?.title,
+        createdAt: docData?.createdAt.toDate().toISOString() // Serialize timestamp
+    } as ChatSession;
 }
 
 /**
