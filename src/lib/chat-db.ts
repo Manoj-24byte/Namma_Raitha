@@ -33,16 +33,29 @@ const getMessagesCollection = (sessionId: string) => collection(firestore, 'chat
  * Fetch all chat sessions for a given user.
  */
 export const getChatSessionsForUser = async (userId: string): Promise<ChatSession[]> => {
-    const q = query(getSessionsCollection(), where('userId', '==', userId), orderBy('createdAt', 'desc'));
+    // Note: Removed orderBy('createdAt') because Firestore requires a composite index 
+    // for queries with `where` and `orderBy` on different fields. 
+    // We will sort on the client side instead.
+    const q = query(getSessionsCollection(), where('userId', '==', userId));
     const snapshot = await getDocs(q);
     if (snapshot.empty) {
         return [];
     }
-    return snapshot.docs.map(doc => ({
-        ...doc.data(),
-        id: doc.id,
-        createdAt: doc.data().createdAt?.toDate().toISOString(),
-    } as ChatSession));
+
+    const sessions = snapshot.docs.map(doc => {
+         const data = doc.data();
+         return {
+            id: doc.id,
+            ...data,
+            // Ensure createdAt is a serializable string
+            createdAt: data.createdAt?.toDate ? data.createdAt.toDate().toISOString() : new Date().toISOString(),
+        } as ChatSession;
+    });
+
+    // Sort sessions by date client-side
+    sessions.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+
+    return sessions;
 };
 
 /**
