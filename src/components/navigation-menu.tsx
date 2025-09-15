@@ -14,6 +14,7 @@ import {
   Briefcase,
   Bot,
   User,
+  MessagesSquare,
 } from 'lucide-react';
 import { useSidebar } from './ui/sidebar';
 import { useState, useEffect } from 'react';
@@ -29,6 +30,7 @@ const navItems: Record<UserRole, { href?: string; label: string; icon: React.Rea
   farmer: [
     { href: '/home', label: 'Home', icon: <Home className="h-5 w-5" /> },
     { label: 'AI Assistant', icon: <Bot className="h-5 w-5" />, action: 'toggleAIAssistant' },
+    { href: '/chats', label: 'My Chats', icon: <MessagesSquare className="h-5 w-5" /> },
     { label: 'Community Forum', icon: <MessageSquareText className="h-5 w-5" />, action: 'toggleForum' },
     { href: '/marketplace', label: 'Marketplace', icon: <Store className="h-5 w-5" /> },
     { href: '/contracts', label: 'Contracts', icon: <FileText className="h-5 w-5" /> },
@@ -39,6 +41,7 @@ const navItems: Record<UserRole, { href?: string; label: string; icon: React.Rea
   ],
   company: [
     { href: '/home', label: 'Home', icon: <Home className="h-5 w-5" /> },
+    { href: '/chats', label: 'My Chats', icon: <MessagesSquare className="h-5 w-5" /> },
     { href: '/marketplace', label: 'Marketplace', icon: <Store className="h-5 w-5" /> },
     { href: '/contracts', label: 'Contracts', icon: <Briefcase className="h-5 w-5" /> },
     { href: '/guidelines', label: 'Usage Guidelines', icon: <BookOpen className="h-5 w-5" /> },
