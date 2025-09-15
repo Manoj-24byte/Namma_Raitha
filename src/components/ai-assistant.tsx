@@ -128,24 +128,19 @@ export function AIAssistant() {
       if (storedSessions) {
         const parsedSessions: ChatSession[] = JSON.parse(storedSessions);
         setSessions(parsedSessions);
-        // Set the most recent session as active, if it exists
         if (parsedSessions.length > 0) {
             const sortedSessions = parsedSessions.sort((a,b) => b.timestamp - a.timestamp);
             setActiveSessionId(sortedSessions[0].id);
         } else {
-           // If storage is empty (e.g. all chats were deleted), create a new one.
            createNewSession();
         }
       } else {
-          // If no history exists at all, create a new one.
           createNewSession();
       }
     } catch (e) {
       console.error("Failed to load sessions from localStorage", e);
       createNewSession();
     }
-  // createNewSession is wrapped in useCallback, but ESLint can't see that.
-  // Adding it to dependency array would cause an infinite loop.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user]);
 
@@ -173,7 +168,7 @@ export function AIAssistant() {
       messages: [{ type: 'bot', content: currentUiText.welcome }],
       timestamp: Date.now(),
     };
-    setSessions(prev => [newSession, ...prev]);
+    setSessions(prev => [newSession, ...prev.filter(s => s.messages.length > 1 || s.title !== currentUiText.untitledChat)]);
     setActiveSessionId(newSession.id);
   }, [currentUiText.untitledChat, currentUiText.welcome]);
 
@@ -185,13 +180,10 @@ export function AIAssistant() {
   };
 
   const addMessage = useCallback((type: Message['type'], content: Message['content'], imageUrl?: string) => {
-      // If there are no messages, it's a new empty chat, so replace instead of add
-      const newMessages = messages.length === 0 
-        ? [{ type: 'bot', content: currentUiText.welcome }, { type, content, imageUrl }]
-        : [...messages, { type, content, imageUrl }];
-
+      const currentMessages = sessions.find(s => s.id === activeSessionId)?.messages || [];
+      const newMessages = [...currentMessages, { type, content, imageUrl }];
       updateMessages(newMessages);
-  }, [messages, currentUiText.welcome]);
+  }, [sessions, activeSessionId]);
 
 
   const generateTitleForSession = async (sessionId: string, relevantMessages: Message[]) => {
@@ -221,8 +213,9 @@ export function AIAssistant() {
 
   const handleTextQuerySubmit = useCallback(async (query: string) => {
     if (!query.trim() || !activeSessionId) return;
-
-    const isFirstUserMessage = messages.filter(m => m.type === 'user').length === 0;
+    
+    const currentMessages = sessions.find(s => s.id === activeSessionId)?.messages || [];
+    const isFirstUserMessage = currentMessages.filter(m => m.type === 'user').length === 0;
 
     setIsLoading(true);
     addMessage('user', query);
@@ -272,7 +265,7 @@ export function AIAssistant() {
     } finally {
       setIsLoading(false);
     }
-  }, [addMessage, currentUiText, activeSessionId, messages]);
+  }, [addMessage, currentUiText, activeSessionId, sessions]);
 
   useEffect(() => {
     if (typeof window !== 'undefined' && ('SpeechRecognition' in window || 'webkitSpeechRecognition' in window)) {
@@ -329,10 +322,11 @@ export function AIAssistant() {
   const handleDiagnose = useCallback(async (photoDataUri: string) => {
     if (!activeSessionId) return;
 
-    const isFirstUserMessage = messages.filter(m => m.type === 'user').length === 0;
+    const currentMessages = sessions.find(s => s.id === activeSessionId)?.messages || [];
+    const isFirstUserMessage = currentMessages.filter(m => m.type === 'user').length === 0;
 
     setIsLoading(true);
-    addMessage('user', currentUiText.userImageUpload, photoDataUri);
+    addMessage('user', '', photoDataUri);
 
     try {
       const imageDiagnosisResponse = await diagnoseImageAction({ photoDataUri });
@@ -378,7 +372,7 @@ export function AIAssistant() {
     } finally {
         setIsLoading(false);
     }
-  }, [addMessage, currentUiText, activeSessionId, messages]);
+  }, [addMessage, currentUiText, activeSessionId, sessions]);
 
   const handleFileChange = useCallback(async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -401,14 +395,11 @@ export function AIAssistant() {
     setSessions(prev => {
         const newSessions = prev.filter(s => s.id !== sessionToDelete.id);
         
-        // If the deleted session was the active one, find a new active session
         if (activeSessionId === sessionToDelete.id) {
             if (newSessions.length > 0) {
-                // Find the most recent session to make active
                 const sorted = [...newSessions].sort((a,b) => b.timestamp - a.timestamp);
                 setActiveSessionId(sorted[0].id);
             } else {
-                // No sessions left, so set active to null and create a new one
                 setActiveSessionId(null);
                 createNewSession();
             }
@@ -417,7 +408,7 @@ export function AIAssistant() {
         return newSessions;
     });
 
-    setSessionToDelete(null); // Close the dialog
+    setSessionToDelete(null);
   }
 
   const sortedSessions = [...sessions].sort((a,b) => b.timestamp - a.timestamp);
@@ -581,5 +572,3 @@ export function AIAssistant() {
     </div>
   );
 }
-
-    
