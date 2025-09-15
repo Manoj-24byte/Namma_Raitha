@@ -128,26 +128,32 @@ export function AIAssistant() {
       if (storedSessions) {
         const parsedSessions: ChatSession[] = JSON.parse(storedSessions);
         setSessions(parsedSessions);
-        // Set the most recent session as active
+        // Set the most recent session as active, if it exists
         if (parsedSessions.length > 0) {
-            setActiveSessionId(parsedSessions.sort((a,b) => b.timestamp - a.timestamp)[0].id);
+            const sortedSessions = parsedSessions.sort((a,b) => b.timestamp - a.timestamp);
+            setActiveSessionId(sortedSessions[0].id);
+        } else {
+           // If storage is empty (e.g. all chats were deleted), create a new one.
+           createNewSession();
         }
+      } else {
+          // If no history exists at all, create a new one.
+          createNewSession();
       }
     } catch (e) {
       console.error("Failed to load sessions from localStorage", e);
+      createNewSession();
     }
+  // createNewSession is wrapped in useCallback, but ESLint can't see that.
+  // Adding it to dependency array would cause an infinite loop.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user]);
 
   // Save sessions to localStorage
   useEffect(() => {
-    if (!user) return;
+    if (!user || sessions.length === 0) return;
     try {
-        if (sessions.length > 0) {
-            localStorage.setItem(`ai-chat-sessions-${user.id}`, JSON.stringify(sessions));
-        } else {
-            // If all sessions are deleted, remove the item from localStorage
-            localStorage.removeItem(`ai-chat-sessions-${user.id}`);
-        }
+        localStorage.setItem(`ai-chat-sessions-${user.id}`, JSON.stringify(sessions));
     } catch (e) {
       console.error("Failed to save sessions to localStorage", e);
     }
@@ -171,12 +177,6 @@ export function AIAssistant() {
     setActiveSessionId(newSession.id);
   }, [currentUiText.untitledChat, currentUiText.welcome]);
 
-  useEffect(() => {
-    // If there are no sessions, create one.
-    if (user && sessions.length === 0 && !isLoading) { // prevent creating session while loading
-        createNewSession();
-    }
-  }, [user, sessions, createNewSession, isLoading]);
 
   const updateMessages = (newMessages: Message[]) => {
       setSessions(prev => prev.map(s => 
@@ -185,8 +185,13 @@ export function AIAssistant() {
   };
 
   const addMessage = useCallback((type: Message['type'], content: Message['content'], imageUrl?: string) => {
-      updateMessages([...messages, { type, content, imageUrl }]);
-  }, [messages]);
+      // If there are no messages, it's a new empty chat, so replace instead of add
+      const newMessages = messages.length === 0 
+        ? [{ type: 'bot', content: currentUiText.welcome }, { type, content, imageUrl }]
+        : [...messages, { type, content, imageUrl }];
+
+      updateMessages(newMessages);
+  }, [messages, currentUiText.welcome]);
 
 
   const generateTitleForSession = async (sessionId: string, relevantMessages: Message[]) => {
@@ -403,8 +408,9 @@ export function AIAssistant() {
                 const sorted = [...newSessions].sort((a,b) => b.timestamp - a.timestamp);
                 setActiveSessionId(sorted[0].id);
             } else {
-                // No sessions left, so set active to null (a new one will be created by useEffect)
+                // No sessions left, so set active to null and create a new one
                 setActiveSessionId(null);
+                createNewSession();
             }
         }
         
