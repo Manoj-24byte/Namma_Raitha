@@ -7,6 +7,7 @@ import { firestore } from './firebase';
 import { summarizeHistory } from '@/ai/flows/summarize-history';
 import { v4 as uuidv4 } from 'uuid';
 import { Readable } from 'stream';
+import admin from 'firebase-admin';
 
 // TypeScript Interfaces
 export interface ChatMessage {
@@ -34,20 +35,7 @@ const getMessagesCollection = (sessionId: string) => collection(firestore, 'chat
  * This function is isolated here to ensure server-only code is not bundled on the client.
  */
 export async function uploadImageToStorage(sessionId: string, dataUri: string): Promise<string> {
-    // Dynamically import server-only modules
-    const admin = await import('firebase-admin');
-    const { firebaseConfig } = await import('@/lib/firebase-config');
-
-    // Ensure Firebase Admin is initialized
-    if (!admin.apps.length) {
-        admin.initializeApp({
-            credential: admin.credential.applicationDefault(),
-            storageBucket: firebaseConfig.storageBucket,
-        });
-    }
-
-    const adminStorage = admin.storage();
-    const bucket = adminStorage.bucket();
+    const bucket = admin.storage().bucket();
     const filePath = `chat-images/${sessionId}/${uuidv4()}`;
     const file = bucket.file(filePath);
 
