@@ -1,5 +1,4 @@
 
-
 'use server';
 
 import { collection, addDoc, getDocs, query, orderBy, serverTimestamp, doc, where, updateDoc, deleteDoc, writeBatch, getDoc, Timestamp } from 'firebase/firestore';
@@ -35,7 +34,9 @@ const getMessagesCollection = (sessionId: string) => collection(firestore, 'chat
  * Fetch all chat sessions for a given user.
  */
 export const getChatSessionsForUser = async (userId: string): Promise<ChatSession[]> => {
-    const q = query(getSessionsCollection(), where('userId', '==', userId), orderBy('createdAt', 'desc'));
+    // Note: Removed orderBy('createdAt', 'desc') to prevent index-related query failures.
+    // Sorting will be handled client-side.
+    const q = query(getSessionsCollection(), where('userId', '==', userId));
     const snapshot = await getDocs(q);
     if (snapshot.empty) {
         return [];
@@ -95,9 +96,7 @@ export const createNewChatSession = async (userId: string, title: string, welcom
     
     return { 
         id: createdSessionDoc.id,
-        userId: docData?.userId,
-        title: docData?.title,
-        createdAt: docData?.createdAt // Keep as Timestamp for server-side serialization
+        ...docData
     } as ChatSession;
 }
 

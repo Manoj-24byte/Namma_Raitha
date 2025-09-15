@@ -1,5 +1,4 @@
 
-
 'use client';
 
 import { useState, type ChangeEvent, type FormEvent, useEffect, useRef, useCallback } from 'react';
@@ -7,7 +6,7 @@ import { UploadCloud, Mic, Loader2, Waves, Send, Leaf, MessageSquare, Plus, Tras
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
-import { getTextQueryAction, diagnoseImageAction, getChatSessionsAction, getMessagesAction, createNewChatAction, deleteChatAction } from '@/app/actions';
+import { getTextQueryAction, diagnoseImageAction, getChatSessionsAction, createNewChatAction, deleteChatAction } from '@/app/actions';
 import { RemedyDisplay, type RemedyDisplayProps } from '@/components/remedy-display';
 import { Textarea } from './ui/textarea';
 import { ScrollArea } from './ui/scroll-area';
@@ -175,14 +174,8 @@ export function AIAssistant() {
     setIsHistoryLoading(true); 
     const res = await createNewChatAction(user.id, currentUiText.untitledChat, currentUiText.welcome);
     if (res.success && res.data) {
-        // After creating, refetch all sessions to get the latest list
-        const sessionsRes = await getChatSessionsAction(user.id);
-        if (sessionsRes.success && sessionsRes.data) {
-            const sorted = sessionsRes.data.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
-            setSessions(sorted);
-            // Set the new session as active
-            setActiveSessionId(res.data.id);
-        }
+        await fetchSessions();
+        setActiveSessionId(res.data.id);
     } else {
          toast({ variant: 'destructive', title: 'Error', description: 'Could not create a new chat.' });
     }
