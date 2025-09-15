@@ -7,6 +7,7 @@ import { diagnoseTextQuery, type DiagnoseTextQueryInput } from '@/ai/flows/diagn
 import { translateText, type TranslateTextInput } from '@/ai/flows/translate-text';
 import { getWeatherInfo, type GetWeatherInfoInput } from '@/ai/flows/get-weather-info';
 import { diagnoseImage, type DiagnoseImageInput } from '@/ai/flows/diagnose-image-query';
+import { summarizeHistory } from '@/ai/flows/summarize-history';
 import { fetchGuidelines, type Guideline } from '@/lib/guidelines-db';
 import { createContract, type Contract, updateContractStatus, addFarmerUpdate, FarmerUpdate, addCompanyGuideline, CompanyGuideline, deleteContract } from '@/lib/contracts-db';
 import { fetchAllUsers, type User, updateUserInDb, deleteUserFromDb } from '@/lib/users-db';
@@ -288,4 +289,16 @@ export async function deleteListingAction(listingId: string): Promise<{ success:
         console.error('Error deleting listing:', error);
         return { success: false, error: 'Failed to delete listing.' };
     }
+}
+
+export async function summarizeHistoryAction(
+  history: Array<{ role: 'user' | 'model'; content: Array<{ text: string }> }>
+): Promise<{ success: boolean; data?: string; error?: string }> {
+  try {
+    const title = await summarizeHistory(history);
+    return { success: true, data: title };
+  } catch (error) {
+    console.error('Error summarizing history:', error);
+    return { success: false, error: 'Failed to summarize history.' };
+  }
 }
