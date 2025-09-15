@@ -17,15 +17,21 @@ import { Listing, deleteListingFromDb, updateListingInDb } from '@/lib/listings-
 import { getChatSessionsForUser, getMessagesForSession, createNewChatSession, deleteChatSession, saveMessage, uploadImageToStorage } from '@/lib/chat-db';
 import type { ChatSession, ChatMessage } from '@/lib/chat-db';
 
+
 // Helper to serialize any Firestore Timestamps in an object
 function serializeTimestamps(obj: any): any {
   if (obj === null || obj === undefined) {
     return obj;
   }
 
-  // Handle Firestore Timestamps
+  // Handle Firestore Timestamps by converting them to ISO strings
   if (typeof obj.toDate === 'function') {
     return obj.toDate().toISOString();
+  }
+  
+  // Handle Date objects
+  if (obj instanceof Date) {
+      return obj.toISOString();
   }
 
   // Handle arrays by mapping over them

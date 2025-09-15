@@ -1,12 +1,12 @@
 
+
 'use server';
 
 import { collection, addDoc, getDocs, query, orderBy, serverTimestamp, doc, where, updateDoc, deleteDoc, writeBatch, getDoc, Timestamp } from 'firebase/firestore';
-import { firestore, adminStorage } from './firebase';
+import { firestore } from './firebase';
 import { summarizeHistory } from '@/ai/flows/summarize-history';
 import { v4 as uuidv4 } from 'uuid';
 import { Readable } from 'stream';
-
 
 // TypeScript Interfaces
 export interface ChatMessage {
@@ -31,14 +31,26 @@ const getMessagesCollection = (sessionId: string) => collection(firestore, 'chat
 
 /**
  * Uploads a base64 data URI image to Firebase Storage using the Admin SDK.
- * This is a server-only function.
+ * This function is isolated here to ensure server-only code is not bundled on the client.
  */
-export const uploadImageToStorage = async (sessionId: string, dataUri: string): Promise<string> => {
+export async function uploadImageToStorage(sessionId: string, dataUri: string): Promise<string> {
+    // Dynamically import server-only modules
+    const admin = await import('firebase-admin');
+    const { firebaseConfig } = await import('@/lib/firebase-config');
+
+    // Ensure Firebase Admin is initialized
+    if (!admin.apps.length) {
+        admin.initializeApp({
+            credential: admin.credential.applicationDefault(),
+            storageBucket: firebaseConfig.storageBucket,
+        });
+    }
+
+    const adminStorage = admin.storage();
     const bucket = adminStorage.bucket();
     const filePath = `chat-images/${sessionId}/${uuidv4()}`;
     const file = bucket.file(filePath);
 
-    // Extract content type and base64 data from data URI
     const match = dataUri.match(/^data:(image\/[a-z]+);base64,(.*)$/);
     if (!match) {
         throw new Error('Invalid data URI format');
@@ -47,7 +59,6 @@ export const uploadImageToStorage = async (sessionId: string, dataUri: string): 
     const base64Data = match[2];
     const buffer = Buffer.from(base64Data, 'base64');
     
-    // Create a readable stream from the buffer
     const stream = new Readable();
     stream.push(buffer);
     stream.push(null);
@@ -65,7 +76,6 @@ export const uploadImageToStorage = async (sessionId: string, dataUri: string): 
         });
 
         writeStream.on('finish', async () => {
-            // Make the file public to get a downloadable URL
             await file.makePublic();
             const publicUrl = `https://storage.googleapis.com/${bucket.name}/${filePath}`;
             resolve(publicUrl);
@@ -142,9 +152,15 @@ export const createNewChatSession = async (userId: string, title: string, welcom
     const createdSessionDoc = await getDoc(newSessionRef);
     const docData = createdSessionDoc.data();
     
+     // Re-fetch to get a serializable timestamp
+    const sessionSnapshot = await getDoc(newSessionRef);
+    if (!sessionSnapshot.exists()) {
+        throw new Error("Failed to create and fetch new session.");
+    }
+    
     return { 
-        id: createdSessionDoc.id,
-        ...docData
+        id: sessionSnapshot.id,
+        ...sessionSnapshot.data()
     } as ChatSession;
 }
 
