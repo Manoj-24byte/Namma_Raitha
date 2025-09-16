@@ -33,7 +33,7 @@ export interface FarmerUpdate {
   timestamp: any;
   fertilizerUsed: string;
   pesticideUsed: string;
-  notes: string;
+  notes?: string;
   photoUrl?: string;
 }
 
@@ -195,3 +195,5 @@ export const deleteContract = async (contractId: string): Promise<void> => {
     const contractRef = doc(firestore, 'contracts', contractId);
     await deleteDoc(contractRef);
 };
+
+    
