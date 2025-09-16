@@ -15,7 +15,7 @@ import { fetchAllUsers, type User, updateUserInDb, deleteUserFromDb } from '@/li
 import { Timestamp } from 'firebase/firestore';
 import { getPosts, addPostToDb, ForumPost, getPost, getCommentsForPost, addCommentToDb, ForumComment, togglePostLike, updatePost, deletePost } from '@/lib/forum-db';
 import { Listing, deleteListingFromDb, updateListingInDb } from '@/lib/listings-db';
-import { getChatSessionsForUser, getMessagesForSession, createNewChatSession, deleteChatSession, saveMessage, uploadImageToStorage } from '@/lib/chat-db';
+import { getChatSessionsForUser, getMessagesForSession, createNewChatSession, deleteChatSession, saveMessage } from '@/lib/chat-db';
 import type { ChatSession, ChatMessage } from '@/lib/chat-db';
 
 
@@ -138,11 +138,10 @@ export async function getWeatherInfoAction(input: GetWeatherInfoInput) {
 
 export async function diagnoseImageAction(input: DiagnoseImageInput) {
     try {
-        const imageUrl = await uploadImageToStorage(input.sessionId, input.photoDataUri);
+        // Save the original data URI as the message content
+        await saveMessage(input.sessionId, { role: 'user', type: 'image', content: input.photoDataUri }, input.userId);
         
-        await saveMessage(input.sessionId, { role: 'user', type: 'image', content: imageUrl }, input.userId);
-        
-        const diagnosisResult = await diagnoseImage({ ...input, photoDataUri: imageUrl });
+        const diagnosisResult = await diagnoseImage(input);
 
         // After diagnosis, immediately call for remedies
         const remediesResult = await getRemediesAction({

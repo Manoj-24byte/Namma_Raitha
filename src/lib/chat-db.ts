@@ -6,8 +6,6 @@ import { collection, addDoc, getDocs, query, orderBy, serverTimestamp, doc, wher
 import { firestore } from './firebase';
 import { admin } from './firebase-admin';
 import { summarizeHistory } from '@/ai/flows/summarize-history';
-import { v4 as uuidv4 } from 'uuid';
-import { Readable } from 'stream';
 
 
 // TypeScript Interfaces
@@ -29,50 +27,6 @@ export interface ChatSession {
 // Collection References
 const getSessionsCollection = () => collection(firestore, 'chatSessions');
 const getMessagesCollection = (sessionId: string) => collection(firestore, 'chatSessions', sessionId, 'messages');
-
-
-/**
- * Uploads a base64 data URI image to Firebase Storage using the Admin SDK.
- * This function is isolated here to ensure server-only code is not bundled on the client.
- */
-export async function uploadImageToStorage(sessionId: string, dataUri: string): Promise<string> {
-    const bucket = admin.storage().bucket();
-    const filePath = `chat-images/${sessionId}/${uuidv4()}`;
-    const file = bucket.file(filePath);
-
-    const match = dataUri.match(/^data:(image\/[a-z]+);base64,(.*)$/);
-    if (!match) {
-        throw new Error('Invalid data URI format');
-    }
-    const contentType = match[1];
-    const base64Data = match[2];
-    const buffer = Buffer.from(base64Data, 'base64');
-    
-    const stream = new Readable();
-    stream.push(buffer);
-    stream.push(null);
-
-    return new Promise((resolve, reject) => {
-        const writeStream = file.createWriteStream({
-            metadata: {
-                contentType: contentType,
-            },
-        });
-
-        writeStream.on('error', (err) => {
-            console.error('Error uploading to Firebase Storage:', err);
-            reject(err);
-        });
-
-        writeStream.on('finish', async () => {
-            await file.makePublic();
-            const publicUrl = `https://storage.googleapis.com/${bucket.name}/${filePath}`;
-            resolve(publicUrl);
-        });
-
-        stream.pipe(writeStream);
-    });
-};
 
 
 // Main Functions
