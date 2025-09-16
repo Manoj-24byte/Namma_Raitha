@@ -24,7 +24,8 @@ import { useAuth } from '@/context/auth-context';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from './ui/alert-dialog';
 import { useRouter } from 'next/navigation';
 import { storage } from '@/lib/firebase';
-import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
+import { ref, uploadBytesResumable, getDownloadURL } from "firebase/storage";
+import { Progress } from './ui/progress';
 
 const contractSchema = z.object({
     companyId: z.string(),
@@ -74,6 +75,7 @@ export function ContractDashboard({ userType }: ContractDashboardProps) {
   const [isDetailsLoading, setIsDetailsLoading] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState(0);
   const { getUiText } = useLanguage();
   const T = getUiText().contracts;
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -213,24 +215,31 @@ export function ContractDashboard({ userType }: ContractDashboardProps) {
     if (!file || !selectedContract || !user) return;
 
     setIsUploading(true);
-    try {
-        const storageRef = ref(storage, `contract-updates/${selectedContract.id}/${user.id}/${Date.now()}_${file.name}`);
-        const snapshot = await uploadBytes(storageRef, file);
-        const downloadURL = await getDownloadURL(snapshot.ref);
-        
-        farmerUpdateForm.setValue('photoUrl', downloadURL);
-        toast({ title: "Image Uploaded", description: "Image is ready to be submitted with your update." });
+    setUploadProgress(0);
+    
+    const storageRef = ref(storage, `contract-updates/${selectedContract.id}/${user.id}/${Date.now()}_${file.name}`);
+    const uploadTask = uploadBytesResumable(storageRef, file);
 
-    } catch (error) {
+    uploadTask.on('state_changed',
+      (snapshot) => {
+        const progress = (snapshot.bytesTransferred / snapshot.totalBytes) * 100;
+        setUploadProgress(progress);
+      },
+      (error) => {
         console.error("Error uploading image:", error);
         toast({ variant: 'destructive', title: "Upload Failed", description: "Could not upload the image. Please try again." });
-    } finally {
         setIsUploading(false);
-        // Clear the file input
+      },
+      async () => {
+        const downloadURL = await getDownloadURL(uploadTask.snapshot.ref);
+        farmerUpdateForm.setValue('photoUrl', downloadURL);
+        toast({ title: "Image Uploaded", description: "Image is ready to be submitted with your update." });
+        setIsUploading(false);
         if (fileInputRef.current) {
             fileInputRef.current.value = '';
         }
-    }
+      }
+    );
   };
   
   const handleChatNavigation = (partnerId: string) => {
@@ -540,7 +549,15 @@ export function ContractDashboard({ userType }: ContractDashboardProps) {
                                                 <FormField control={farmerUpdateForm.control} name="notes" render={({ field }) => (
                                                     <FormItem><FormControl><Textarea {...field} placeholder={T.notesPlaceholder} /></FormControl><FormMessage/></FormItem>
                                                 )} />
-                                                {farmerUpdateForm.watch('photoUrl') && (
+                                                
+                                                {isUploading && (
+                                                    <div className="space-y-1">
+                                                        <Progress value={uploadProgress} />
+                                                        <p className="text-xs text-muted-foreground text-center">Uploading... {Math.round(uploadProgress)}%</p>
+                                                    </div>
+                                                )}
+
+                                                {farmerUpdateForm.watch('photoUrl') && !isUploading && (
                                                     <div className="relative h-24 w-24">
                                                         <Image src={farmerUpdateForm.watch('photoUrl')!} alt="Uploaded preview" fill className="rounded-md object-cover" />
                                                     </div>
@@ -548,7 +565,7 @@ export function ContractDashboard({ userType }: ContractDashboardProps) {
                                                 <div className="flex justify-between gap-2">
                                                     <Input type="file" accept="image/*" className="hidden" ref={fileInputRef} onChange={handleFileChange} />
                                                     <Button type="button" variant="outline" onClick={() => fileInputRef.current?.click()} disabled={isUploading}>
-                                                        {isUploading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Upload className="mr-2 h-4 w-4" />}
+                                                        <Upload className="mr-2 h-4 w-4" />
                                                         {T.uploadPhoto}
                                                     </Button>
                                                     <Button type="submit" disabled={farmerUpdateForm.formState.isSubmitting || isUploading}>
@@ -571,6 +588,8 @@ export function ContractDashboard({ userType }: ContractDashboardProps) {
     </div>
   );
 }
+    
+
     
 
     
