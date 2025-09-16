@@ -112,14 +112,25 @@ export function AIAssistant() {
         setSessions(sortedSessions);
         if (activeSessionId === null && sortedSessions.length > 0) {
             setActiveSessionId(sortedSessions[0].id);
-        } else if (sortedSessions.length === 0) {
-            await createNewSession();
         }
     } else {
         toast({ variant: 'destructive', title: 'Error', description: res.error || 'Could not load chat history.'});
     }
     setIsHistoryLoading(false);
   }, [user, toast, activeSessionId]);
+
+  const createNewSession = useCallback(async () => {
+    if (!user) return;
+    setIsHistoryLoading(true); 
+    const res = await createNewChatAction(user.id, currentUiText.untitledChat, currentUiText.welcome);
+    if (res.success && res.data) {
+        await fetchSessions(); // Refetch all sessions to update the list
+        setActiveSessionId(res.data.id); // Set the new session as active
+    } else {
+         toast({ variant: 'destructive', title: 'Error', description: 'Could not create a new chat.' });
+    }
+    setIsHistoryLoading(false);
+  }, [user, currentUiText, toast, fetchSessions]);
 
   // Load sessions on user change, or clear them if user logs out
   useEffect(() => {
@@ -131,6 +142,13 @@ export function AIAssistant() {
         setActiveSessionId(null);
     }
   }, [user, fetchSessions]);
+
+  // If after loading there are no sessions, create one.
+  useEffect(() => {
+    if (!isHistoryLoading && sessions.length === 0 && user) {
+        createNewSession();
+    }
+  }, [isHistoryLoading, sessions, user, createNewSession]);
 
   // Real-time listener for messages
   useEffect(() => {
@@ -168,20 +186,6 @@ export function AIAssistant() {
         viewportRef.current.scrollTop = viewportRef.current.scrollHeight;
     }
   }, [messages, isLoading]);
-
-  const createNewSession = async () => {
-    if (!user) return;
-    setIsHistoryLoading(true); 
-    const res = await createNewChatAction(user.id, currentUiText.untitledChat, currentUiText.welcome);
-    if (res.success && res.data) {
-        await fetchSessions();
-        setActiveSessionId(res.data.id);
-    } else {
-         toast({ variant: 'destructive', title: 'Error', description: 'Could not create a new chat.' });
-    }
-    setIsHistoryLoading(false);
-  };
-
 
   const handleTextQuerySubmit = async (query: string) => {
     if (!query.trim() || !activeSessionId || !user) return;
