@@ -21,7 +21,7 @@ const initializeAdminApp = () => {
     });
   } catch (e) {
     console.error(
-      'Failed to parse FIREBASE_SERVICE_ACCOUNT_KEY. Make sure it is set and is a valid JSON string.'
+      'Failed to parse FIREBASE_SERVICE_ACCOUNT_KEY. Make sure it is set and is a valid JSON string. Falling back to Application Default Credentials.'
     );
      // Fallback to ADC for deployed environments
     return admin.initializeApp({
