@@ -10,10 +10,25 @@ const initializeAdminApp = () => {
     return admin.app();
   }
 
-  return admin.initializeApp({
-    credential: admin.credential.applicationDefault(),
-    storageBucket: firebaseConfig.storageBucket,
-  });
+  // When running locally, especially with `next dev`, the service account key
+  // needs to be explicitly provided. In a deployed App Hosting environment,
+  // Application Default Credentials (ADC) would work automatically.
+  try {
+    const serviceAccount = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT_KEY!);
+    return admin.initializeApp({
+      credential: admin.credential.cert(serviceAccount),
+      storageBucket: firebaseConfig.storageBucket,
+    });
+  } catch (e) {
+    console.error(
+      'Failed to parse FIREBASE_SERVICE_ACCOUNT_KEY. Make sure it is set and is a valid JSON string.'
+    );
+     // Fallback to ADC for deployed environments
+    return admin.initializeApp({
+        credential: admin.credential.applicationDefault(),
+        storageBucket: firebaseConfig.storageBucket,
+    });
+  }
 };
 
 const adminApp = initializeAdminApp();

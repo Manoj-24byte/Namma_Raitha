@@ -1,7 +1,4 @@
 
-import { config } from 'dotenv';
-config();
-
 import '@/lib/firebase-admin'; // Ensure admin app is initialized
 import '@/ai/genkit';
 
