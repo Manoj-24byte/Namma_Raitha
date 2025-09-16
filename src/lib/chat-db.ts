@@ -4,10 +4,11 @@
 
 import { collection, addDoc, getDocs, query, orderBy, serverTimestamp, doc, where, updateDoc, deleteDoc, writeBatch, getDoc, Timestamp } from 'firebase/firestore';
 import { firestore } from './firebase';
+import { admin } from './firebase-admin';
 import { summarizeHistory } from '@/ai/flows/summarize-history';
 import { v4 as uuidv4 } from 'uuid';
 import { Readable } from 'stream';
-import admin from 'firebase-admin';
+
 
 // TypeScript Interfaces
 export interface ChatMessage {
