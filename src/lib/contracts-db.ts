@@ -9,15 +9,15 @@ export interface Contract {
   id: string;
   companyId: string;
   companyName: string;
-  farmerId: string;
-  farmerName: string;
+  farmerId?: string; // Now optional
+  farmerName?: string; // Now optional
   cropType: string;
   seedType: string;
   startDate: string;
   endDate: string;
   agreedRatePerKg: number;
   expectedYieldKg: number;
-  status: 'Pending' | 'Active' | 'Completed' | 'Rejected';
+  status: 'Open' | 'Active' | 'Completed' | 'Rejected' | 'Pending'; // 'Pending' can be deprecated or used for direct proposals in future
   createdAt: any;
 }
 
@@ -88,32 +88,42 @@ export const fetchFarmers = async (): Promise<Farmer[]> => {
     }
 };
 
-export const fetchContractsForUser = async (userId: string): Promise<Contract[]> => {
+export const fetchContractsForUser = async (userId: string, userRole: 'farmer' | 'company'): Promise<{ myContracts: Contract[], openContracts: Contract[] }> => {
   try {
-    const q = query(contractsCollection, or(where('farmerId', '==', userId), where('companyId', '==', userId)));
+    const myContractsQuery = query(contractsCollection, 
+        or(where('farmerId', '==', userId), where('companyId', '==', userId)),
+        where('status', '!=', 'Open')
+    );
     
-    const snapshot = await getDocs(q);
+    const openContractsQuery = query(contractsCollection, where('status', '==', 'Open'));
 
-    let contracts: Contract[] = [];
+    const [myContractsSnapshot, openContractsSnapshot] = await Promise.all([
+        getDocs(myContractsQuery),
+        userRole === 'farmer' ? getDocs(openContractsQuery) : Promise.resolve({ docs: [] })
+    ]);
 
-    snapshot.docs.forEach((doc: any) => {
+    const serializeContract = (doc: any): Contract => {
         const data = doc.data();
-        const contract: Contract = {
+        return {
             id: doc.id,
             ...data,
             createdAt: data.createdAt instanceof Timestamp ? data.createdAt.toDate().toISOString() : data.createdAt
         } as Contract;
-        contracts.push(contract);
-    });
+    };
+    
+    let myContracts: Contract[] = myContractsSnapshot.docs.map(serializeContract);
+    let openContracts: Contract[] = openContractsSnapshot.docs.map(serializeContract);
 
     // Sort by creation date descending
-    contracts.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+    const sortByDate = (a: Contract, b: Contract) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+    myContracts.sort(sortByDate);
+    openContracts.sort(sortByDate);
 
-    return contracts;
+    return { myContracts, openContracts };
 
   } catch(error) {
       console.error("Error fetching contracts:", error);
-      return [];
+      return { myContracts: [], openContracts: [] };
   }
 };
 
@@ -175,15 +185,27 @@ export const addCompanyGuideline = async (contractId: string, guideline: Omit<Co
     return { ...newGuideline, id: docRef.id } as CompanyGuideline;
 }
 
-export const createContract = async (contractData: Omit<Contract, 'id' | 'status' | 'createdAt'>): Promise<Contract> => {
+export const createContract = async (contractData: Omit<Contract, 'id' | 'status' | 'createdAt' | 'farmerId' | 'farmerName'>): Promise<Contract> => {
     const newContract = {
       ...contractData,
-      status: 'Pending' as const,
+      status: 'Open' as const,
       createdAt: serverTimestamp(),
     };
     const docRef = await addDoc(contractsCollection, newContract);
     return { id: docRef.id, ...newContract } as Contract;
 }
+
+export const acceptContract = async (contractId: string, farmerId: string, farmerName: string): Promise<Contract> => {
+    const contractRef = doc(firestore, 'contracts', contractId);
+    const updateData = { 
+        status: 'Active' as const,
+        farmerId,
+        farmerName
+    };
+    await updateDoc(contractRef, updateData);
+    return { id: contractId, ...updateData } as Partial<Contract> as Contract;
+}
+
 
 export const updateContractStatus = async (contractId: string, status: Contract['status']): Promise<Contract> => {
     const contractRef = doc(firestore, 'contracts', contractId);
@@ -195,5 +217,3 @@ export const deleteContract = async (contractId: string): Promise<void> => {
     const contractRef = doc(firestore, 'contracts', contractId);
     await deleteDoc(contractRef);
 };
-
-    

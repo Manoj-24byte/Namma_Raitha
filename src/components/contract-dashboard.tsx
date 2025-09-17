@@ -6,7 +6,7 @@ import Image from 'next/image';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Contract, fetchContractsForUser, Company, fetchCompanies, Farmer, fetchFarmers, FarmerUpdate, fetchFarmerUpdates, CompanyGuideline, fetchCompanyGuidelines } from '@/lib/contracts-db';
-import { Loader2, Send, Upload, Check, XIcon, PlusCircle, Trash2, MessageSquare } from 'lucide-react';
+import { Loader2, Send, Upload, Check, XIcon, PlusCircle, Trash2, MessageSquare, Briefcase } from 'lucide-react';
 import { Badge } from './ui/badge';
 import { Separator } from './ui/separator';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogClose } from '@/components/ui/dialog';
@@ -16,7 +16,7 @@ import { z } from 'zod';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
-import { createContractAction, updateContractStatusAction, addFarmerUpdateAction, addCompanyGuidelineAction, deleteContractAction } from '@/app/actions';
+import { createContractAction, updateContractStatusAction, addFarmerUpdateAction, addCompanyGuidelineAction, deleteContractAction, acceptContractAction } from '@/app/actions';
 import { Textarea } from './ui/textarea';
 import { useLanguage } from '@/context/language-context';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
@@ -30,8 +30,6 @@ import { Progress } from './ui/progress';
 const contractSchema = z.object({
     companyId: z.string(),
     companyName: z.string(),
-    farmerId: z.string().min(1, "Please select a farmer"),
-    farmerName: z.string(),
     cropType: z.string().min(1, "Crop type is required"),
     seedType: z.string().min(1, "Seed type is required"),
     agreedRatePerKg: z.coerce.number().min(1, "Rate must be positive"),
@@ -64,8 +62,8 @@ interface ContractDashboardProps {
 export function ContractDashboard({ userType }: ContractDashboardProps) {
   const { user } = useAuth();
   const router = useRouter();
-  const [contracts, setContracts] = useState<Contract[]>([]);
-  const [dialogFarmers, setDialogFarmers] = useState<Farmer[]>([]);
+  const [myContracts, setMyContracts] = useState<Contract[]>([]);
+  const [openContracts, setOpenContracts] = useState<Contract[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [isDetailsOpen, setIsDetailsOpen] = useState(false);
@@ -99,8 +97,9 @@ export function ContractDashboard({ userType }: ContractDashboardProps) {
   const loadDashboardData = useCallback(async () => {
     if (!user) return;
     setIsLoading(true);
-    const userContracts = await fetchContractsForUser(user.id);
-    setContracts(userContracts);
+    const { myContracts, openContracts } = await fetchContractsForUser(user.id, user.role as 'farmer' | 'company');
+    setMyContracts(myContracts);
+    setOpenContracts(openContracts);
     setIsLoading(false);
   }, [user]);
   
@@ -108,17 +107,12 @@ export function ContractDashboard({ userType }: ContractDashboardProps) {
     loadDashboardData();
   }, [loadDashboardData]);
 
-  const handleProposeContract = async () => {
+  const handlePostContract = async () => {
     if (!user || user.role !== 'company') return;
     
-    const availableFarmers = await fetchFarmers();
-    setDialogFarmers(availableFarmers);
-
     form.reset({
         companyId: user.id,
         companyName: user.companyName,
-        farmerId: '',
-        farmerName: '',
         cropType: '',
         seedType: '',
         agreedRatePerKg: 0,
@@ -130,12 +124,9 @@ export function ContractDashboard({ userType }: ContractDashboardProps) {
   }
   
   const handleCreateContract = async (data: ContractFormData) => {
-    const selectedFarmer = dialogFarmers.find(f => f.id === data.farmerId);
-    if (!selectedFarmer) return;
-
-    const result = await createContractAction({...data, farmerName: selectedFarmer.name});
+    const result = await createContractAction(data);
     if (result.success) {
-        toast({ title: T.proposalSent, description: T.proposalSentDesc(data.farmerName)});
+        toast({ title: "Contract Posted", description: "Your open contract has been posted to the marketplace."});
         setIsDialogOpen(false);
         form.reset();
         await loadDashboardData();
@@ -144,14 +135,12 @@ export function ContractDashboard({ userType }: ContractDashboardProps) {
     }
   }
 
-  const handleUpdateStatus = async (contractId: string, status: Contract['status']) => {
-    const result = await updateContractStatusAction(contractId, status);
+  const handleAcceptContract = async (contractId: string) => {
+    if (!user || user.role !== 'farmer') return;
+    const result = await acceptContractAction(contractId, user.id, user.name);
      if (result.success) {
-        toast({ title: "Contract Updated", description: `Contract has been ${status}.`});
+        toast({ title: "Contract Accepted", description: "The contract is now active."});
         await loadDashboardData();
-        if (selectedContract?.id === contractId) {
-            setSelectedContract(prev => prev ? { ...prev, status } : null);
-        }
     } else {
         toast({ variant: 'destructive', title: T.error, description: result.error });
     }
@@ -161,7 +150,7 @@ export function ContractDashboard({ userType }: ContractDashboardProps) {
     setIsDeleting(true);
     const result = await deleteContractAction(contractId);
     if (result.success) {
-      toast({ title: "Contract Deleted", description: "The pending proposal has been deleted." });
+      toast({ title: "Contract Deleted", description: "The open contract has been deleted." });
       await loadDashboardData();
     } else {
       toast({ variant: 'destructive', title: T.error, description: result.error });
@@ -250,58 +239,53 @@ export function ContractDashboard({ userType }: ContractDashboardProps) {
   if (!user || isLoading) {
     return <div className="flex justify-center items-center p-8"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>;
   }
-  
-  const pendingContracts = contracts.filter(c => c.status === 'Pending');
-  const otherContracts = contracts.filter(c => c.status !== 'Pending');
 
-  const renderContractCard = (contract: Contract) => (
+  const renderContractCard = (contract: Contract, isMyContract: boolean) => (
        <Card key={contract.id}>
             <CardHeader>
                 <div className="flex justify-between items-start">
                     <div>
                         <CardTitle className="text-lg">{contract.cropType}</CardTitle>
-                        <CardDescription>{T.with} {user.role === 'farmer' ? contract.companyName : contract.farmerName}</CardDescription>
+                        <CardDescription>{T.with} {contract.companyName}</CardDescription>
                     </div>
-                    <Badge variant={contract.status === 'Active' ? 'default' : (contract.status === 'Rejected' ? 'destructive' : 'secondary')}>{contract.status}</Badge>
+                    <Badge variant={contract.status === 'Active' ? 'default' : (contract.status === 'Open' ? 'outline' : 'secondary')}>{contract.status}</Badge>
                 </div>
             </CardHeader>
             <CardContent className="space-y-2 text-sm pt-4">
                 <p><strong>{T.seed}:</strong> {contract.seedType}</p>
                 <p><strong>{T.rate}:</strong> Rs {contract.agreedRatePerKg}/kg</p>
-                {user.role === 'company' && <p><strong>{T.expectedYield}:</strong> {contract.expectedYieldKg} kg</p>}
-                {user.role === 'company' && <p><strong>{T.period}:</strong> {new Date(contract.startDate).toLocaleDateString()} - {new Date(contract.endDate).toLocaleDateString()}</p>}
-                <Button className="w-full mt-4" onClick={() => handleViewDetails(contract)}>{T.viewDetails}</Button>
+                <p><strong>{T.expectedYield}:</strong> {contract.expectedYieldKg} kg</p>
+                <p><strong>{T.period}:</strong> {new Date(contract.startDate).toLocaleDateString()} - {new Date(contract.endDate).toLocaleDateString()}</p>
             </CardContent>
             <CardFooter className="flex gap-2">
-                {contract.status === 'Pending' && user.role === 'farmer' && (
-                    <>
-                        <Button className="w-full" variant="destructive" onClick={() => handleUpdateStatus(contract.id, 'Rejected')}>
-                            <XIcon className="mr-2 h-4 w-4" /> Reject
+                {isMyContract ? (
+                     <Button className="w-full mt-4" onClick={() => handleViewDetails(contract)}>{T.viewDetails}</Button>
+                ) : (
+                    user.role === 'farmer' && (
+                        <Button className="w-full" onClick={() => handleAcceptContract(contract.id)}>
+                            <Check className="mr-2 h-4 w-4" /> Accept Contract
                         </Button>
-                        <Button className="w-full" onClick={() => handleUpdateStatus(contract.id, 'Active')}>
-                            <Check className="mr-2 h-4 w-4" /> Accept
-                        </Button>
-                    </>
+                    )
                 )}
-                 {contract.status === 'Pending' && user.role === 'company' && (
+                 {user.role === 'company' && contract.status === 'Open' && (
                     <AlertDialog>
                       <AlertDialogTrigger asChild>
                         <Button className="w-full" variant="destructive">
-                            <Trash2 className="mr-2 h-4 w-4" /> Cancel Proposal
+                            <Trash2 className="mr-2 h-4 w-4" /> Delete Listing
                         </Button>
                       </AlertDialogTrigger>
                       <AlertDialogContent>
                         <AlertDialogHeader>
                           <AlertDialogTitle>Are you sure?</AlertDialogTitle>
                           <AlertDialogDescription>
-                            This will permanently delete the contract proposal for {contract.farmerName}. This action cannot be undone.
+                            This will permanently delete this open contract listing. This action cannot be undone.
                           </AlertDialogDescription>
                         </AlertDialogHeader>
                         <AlertDialogFooter>
                           <AlertDialogCancel>Go Back</AlertDialogCancel>
                           <AlertDialogAction onClick={() => handleDeleteContract(contract.id)} disabled={isDeleting}>
                             {isDeleting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                            Yes, Cancel Proposal
+                            Yes, Delete
                           </AlertDialogAction>
                         </AlertDialogFooter>
                       </AlertDialogContent>
@@ -311,7 +295,7 @@ export function ContractDashboard({ userType }: ContractDashboardProps) {
         </Card>
   );
 
-  const renderContractsView = (title: string, contractList: Contract[], emptyMessage: string) => (
+  const renderContractsView = (title: string, contractList: Contract[], emptyMessage: string, isMyContracts: boolean) => (
     <div className="space-y-4">
         <div className="flex justify-between items-center">
             <h2 className="text-xl font-semibold">{title}</h2>
@@ -321,7 +305,7 @@ export function ContractDashboard({ userType }: ContractDashboardProps) {
              <div className="flex justify-center items-center p-8"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>
         ) : contractList.length > 0 ? (
             <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-                {contractList.map(renderContractCard)}
+                {contractList.map(c => renderContractCard(c, isMyContracts))}
             </div>
         ) : (
              <p className="text-muted-foreground text-center py-4">{emptyMessage}</p>
@@ -341,57 +325,33 @@ export function ContractDashboard({ userType }: ContractDashboardProps) {
                         </CardDescription>
                     </div>
                      {user.role === 'company' && (
-                         <Button onClick={handleProposeContract}>
+                         <Button onClick={handlePostContract}>
                             <PlusCircle className="mr-2 h-4 w-4"/>
-                            {T.proposeNewContract}
+                            Post New Contract
                         </Button>
                     )}
                 </div>
             </CardHeader>
         </Card>
       
-       {renderContractsView("Pending Contracts", pendingContracts, "No pending contracts found.")}
+       {renderContractsView("Your Active Contracts", myContracts, "You have no active contracts.", true)}
        
        <Separator />
        
-       {renderContractsView("Your Contracts", otherContracts, "No your contracts found.")}
+       {user.role === 'farmer' && renderContractsView("Open Contracts", openContracts, "No open contracts available right now.", false)}
+       {user.role === 'company' && renderContractsView("Your Open Contract Postings", openContracts, "You have not posted any open contracts.", true)}
 
 
         {/* Create/Propose Contract Dialog */}
         <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
             <DialogContent>
                 <DialogHeader>
-                    <DialogTitle>{T.proposeNewContract}</DialogTitle>
-                    <DialogDescription>{T.proposeDesc}</DialogDescription>
+                    <DialogTitle>Post New Open Contract</DialogTitle>
+                    <DialogDescription>Fill in the details for an open contract that any farmer can accept.</DialogDescription>
                 </DialogHeader>
                 <Form {...form}>
                     <form onSubmit={form.handleSubmit(handleCreateContract)} className="space-y-4">
                         
-                        <FormField control={form.control} name="farmerId" render={({ field }) => (
-                            <FormItem>
-                                <FormLabel>Farmer</FormLabel>
-                                <Select onValueChange={(value) => {
-                                    field.onChange(value);
-                                    const farmer = dialogFarmers.find(f => f.id === value);
-                                    if (farmer) {
-                                        form.setValue('farmerName', farmer.name);
-                                    }
-                                }} defaultValue={field.value}>
-                                    <FormControl>
-                                        <SelectTrigger>
-                                            <SelectValue placeholder="Select a farmer" />
-                                        </SelectTrigger>
-                                    </FormControl>
-                                    <SelectContent>
-                                        {dialogFarmers.map(farmer => (
-                                            <SelectItem key={farmer.id} value={farmer.id}>{farmer.name} ({farmer.location})</SelectItem>
-                                        ))}
-                                    </SelectContent>
-                                </Select>
-                                <FormMessage />
-                            </FormItem>
-                        )} />
-
                         <FormField control={form.control} name="cropType" render={({ field }) => (
                             <FormItem><FormLabel>{T.cropType}</FormLabel><FormControl><Input {...field} placeholder="e.g., Tomato" /></FormControl><FormMessage /></FormItem>
                         )} />
@@ -418,7 +378,7 @@ export function ContractDashboard({ userType }: ContractDashboardProps) {
                             <DialogClose asChild><Button type="button" variant="ghost">{T.cancel}</Button></DialogClose>
                             <Button type="submit" disabled={form.formState.isSubmitting}>
                                 {form.formState.isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                                {T.sendProposal}
+                                Post Contract
                             </Button>
                         </DialogFooter>
                     </form>
@@ -436,16 +396,18 @@ export function ContractDashboard({ userType }: ContractDashboardProps) {
                             <div>
                                 <DialogTitle>{T.contractDetails}: {selectedContract.cropType}</DialogTitle>
                                 <DialogDescription>
-                                    {user.role === 'farmer' ? `${T.with} ${selectedContract.companyName}` : `${T.with} ${selectedContract.farmerName}`}
+                                    {selectedContract.farmerName ? (user.role === 'farmer' ? `${T.with} ${selectedContract.companyName}` : `${T.with} ${selectedContract.farmerName}`) : "Open Contract"}
                                 </DialogDescription>
                             </div>
-                            <Button
-                                variant="outline"
-                                onClick={() => handleChatNavigation(user.role === 'farmer' ? selectedContract.companyId : selectedContract.farmerId)}
-                            >
-                                <MessageSquare className="mr-2 h-4 w-4" />
-                                Chat with Partner
-                            </Button>
+                            {selectedContract.status === 'Active' && (
+                                <Button
+                                    variant="outline"
+                                    onClick={() => handleChatNavigation(user.role === 'farmer' ? selectedContract.companyId : selectedContract.farmerId!)}
+                                >
+                                    <MessageSquare className="mr-2 h-4 w-4" />
+                                    Chat with Partner
+                                </Button>
+                            )}
                         </div>
                     </DialogHeader>
                     {isDetailsLoading ? (
@@ -459,7 +421,7 @@ export function ContractDashboard({ userType }: ContractDashboardProps) {
                                 <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm p-3 rounded-md bg-muted/50">
                                     <div>
                                         <span className="font-semibold">{T.status}:</span> 
-                                        <Badge variant={selectedContract.status === 'Active' ? 'default' : (selectedContract.status === 'Rejected' ? 'destructive' : 'secondary')}>{selectedContract.status}</Badge>
+                                        <Badge variant={selectedContract.status === 'Active' ? 'default' : (selectedContract.status === 'Open' ? 'outline' : 'secondary')}>{selectedContract.status}</Badge>
                                     </div>
                                     <div><span className="font-semibold">{T.seedType}:</span> {selectedContract.seedType}</div>
                                     <div><span className="font-semibold">{T.rate}:</span> Rs {selectedContract.agreedRatePerKg}/kg</div>
@@ -588,8 +550,3 @@ export function ContractDashboard({ userType }: ContractDashboardProps) {
     </div>
   );
 }
-    
-
-    
-
-    

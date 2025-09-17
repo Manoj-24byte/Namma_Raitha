@@ -10,7 +10,7 @@ import { getWeatherInfo, type GetWeatherInfoInput } from '@/ai/flows/get-weather
 import { diagnoseImage, type DiagnoseImageInput as GenImageInput } from '@/ai/flows/diagnose-image-query';
 import { summarizeHistory } from '@/ai/flows/summarize-history';
 import { fetchGuidelines, type Guideline } from '@/lib/guidelines-db';
-import { createContract, type Contract, updateContractStatus, addFarmerUpdate, FarmerUpdate, addCompanyGuideline, CompanyGuideline, deleteContract } from '@/lib/contracts-db';
+import { createContract, type Contract, updateContractStatus, addFarmerUpdate, FarmerUpdate, addCompanyGuideline, CompanyGuideline, deleteContract, acceptContract } from '@/lib/contracts-db';
 import { fetchAllUsers, type User, updateUserInDb, deleteUserFromDb } from '@/lib/users-db';
 import { Timestamp } from 'firebase/firestore';
 import { getPosts, addPostToDb, ForumPost, getPost, getCommentsForPost, addCommentToDb, ForumComment, togglePostLike, updatePost, deletePost } from '@/lib/forum-db';
@@ -220,7 +220,7 @@ export async function getUsageGuidelinesAction(query: string, filterType: 'All' 
     }
 }
 
-export async function createContractAction(contractData: Omit<Contract, 'id' | 'status' | 'createdAt'>): Promise<{ success: boolean, data?: Contract, error?: string }> {
+export async function createContractAction(contractData: Omit<Contract, 'id' | 'status' | 'createdAt' | 'farmerId' | 'farmerName'>): Promise<{ success: boolean, data?: Contract, error?: string }> {
     try {
         const result = await createContract(contractData);
         return { success: true, data: serializeTimestamps(result) };
@@ -229,6 +229,17 @@ export async function createContractAction(contractData: Omit<Contract, 'id' | '
         return { success: false, error: 'Failed to create contract.' };
     }
 }
+
+export async function acceptContractAction(contractId: string, farmerId: string, farmerName: string): Promise<{ success: boolean; data?: Contract; error?: string; }> {
+    try {
+        const result = await acceptContract(contractId, farmerId, farmerName);
+        return { success: true, data: serializeTimestamps(result) };
+    } catch (error) {
+        console.error('Error accepting contract:', error);
+        return { success: false, error: 'Failed to accept contract.' };
+    }
+}
+
 
 export async function updateContractStatusAction(contractId: string, status: Contract['status']): Promise<{ success: boolean; data?: Partial<Contract>; error?: string; }> {
     try {
@@ -415,6 +426,3 @@ export async function summarizeHistoryAction(
     return { success: false, error: 'Failed to summarize history.' };
   }
 }
-
-
-    
