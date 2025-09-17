@@ -26,6 +26,7 @@ import { useRouter } from 'next/navigation';
 import { storage } from '@/lib/firebase';
 import { ref, uploadBytesResumable, getDownloadURL } from "firebase/storage";
 import { Progress } from './ui/progress';
+import { Skeleton } from './ui/skeleton';
 
 const contractSchema = z.object({
     companyId: z.string(),
@@ -236,7 +237,7 @@ export function ContractDashboard({ userType }: ContractDashboardProps) {
       router.push(`/chats?userId=${partnerId}`);
   }
 
-  if (!user || isLoading) {
+  if (!user) {
     return <div className="flex justify-center items-center p-8"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>;
   }
 
@@ -294,14 +295,16 @@ export function ContractDashboard({ userType }: ContractDashboardProps) {
         </Card>
   );
 
-  const renderContractsView = (title: string, contractList: Contract[], emptyMessage: string) => (
+  const renderContractsView = (title: string, contractList: Contract[], emptyMessage: string, viewIsLoading: boolean) => (
     <div className="space-y-4">
         <div className="flex justify-between items-center">
             <h2 className="text-xl font-semibold">{title}</h2>
         </div>
         
-        {isLoading ? (
-             <div className="flex justify-center items-center p-8"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>
+        {viewIsLoading ? (
+            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+                {Array.from({length: 3}).map((_, i) => <Skeleton key={i} className="h-64 w-full" />)}
+            </div>
         ) : contractList.length > 0 ? (
             <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
                 {contractList.map(c => renderContractCard(c))}
@@ -333,12 +336,12 @@ export function ContractDashboard({ userType }: ContractDashboardProps) {
             </CardHeader>
         </Card>
       
-       {renderContractsView("Your Active Contracts", myContracts, "You have no active contracts.")}
+       {renderContractsView("Your Active Contracts", myContracts, "You have no active contracts.", isLoading)}
        
        <Separator />
        
-       {user.role === 'farmer' && renderContractsView("Open Contracts Available", openContracts, "No open contracts available right now.")}
-       {user.role === 'company' && renderContractsView("Your Open Contract Postings", openContracts, "You have not posted any open contracts.")}
+       {user.role === 'farmer' && renderContractsView("Open Contracts Available", openContracts, "No open contracts available right now.", isLoading)}
+       {user.role === 'company' && renderContractsView("Your Open Contract Postings", openContracts, "You have not posted any open contracts.", isLoading)}
 
 
         {/* Create/Propose Contract Dialog */}
@@ -549,3 +552,5 @@ export function ContractDashboard({ userType }: ContractDashboardProps) {
     </div>
   );
 }
+
+    
