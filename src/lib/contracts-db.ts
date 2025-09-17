@@ -171,7 +171,6 @@ export const fetchCompanyGuidelines = async (contractId: string): Promise<Compan
 async function uploadImageFromDataUri(dataUri: string, path: string): Promise<string> {
     const bucket = adminStorage.bucket();
     
-    // Extract mime type and base64 data
     const matches = dataUri.match(/^data:(.+);base64,(.+)$/);
     if (!matches || matches.length !== 3) {
         throw new Error('Invalid data URI string');
@@ -180,18 +179,15 @@ async function uploadImageFromDataUri(dataUri: string, path: string): Promise<st
     const base64Data = matches[2];
     const buffer = Buffer.from(base64Data, 'base64');
     
-    // Create a file in the bucket
     const file = bucket.file(path);
     
-    // Upload the image
     await file.save(buffer, {
         metadata: {
             contentType: mimeType,
         },
-        public: true, // Make the file publicly readable
+        public: true,
     });
     
-    // Return the public URL
     return file.publicUrl();
 }
 
@@ -216,7 +212,8 @@ export const addFarmerUpdate = async (
     }
     const docRef = await addDoc(updatesCollection, newUpdate);
     const newDoc = await getDoc(docRef);
-    return { ...newDoc.data(), id: newDoc.id, timestamp: newDoc.data()?.timestamp.toDate().toISOString() } as FarmerUpdate;
+    const data = newDoc.data();
+    return { ...data, id: newDoc.id, timestamp: data?.timestamp?.toDate().toISOString() } as FarmerUpdate;
 };
 
 export const addCompanyGuideline = async (contractId: string, guideline: Omit<CompanyGuideline, 'id' | 'guidelineTimestamp' | 'contractId'>): Promise<CompanyGuideline> => {
@@ -269,5 +266,3 @@ export const deleteContract = async (contractId: string): Promise<void> => {
     const contractRef = doc(firestore, 'contracts', contractId);
     await deleteDoc(contractRef);
 };
-
-    
