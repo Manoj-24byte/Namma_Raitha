@@ -1,7 +1,7 @@
 
 'use server';
 
-import { collection, getDocs, query, where, addDoc, doc, updateDoc, orderBy, serverTimestamp, Timestamp, deleteDoc, getDoc } from 'firebase/firestore';
+import { collection, getDocs, query, where, addDoc, doc, updateDoc, orderBy, serverTimestamp, deleteDoc, getDoc } from 'firebase/firestore';
 import { firestore } from './firebase';
 import { adminStorage } from './firebase-admin';
 import { v4 as uuidv4 } from 'uuid';
@@ -92,37 +92,28 @@ export const fetchFarmers = async (): Promise<Farmer[]> => {
 
 export const fetchContractsForUser = async (userId: string, userRole: 'farmer' | 'company', type: 'active' | 'open'): Promise<Contract[]> => {
     try {
-        let contracts: Contract[] = [];
+        let contractsQuery;
         if (type === 'active') {
-            const participantField = userRole === 'farmer' ? 'farmerId' : 'companyId';
-            const q = query(contractsCollection, where(participantField, '==', userId));
-            const snapshot = await getDocs(q);
-            contracts = snapshot.docs
-                .map(doc => ({
-                    id: doc.id,
-                    ...doc.data(),
-                    createdAt: doc.data().createdAt?.toDate().toISOString()
-                } as Contract))
-                .filter(contract => contract.status !== 'Open');
-
+             const participantField = userRole === 'farmer' ? 'farmerId' : 'companyId';
+             contractsQuery = query(contractsCollection, where(participantField, '==', userId));
         } else { // type === 'open'
             if (userRole === 'farmer') {
-                const q = query(contractsCollection, where('status', '==', 'Open'));
-                 const snapshot = await getDocs(q);
-                 contracts = snapshot.docs.map(doc => ({
-                    id: doc.id,
-                    ...doc.data(),
-                    createdAt: doc.data().createdAt?.toDate().toISOString()
-                } as Contract));
-            } else { 
-                const q = query(contractsCollection, where('companyId', '==', userId), where('status', '==', 'Open'));
-                 const snapshot = await getDocs(q);
-                 contracts = snapshot.docs.map(doc => ({
-                    id: doc.id,
-                    ...doc.data(),
-                    createdAt: doc.data().createdAt?.toDate().toISOString()
-                } as Contract));
+                contractsQuery = query(contractsCollection, where('status', '==', 'Open'));
+            } else { // company
+                contractsQuery = query(contractsCollection, where('companyId', '==', userId), where('status', '==', 'Open'));
             }
+        }
+        
+        const snapshot = await getDocs(contractsQuery);
+        let contracts = snapshot.docs.map(doc => ({
+            id: doc.id,
+            ...doc.data(),
+            createdAt: doc.data().createdAt?.toDate().toISOString()
+        } as Contract));
+
+        // Post-fetch filter for active contracts because Firestore doesn't support '!=' with other filters.
+        if (type === 'active') {
+            contracts = contracts.filter(contract => contract.status !== 'Open');
         }
         
         contracts.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
@@ -142,7 +133,7 @@ export const fetchFarmerUpdates = async (contractId: string): Promise<FarmerUpda
         const snapshot = await getDocs(q);
         return snapshot.docs.map(doc => {
             const data = doc.data();
-             if (data.timestamp instanceof Timestamp) {
+             if (data.timestamp && typeof data.timestamp.toDate === 'function') {
                 data.timestamp = data.timestamp.toDate().toISOString();
             }
             return { id: doc.id, ...data } as FarmerUpdate
@@ -160,7 +151,7 @@ export const fetchCompanyGuidelines = async (contractId: string): Promise<Compan
         const snapshot = await getDocs(q);
         return snapshot.docs.map(doc => {
             const data = doc.data();
-            if (data.guidelineTimestamp instanceof Timestamp) {
+            if (data.guidelineTimestamp && typeof data.guidelineTimestamp.toDate === 'function') {
                 data.guidelineTimestamp = data.guidelineTimestamp.toDate().toISOString();
             }
             return { id: doc.id, ...data } as CompanyGuideline
