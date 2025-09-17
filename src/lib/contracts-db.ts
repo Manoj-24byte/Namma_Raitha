@@ -92,36 +92,39 @@ export const fetchFarmers = async (): Promise<Farmer[]> => {
 
 export const fetchContractsForUser = async (userId: string, userRole: 'farmer' | 'company', type: 'active' | 'open'): Promise<Contract[]> => {
     try {
-        let q;
+        let contracts: Contract[] = [];
         if (type === 'active') {
-            // Fetch contracts where the user is a participant.
             const participantField = userRole === 'farmer' ? 'farmerId' : 'companyId';
-            q = query(contractsCollection, where(participantField, '==', userId));
+            const q = query(contractsCollection, where(participantField, '==', userId));
+            const snapshot = await getDocs(q);
+            contracts = snapshot.docs
+                .map(doc => ({
+                    id: doc.id,
+                    ...doc.data(),
+                    createdAt: doc.data().createdAt?.toDate().toISOString()
+                } as Contract))
+                .filter(contract => contract.status !== 'Open');
 
         } else { // type === 'open'
             if (userRole === 'farmer') {
-                // Farmers see all contracts with 'Open' status.
-                q = query(contractsCollection, where('status', '==', 'Open'));
+                const q = query(contractsCollection, where('status', '==', 'Open'));
+                 const snapshot = await getDocs(q);
+                 contracts = snapshot.docs.map(doc => ({
+                    id: doc.id,
+                    ...doc.data(),
+                    createdAt: doc.data().createdAt?.toDate().toISOString()
+                } as Contract));
             } else { 
-                // Companies see only their own open contracts.
-                q = query(contractsCollection, where('companyId', '==', userId), where('status', '==', 'Open'));
+                const q = query(contractsCollection, where('companyId', '==', userId), where('status', '==', 'Open'));
+                 const snapshot = await getDocs(q);
+                 contracts = snapshot.docs.map(doc => ({
+                    id: doc.id,
+                    ...doc.data(),
+                    createdAt: doc.data().createdAt?.toDate().toISOString()
+                } as Contract));
             }
         }
         
-        const snapshot = await getDocs(q);
-        const contracts = snapshot.docs
-            .map(doc => {
-                const data = doc.data();
-                return {
-                    id: doc.id,
-                    ...data,
-                    createdAt: data.createdAt instanceof Timestamp ? data.createdAt.toDate().toISOString() : new Date().toISOString()
-                } as Contract;
-            })
-            // Post-query filter for active contracts to exclude 'Open' status
-            .filter(contract => type === 'active' ? contract.status !== 'Open' : true);
-
-        // Sort results by creation date, most recent first.
         contracts.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
 
         return contracts;
@@ -185,9 +188,13 @@ async function uploadImageFromDataUri(dataUri: string, path: string): Promise<st
         metadata: {
             contentType: mimeType,
         },
-        public: true,
+        // public: true is deprecated. Make the object public to get a public URL.
     });
+
+    // Make the file public
+    await file.makePublic();
     
+    // Return the public URL
     return file.publicUrl();
 }
 
@@ -225,7 +232,8 @@ export const addCompanyGuideline = async (contractId: string, guideline: Omit<Co
     }
     const docRef = await addDoc(guidelinesCollection, newGuideline);
     const newDoc = await getDoc(docRef);
-    return { ...newDoc.data(), id: newDoc.id, guidelineTimestamp: newDoc.data()?.guidelineTimestamp.toDate().toISOString() } as CompanyGuideline;
+    const data = newDoc.data();
+    return { ...data, id: newDoc.id, guidelineTimestamp: data?.guidelineTimestamp.toDate().toISOString() } as CompanyGuideline;
 }
 
 export const createContract = async (contractData: Omit<Contract, 'id' | 'status' | 'createdAt' | 'farmerId' | 'farmerName'>): Promise<Contract> => {
@@ -250,7 +258,10 @@ export const acceptContract = async (contractId: string, farmerId: string, farme
     await updateDoc(contractRef, updateData);
     const updatedDoc = await getDoc(contractRef);
     const data = updatedDoc.data();
-    return { ...data, id: updatedDoc.id, createdAt: data?.createdAt?.toDate().toISOString() } as Contract;
+     if (!data) {
+        throw new Error("Failed to accept contract: document not found after update.");
+    }
+    return { ...data, id: updatedDoc.id, createdAt: data.createdAt?.toDate().toISOString() } as Contract;
 }
 
 
