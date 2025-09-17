@@ -1,4 +1,5 @@
 
+import 'dotenv/config'; // Ensure environment variables are loaded
 import admin from 'firebase-admin';
 import { firebaseConfig } from './firebase-config';
 
@@ -16,19 +17,21 @@ const initializeAdminApp = () => {
   try {
     const serviceAccountKey = process.env.FIREBASE_SERVICE_ACCOUNT_KEY;
     if (!serviceAccountKey) {
-        throw new Error('FIREBASE_SERVICE_ACCOUNT_KEY environment variable is not set.');
+        throw new Error('FIREBASE_SERVICE_ACCOUNT_KEY environment variable is not set. The application will not be able to authenticate with Firebase services on the server.');
     }
     const serviceAccount = JSON.parse(serviceAccountKey);
     
+    console.log("Initializing Firebase Admin SDK with Service Account...");
     return admin.initializeApp({
       credential: admin.credential.cert(serviceAccount),
       storageBucket: firebaseConfig.storageBucket,
     });
   } catch (e: any) {
     console.error(
-      'Failed to initialize Firebase Admin SDK:', e.message
+      'Failed to initialize Firebase Admin SDK with Service Account Key:', e.message
     );
      // Fallback to ADC for deployed environments if key parsing fails
+     console.log("Falling back to Application Default Credentials for Firebase Admin SDK...");
     return admin.initializeApp({
         credential: admin.credential.applicationDefault(),
         storageBucket: firebaseConfig.storageBucket,
