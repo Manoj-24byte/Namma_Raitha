@@ -176,7 +176,7 @@ async function uploadImageFromDataUri(dataUri: string, path: string): Promise<st
     
     const matches = dataUri.match(/^data:(.+);base64,(.+)$/);
     if (!matches || matches.length !== 3) {
-        throw new Error('Invalid data URI string');
+        throw new Error('Invalid data URI string format.');
     }
     const mimeType = matches[1];
     const base64Data = matches[2];
@@ -188,10 +188,9 @@ async function uploadImageFromDataUri(dataUri: string, path: string): Promise<st
         metadata: {
             contentType: mimeType,
         },
-        // public: true is deprecated. Make the object public to get a public URL.
     });
 
-    // Make the file public
+    // Make the file public to get a public URL.
     await file.makePublic();
     
     // Return the public URL
