@@ -101,7 +101,7 @@ export const fetchContractsForUser = async (userId: string, userRole: 'farmer' |
 
     if (type === 'active') {
         const myContractsQuery = query(contractsCollection, 
-            or(where('farmerId', '==', userId), where('companyId', '==', userId)),
+            where(userRole === 'farmer' ? 'farmerId' : 'companyId', '==', userId),
             where('status', '!=', 'Open')
         );
         const myContractsSnapshot = await getDocs(myContractsQuery);
@@ -110,7 +110,9 @@ export const fetchContractsForUser = async (userId: string, userRole: 'farmer' |
         return { myContracts, openContracts: [] };
     } else { // type === 'open'
         const openContractsQuery = userRole === 'farmer' 
+            // Farmers see all open contracts
             ? query(contractsCollection, where('status', '==', 'Open'))
+            // Companies see only their own open contracts
             : query(contractsCollection, where('status', '==', 'Open'), where('companyId', '==', userId));
         
         const openContractsSnapshot = await getDocs(openContractsQuery);
