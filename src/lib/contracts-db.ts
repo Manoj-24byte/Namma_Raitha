@@ -1,7 +1,7 @@
 
 'use server';
 
-import { collection, getDocs, query, where, addDoc, doc, updateDoc, orderBy, serverTimestamp, Timestamp, or, deleteDoc } from 'firebase/firestore';
+import { collection, getDocs, query, where, addDoc, doc, updateDoc, orderBy, serverTimestamp, Timestamp, or, deleteDoc, getDoc } from 'firebase/firestore';
 import { firestore } from './firebase';
 
 // Interfaces remain the same
@@ -95,31 +95,37 @@ export const fetchContractsForUser = async (userId: string, userRole: 'farmer' |
         return {
             id: doc.id,
             ...data,
-            createdAt: data.createdAt instanceof Timestamp ? data.createdAt.toDate().toISOString() : data.createdAt
+            createdAt: data.createdAt instanceof Timestamp ? data.createdAt.toDate().toISOString() : new Date().toISOString()
         } as Contract;
     };
 
+    let myContracts: Contract[] = [];
+    let openContracts: Contract[] = [];
+
     if (type === 'active') {
-        const myContractsQuery = query(contractsCollection, 
-            where(userRole === 'farmer' ? 'farmerId' : 'companyId', '==', userId),
-            where('status', '!=', 'Open')
-        );
-        const myContractsSnapshot = await getDocs(myContractsQuery);
-        let myContracts: Contract[] = myContractsSnapshot.docs.map(serializeContract);
-        myContracts.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
-        return { myContracts, openContracts: [] };
+        const participantField = userRole === 'farmer' ? 'farmerId' : 'companyId';
+        const q = query(contractsCollection, where(participantField, '==', userId));
+        const snapshot = await getDocs(q);
+        myContracts = snapshot.docs
+            .map(serializeContract)
+            .filter(c => c.status !== 'Open'); // Ensure we don't show open contracts here
     } else { // type === 'open'
-        const openContractsQuery = userRole === 'farmer' 
-            // Farmers see all open contracts
-            ? query(contractsCollection, where('status', '==', 'Open'))
-            // Companies see only their own open contracts
-            : query(contractsCollection, where('status', '==', 'Open'), where('companyId', '==', userId));
-        
-        const openContractsSnapshot = await getDocs(openContractsQuery);
-        let openContracts: Contract[] = openContractsSnapshot.docs.map(serializeContract);
-        openContracts.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
-        return { myContracts: [], openContracts };
+       if (userRole === 'farmer') {
+            const q = query(contractsCollection, where('status', '==', 'Open'));
+            const snapshot = await getDocs(q);
+            openContracts = snapshot.docs.map(serializeContract);
+        } else { // company
+            const q = query(contractsCollection, where('companyId', '==', userId), where('status', '==', 'Open'));
+            const snapshot = await getDocs(q);
+            openContracts = snapshot.docs.map(serializeContract);
+        }
     }
+    
+    // Sort results by creation date
+    myContracts.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+    openContracts.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+
+    return { myContracts, openContracts };
 
   } catch(error) {
       console.error("Error fetching contracts:", error);
@@ -171,7 +177,8 @@ export const addFarmerUpdate = async (contractId: string, update: Omit<FarmerUpd
         timestamp: serverTimestamp(),
     }
     const docRef = await addDoc(updatesCollection, newUpdate);
-    return { ...newUpdate, id: docRef.id } as FarmerUpdate;
+    const newDoc = await getDoc(docRef);
+    return { ...newDoc.data(), id: newDoc.id, timestamp: newDoc.data()?.timestamp.toDate().toISOString() } as FarmerUpdate;
 };
 
 export const addCompanyGuideline = async (contractId: string, guideline: Omit<CompanyGuideline, 'id' | 'guidelineTimestamp' | 'contractId'>): Promise<CompanyGuideline> => {
@@ -182,7 +189,8 @@ export const addCompanyGuideline = async (contractId: string, guideline: Omit<Co
         guidelineTimestamp: serverTimestamp(),
     }
     const docRef = await addDoc(guidelinesCollection, newGuideline);
-    return { ...newGuideline, id: docRef.id } as CompanyGuideline;
+    const newDoc = await getDoc(docRef);
+    return { ...newDoc.data(), id: newDoc.id, guidelineTimestamp: newDoc.data()?.guidelineTimestamp.toDate().toISOString() } as CompanyGuideline;
 }
 
 export const createContract = async (contractData: Omit<Contract, 'id' | 'status' | 'createdAt' | 'farmerId' | 'farmerName'>): Promise<Contract> => {
@@ -192,7 +200,8 @@ export const createContract = async (contractData: Omit<Contract, 'id' | 'status
       createdAt: serverTimestamp(),
     };
     const docRef = await addDoc(contractsCollection, newContract);
-    return { id: docRef.id, ...newContract } as Contract;
+    const newDoc = await getDoc(docRef);
+    return { id: docRef.id, ...newDoc.data() } as Contract;
 }
 
 export const acceptContract = async (contractId: string, farmerId: string, farmerName: string): Promise<Contract> => {
@@ -203,20 +212,19 @@ export const acceptContract = async (contractId: string, farmerId: string, farme
         farmerName
     };
     await updateDoc(contractRef, updateData);
-    return { id: contractId, ...updateData } as Partial<Contract> as Contract;
+    const updatedDoc = await getDoc(contractRef);
+    return { id: contractId, ...updatedDoc.data() } as Contract;
 }
 
 
 export const updateContractStatus = async (contractId: string, status: Contract['status']): Promise<Contract> => {
     const contractRef = doc(firestore, 'contracts', contractId);
     await updateDoc(contractRef, { status });
-    return { id: contractId, status } as Partial<Contract> as Contract;
+    const updatedDoc = await getDoc(contractRef);
+    return { id: contractId, ...updatedDoc.data() } as Contract;
 }
 
 export const deleteContract = async (contractId: string): Promise<void> => {
     const contractRef = doc(firestore, 'contracts', contractId);
     await deleteDoc(contractRef);
 };
-
-
-    
