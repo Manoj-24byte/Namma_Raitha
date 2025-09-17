@@ -90,18 +90,22 @@ export const fetchFarmers = async (): Promise<Farmer[]> => {
     }
 };
 
-export const fetchContractsForUser = async (userId: string, userRole: 'farmer' | 'company', type: 'active' | 'open'): Promise<Contract[]> => {
+export const fetchContractsForUser = async (userId: string, userRole: 'farmer' | 'company', type: 'active' | 'open' = 'active'): Promise<Contract[]> => {
     try {
         let contractsQuery;
-        if (type === 'active') {
-             const participantField = userRole === 'farmer' ? 'farmerId' : 'companyId';
-             contractsQuery = query(contractsCollection, where(participantField, '==', userId));
-        } else { // type === 'open'
-            if (userRole === 'farmer') {
+
+        if (type === 'open') {
+             if (userRole === 'farmer') {
+                // Farmers see all open contracts
                 contractsQuery = query(contractsCollection, where('status', '==', 'Open'));
-            } else { // company
+            } else { 
+                // Companies see only their own open contracts
                 contractsQuery = query(contractsCollection, where('companyId', '==', userId), where('status', '==', 'Open'));
             }
+        } else {
+            // Fetch 'active' contracts (anything not 'Open')
+            const participantField = userRole === 'farmer' ? 'farmerId' : 'companyId';
+            contractsQuery = query(contractsCollection, where(participantField, '==', userId));
         }
         
         const snapshot = await getDocs(contractsQuery);
@@ -110,12 +114,11 @@ export const fetchContractsForUser = async (userId: string, userRole: 'farmer' |
             ...doc.data(),
             createdAt: doc.data().createdAt?.toDate().toISOString()
         } as Contract));
-
-        // Post-fetch filter for active contracts because Firestore doesn't support '!=' with other filters.
-        if (type === 'active') {
-            contracts = contracts.filter(contract => contract.status !== 'Open');
-        }
         
+        if (type === 'active') {
+            contracts = contracts.filter(c => c.status !== 'Open');
+        }
+
         contracts.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
 
         return contracts;
@@ -163,30 +166,28 @@ export const fetchCompanyGuidelines = async (contractId: string): Promise<Compan
 }
 
 async function uploadImageFromDataUri(dataUri: string, path: string): Promise<string> {
-  const bucket = adminStorage.bucket();
+    const bucket = adminStorage.bucket();
+    
+    const matches = dataUri.match(/^data:(.+);base64,(.+)$/);
+    if (!matches || matches.length !== 3) {
+      throw new Error('Invalid data URI string format.');
+    }
   
-  const matches = dataUri.match(/^data:(.+);base64,(.+)$/);
-  if (!matches || matches.length !== 3) {
-    throw new Error('Invalid data URI string format.');
-  }
-
-  const mimeType = matches[1];
-  const base64Data = matches[2];
-  const buffer = Buffer.from(base64Data, 'base64');
+    const mimeType = matches[1];
+    const base64Data = matches[2];
+    const buffer = Buffer.from(base64Data, 'base64');
+    
+    const file = bucket.file(path);
+    
+    await file.save(buffer, {
+      metadata: {
+        contentType: mimeType,
+      },
+    });
   
-  const file = bucket.file(path);
-  
-  await file.save(buffer, {
-    metadata: {
-      contentType: mimeType,
-    },
-  });
-
-  // Make the file public to get a public URL.
-  await file.makePublic();
-  
-  // Return the public URL
-  return file.publicUrl();
+    await file.makePublic();
+    
+    return file.publicUrl();
 }
 
 export const addFarmerUpdate = async (
@@ -209,9 +210,18 @@ export const addFarmerUpdate = async (
         timestamp: serverTimestamp(),
     }
     const docRef = await addDoc(updatesCollection, newUpdate);
-    const newDoc = await getDoc(docRef);
-    const data = newDoc.data();
-    return { ...data, id: newDoc.id, timestamp: data?.timestamp?.toDate().toISOString() } as FarmerUpdate;
+    const newDocSnap = await getDoc(docRef);
+    const data = newDocSnap.data();
+
+     if (!data) {
+        throw new Error("Failed to create farmer update: document not found after creation.");
+    }
+
+    return { 
+        id: newDocSnap.id, 
+        ...data, 
+        timestamp: data.timestamp?.toDate().toISOString() 
+    } as FarmerUpdate;
 };
 
 export const addCompanyGuideline = async (contractId: string, guideline: Omit<CompanyGuideline, 'id' | 'guidelineTimestamp' | 'contractId'>): Promise<CompanyGuideline> => {
@@ -268,3 +278,5 @@ export const deleteContract = async (contractId: string): Promise<void> => {
     const contractRef = doc(firestore, 'contracts', contractId);
     await deleteDoc(contractRef);
 };
+
+    

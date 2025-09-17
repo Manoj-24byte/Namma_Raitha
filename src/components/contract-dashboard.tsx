@@ -97,30 +97,34 @@ export function ContractDashboard({ userType }: ContractDashboardProps) {
   const loadDashboardData = useCallback(async () => {
     if (!user) return;
 
-    setIsMyContractsLoading(true);
-    setIsOpenContractsLoading(true);
-
-    // Fetch my contracts
-    try {
-        const myContractsResult = await fetchContractsForUser(user.id, user.role as 'farmer' | 'company', 'active');
+    const fetchMyContracts = async () => {
+      setIsMyContractsLoading(true);
+      try {
+        const myContractsResult = await fetchContractsForUser(user.id, user.role as 'farmer' | 'company');
         setMyContracts(myContractsResult);
-    } catch (error) {
+      } catch (error) {
         console.error("Failed to fetch active contracts:", error);
         toast({ variant: 'destructive', title: "Error", description: "Could not load your active contracts." });
-    } finally {
+      } finally {
         setIsMyContractsLoading(false);
-    }
-
-    // Fetch open contracts
-    try {
-        const openContractsResult = await fetchContractsForUser(user.id, user.role as 'farmer' | 'company', 'open');
-        setOpenContracts(openContractsResult);
-    } catch (error) {
-        console.error("Failed to fetch open contracts:", error);
-        toast({ variant: 'destructive', title: "Error", description: "Could not load open contracts." });
-    } finally {
-        setIsOpenContractsLoading(false);
-    }
+      }
+    };
+    
+    const fetchOpenContracts = async () => {
+       setIsOpenContractsLoading(true);
+        try {
+            const openContractsResult = await fetchContractsForUser(user.id, user.role as 'farmer' | 'company', 'open');
+            setOpenContracts(openContractsResult);
+        } catch (error) {
+            console.error("Failed to fetch open contracts:", error);
+            toast({ variant: 'destructive', title: "Error", description: "Could not load open contracts." });
+        } finally {
+            setIsOpenContractsLoading(false);
+        }
+    };
+    
+    fetchMyContracts();
+    fetchOpenContracts();
   }, [user, toast]);
   
   useEffect(() => {
@@ -224,7 +228,7 @@ export function ContractDashboard({ userType }: ContractDashboardProps) {
     if (!file) return;
 
     setIsUploading(true);
-    setUploadProgress(30); // Show some initial progress
+    setUploadProgress(30);
 
     const reader = new FileReader();
     reader.readAsDataURL(file);
