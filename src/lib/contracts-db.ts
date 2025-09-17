@@ -95,11 +95,15 @@ export const fetchContractsForUser = async (userId: string, userRole: 'farmer' |
         where('status', '!=', 'Open')
     );
     
-    const openContractsQuery = query(contractsCollection, where('status', '==', 'Open'));
+    // Farmers see all open contracts. Companies see only their own open contracts.
+    const openContractsQuery = userRole === 'farmer' 
+        ? query(contractsCollection, where('status', '==', 'Open'))
+        : query(contractsCollection, where('status', '==', 'Open'), where('companyId', '==', userId));
+
 
     const [myContractsSnapshot, openContractsSnapshot] = await Promise.all([
         getDocs(myContractsQuery),
-        userRole === 'farmer' ? getDocs(openContractsQuery) : Promise.resolve({ docs: [] })
+        getDocs(openContractsQuery)
     ]);
 
     const serializeContract = (doc: any): Contract => {
