@@ -88,27 +88,8 @@ export const fetchFarmers = async (): Promise<Farmer[]> => {
     }
 };
 
-export const fetchContractsForUser = async (userId: string, userRole: 'farmer' | 'company'): Promise<{ myContracts: Contract[], openContracts: Contract[] }> => {
+export const fetchContractsForUser = async (userId: string, userRole: 'farmer' | 'company', type: 'active' | 'open'): Promise<{ myContracts: Contract[], openContracts: Contract[] }> => {
   try {
-    // Query for contracts that are NOT open and involve the user either as farmer or company. These are "active" contracts.
-    const myContractsQuery = query(contractsCollection, 
-        or(where('farmerId', '==', userId), where('companyId', '==', userId)),
-        where('status', '!=', 'Open')
-    );
-    
-    // For "open" contracts:
-    // Farmers see all open contracts from all companies.
-    // Companies see only their own open contracts.
-    const openContractsQuery = userRole === 'farmer' 
-        ? query(contractsCollection, where('status', '==', 'Open'))
-        : query(contractsCollection, where('status', '==', 'Open'), where('companyId', '==', userId));
-
-
-    const [myContractsSnapshot, openContractsSnapshot] = await Promise.all([
-        getDocs(myContractsQuery),
-        getDocs(openContractsQuery)
-    ]);
-
     const serializeContract = (doc: any): Contract => {
         const data = doc.data();
         return {
@@ -117,16 +98,26 @@ export const fetchContractsForUser = async (userId: string, userRole: 'farmer' |
             createdAt: data.createdAt instanceof Timestamp ? data.createdAt.toDate().toISOString() : data.createdAt
         } as Contract;
     };
-    
-    let myContracts: Contract[] = myContractsSnapshot.docs.map(serializeContract);
-    let openContracts: Contract[] = openContractsSnapshot.docs.map(serializeContract);
 
-    // Sort by creation date descending
-    const sortByDate = (a: Contract, b: Contract) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
-    myContracts.sort(sortByDate);
-    openContracts.sort(sortByDate);
-
-    return { myContracts, openContracts };
+    if (type === 'active') {
+        const myContractsQuery = query(contractsCollection, 
+            or(where('farmerId', '==', userId), where('companyId', '==', userId)),
+            where('status', '!=', 'Open')
+        );
+        const myContractsSnapshot = await getDocs(myContractsQuery);
+        let myContracts: Contract[] = myContractsSnapshot.docs.map(serializeContract);
+        myContracts.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+        return { myContracts, openContracts: [] };
+    } else { // type === 'open'
+        const openContractsQuery = userRole === 'farmer' 
+            ? query(contractsCollection, where('status', '==', 'Open'))
+            : query(contractsCollection, where('status', '==', 'Open'), where('companyId', '==', userId));
+        
+        const openContractsSnapshot = await getDocs(openContractsQuery);
+        let openContracts: Contract[] = openContractsSnapshot.docs.map(serializeContract);
+        openContracts.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+        return { myContracts: [], openContracts };
+    }
 
   } catch(error) {
       console.error("Error fetching contracts:", error);
@@ -224,3 +215,6 @@ export const deleteContract = async (contractId: string): Promise<void> => {
     const contractRef = doc(firestore, 'contracts', contractId);
     await deleteDoc(contractRef);
 };
+
+
+    

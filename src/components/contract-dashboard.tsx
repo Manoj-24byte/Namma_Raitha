@@ -65,7 +65,8 @@ export function ContractDashboard({ userType }: ContractDashboardProps) {
   const router = useRouter();
   const [myContracts, setMyContracts] = useState<Contract[]>([]);
   const [openContracts, setOpenContracts] = useState<Contract[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const [isMyContractsLoading, setIsMyContractsLoading] = useState(true);
+  const [isOpenContractsLoading, setIsOpenContractsLoading] = useState(true);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [isDetailsOpen, setIsDetailsOpen] = useState(false);
   const [selectedContract, setSelectedContract] = useState<Contract | null>(null);
@@ -97,11 +98,19 @@ export function ContractDashboard({ userType }: ContractDashboardProps) {
 
   const loadDashboardData = useCallback(async () => {
     if (!user) return;
-    setIsLoading(true);
-    const { myContracts, openContracts } = await fetchContractsForUser(user.id, user.role as 'farmer' | 'company');
-    setMyContracts(myContracts);
-    setOpenContracts(openContracts);
-    setIsLoading(false);
+    setIsMyContractsLoading(true);
+    setIsOpenContractsLoading(true);
+
+    // Fetch my contracts
+    const { myContracts: fetchedMyContracts } = await fetchContractsForUser(user.id, user.role as 'farmer' | 'company', 'active');
+    setMyContracts(fetchedMyContracts);
+    setIsMyContractsLoading(false);
+
+    // Fetch open contracts
+    const { openContracts: fetchedOpenContracts } = await fetchContractsForUser(user.id, user.role as 'farmer' | 'company', 'open');
+    setOpenContracts(fetchedOpenContracts);
+    setIsOpenContractsLoading(false);
+    
   }, [user]);
   
   useEffect(() => {
@@ -336,12 +345,12 @@ export function ContractDashboard({ userType }: ContractDashboardProps) {
             </CardHeader>
         </Card>
       
-       {renderContractsView("Your Active Contracts", myContracts, "You have no active contracts.", isLoading)}
+       {renderContractsView("Your Active Contracts", myContracts, "You have no active contracts.", isMyContractsLoading)}
        
        <Separator />
        
-       {user.role === 'farmer' && renderContractsView("Open Contracts Available", openContracts, "No open contracts available right now.", isLoading)}
-       {user.role === 'company' && renderContractsView("Your Open Contract Postings", openContracts, "You have not posted any open contracts.", isLoading)}
+       {user.role === 'farmer' && renderContractsView("Open Contracts Available", openContracts, "No open contracts available right now.", isOpenContractsLoading)}
+       {user.role === 'company' && renderContractsView("Your Open Contract Postings", openContracts, "You have not posted any open contracts.", isOpenContractsLoading)}
 
 
         {/* Create/Propose Contract Dialog */}
@@ -552,5 +561,7 @@ export function ContractDashboard({ userType }: ContractDashboardProps) {
     </div>
   );
 }
+
+    
 
     
