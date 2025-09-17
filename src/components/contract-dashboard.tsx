@@ -240,7 +240,7 @@ export function ContractDashboard({ userType }: ContractDashboardProps) {
     return <div className="flex justify-center items-center p-8"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>;
   }
 
-  const renderContractCard = (contract: Contract, isMyContract: boolean) => (
+  const renderContractCard = (contract: Contract) => (
        <Card key={contract.id}>
             <CardHeader>
                 <div className="flex justify-between items-start">
@@ -258,44 +258,43 @@ export function ContractDashboard({ userType }: ContractDashboardProps) {
                 <p><strong>{T.period}:</strong> {new Date(contract.startDate).toLocaleDateString()} - {new Date(contract.endDate).toLocaleDateString()}</p>
             </CardContent>
             <CardFooter className="flex gap-2">
-                {isMyContract ? (
+                {contract.status !== 'Open' ? (
                      <Button className="w-full mt-4" onClick={() => handleViewDetails(contract)}>{T.viewDetails}</Button>
                 ) : (
-                    user.role === 'farmer' && (
+                    user.role === 'farmer' ? (
                         <Button className="w-full" onClick={() => handleAcceptContract(contract.id)}>
                             <Check className="mr-2 h-4 w-4" /> Accept Contract
                         </Button>
+                    ) : (
+                        <AlertDialog>
+                          <AlertDialogTrigger asChild>
+                            <Button className="w-full" variant="destructive">
+                                <Trash2 className="mr-2 h-4 w-4" /> Delete Listing
+                            </Button>
+                          </AlertDialogTrigger>
+                          <AlertDialogContent>
+                            <AlertDialogHeader>
+                              <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+                              <AlertDialogDescription>
+                                This will permanently delete this open contract listing. This action cannot be undone.
+                              </AlertDialogDescription>
+                            </AlertDialogHeader>
+                            <AlertDialogFooter>
+                              <AlertDialogCancel>Go Back</AlertDialogCancel>
+                              <AlertDialogAction onClick={() => handleDeleteContract(contract.id)} disabled={isDeleting}>
+                                {isDeleting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                                Yes, Delete
+                              </AlertDialogAction>
+                            </AlertDialogFooter>
+                          </AlertDialogContent>
+                        </AlertDialog>
                     )
-                )}
-                 {user.role === 'company' && contract.status === 'Open' && (
-                    <AlertDialog>
-                      <AlertDialogTrigger asChild>
-                        <Button className="w-full" variant="destructive">
-                            <Trash2 className="mr-2 h-4 w-4" /> Delete Listing
-                        </Button>
-                      </AlertDialogTrigger>
-                      <AlertDialogContent>
-                        <AlertDialogHeader>
-                          <AlertDialogTitle>Are you sure?</AlertDialogTitle>
-                          <AlertDialogDescription>
-                            This will permanently delete this open contract listing. This action cannot be undone.
-                          </AlertDialogDescription>
-                        </AlertDialogHeader>
-                        <AlertDialogFooter>
-                          <AlertDialogCancel>Go Back</AlertDialogCancel>
-                          <AlertDialogAction onClick={() => handleDeleteContract(contract.id)} disabled={isDeleting}>
-                            {isDeleting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                            Yes, Delete
-                          </AlertDialogAction>
-                        </AlertDialogFooter>
-                      </AlertDialogContent>
-                    </AlertDialog>
                 )}
             </CardFooter>
         </Card>
   );
 
-  const renderContractsView = (title: string, contractList: Contract[], emptyMessage: string, isMyContracts: boolean) => (
+  const renderContractsView = (title: string, contractList: Contract[], emptyMessage: string) => (
     <div className="space-y-4">
         <div className="flex justify-between items-center">
             <h2 className="text-xl font-semibold">{title}</h2>
@@ -305,7 +304,7 @@ export function ContractDashboard({ userType }: ContractDashboardProps) {
              <div className="flex justify-center items-center p-8"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>
         ) : contractList.length > 0 ? (
             <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-                {contractList.map(c => renderContractCard(c, isMyContracts))}
+                {contractList.map(c => renderContractCard(c))}
             </div>
         ) : (
              <p className="text-muted-foreground text-center py-4">{emptyMessage}</p>
@@ -334,12 +333,12 @@ export function ContractDashboard({ userType }: ContractDashboardProps) {
             </CardHeader>
         </Card>
       
-       {renderContractsView("Your Active Contracts", myContracts, "You have no active contracts.", true)}
+       {renderContractsView("Your Active Contracts", myContracts, "You have no active contracts.")}
        
        <Separator />
        
-       {user.role === 'farmer' && renderContractsView("Open Contracts", openContracts, "No open contracts available right now.", false)}
-       {user.role === 'company' && renderContractsView("Your Open Contract Postings", openContracts, "You have not posted any open contracts.", true)}
+       {user.role === 'farmer' && renderContractsView("Open Contracts Available", openContracts, "No open contracts available right now.")}
+       {user.role === 'company' && renderContractsView("Your Open Contract Postings", openContracts, "You have not posted any open contracts.")}
 
 
         {/* Create/Propose Contract Dialog */}

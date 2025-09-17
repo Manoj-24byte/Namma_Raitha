@@ -90,12 +90,15 @@ export const fetchFarmers = async (): Promise<Farmer[]> => {
 
 export const fetchContractsForUser = async (userId: string, userRole: 'farmer' | 'company'): Promise<{ myContracts: Contract[], openContracts: Contract[] }> => {
   try {
+    // Query for contracts that are NOT open and involve the user either as farmer or company. These are "active" contracts.
     const myContractsQuery = query(contractsCollection, 
         or(where('farmerId', '==', userId), where('companyId', '==', userId)),
         where('status', '!=', 'Open')
     );
     
-    // Farmers see all open contracts. Companies see only their own open contracts.
+    // For "open" contracts:
+    // Farmers see all open contracts from all companies.
+    // Companies see only their own open contracts.
     const openContractsQuery = userRole === 'farmer' 
         ? query(contractsCollection, where('status', '==', 'Open'))
         : query(contractsCollection, where('status', '==', 'Open'), where('companyId', '==', userId));
