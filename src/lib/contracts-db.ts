@@ -101,7 +101,6 @@ export const fetchContractsForUser = async (userId: string, userRole: 'farmer' |
             } as Contract;
         };
 
-        let contracts: Contract[] = [];
         let q;
 
         if (type === 'active') {
@@ -109,14 +108,15 @@ export const fetchContractsForUser = async (userId: string, userRole: 'farmer' |
             q = query(contractsCollection, where(participantField, '==', userId), where('status', '!=', 'Open'));
         } else { // type === 'open'
             if (userRole === 'farmer') {
+                // Farmers see all open contracts.
                 q = query(contractsCollection, where('status', '==', 'Open'));
-            } else { // company
+            } else { // Companies see only their own open contracts.
                 q = query(contractsCollection, where('companyId', '==', userId), where('status', '==', 'Open'));
             }
         }
         
         const snapshot = await getDocs(q);
-        contracts = snapshot.docs.map(serializeContract);
+        const contracts = snapshot.docs.map(serializeContract);
 
         // Sort results by creation date
         contracts.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
