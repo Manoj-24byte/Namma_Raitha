@@ -172,29 +172,30 @@ export const fetchCompanyGuidelines = async (contractId: string): Promise<Compan
 }
 
 async function uploadImageFromDataUri(dataUri: string, path: string): Promise<string> {
-    const bucket = adminStorage.bucket();
-    
-    const matches = dataUri.match(/^data:(.+);base64,(.+)$/);
-    if (!matches || matches.length !== 3) {
-        throw new Error('Invalid data URI string format.');
-    }
-    const mimeType = matches[1];
-    const base64Data = matches[2];
-    const buffer = Buffer.from(base64Data, 'base64');
-    
-    const file = bucket.file(path);
-    
-    await file.save(buffer, {
-        metadata: {
-            contentType: mimeType,
-        },
-    });
+  const bucket = adminStorage.bucket();
+  
+  const matches = dataUri.match(/^data:(.+);base64,(.+)$/);
+  if (!matches || matches.length !== 3) {
+    throw new Error('Invalid data URI string format.');
+  }
 
-    // Make the file public to get a public URL.
-    await file.makePublic();
-    
-    // Return the public URL
-    return file.publicUrl();
+  const mimeType = matches[1];
+  const base64Data = matches[2];
+  const buffer = Buffer.from(base64Data, 'base64');
+  
+  const file = bucket.file(path);
+  
+  await file.save(buffer, {
+    metadata: {
+      contentType: mimeType,
+    },
+  });
+
+  // Make the file public to get a public URL.
+  await file.makePublic();
+  
+  // Return the public URL
+  return file.publicUrl();
 }
 
 export const addFarmerUpdate = async (
