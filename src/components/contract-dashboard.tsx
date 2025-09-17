@@ -100,18 +100,28 @@ export function ContractDashboard({ userType }: ContractDashboardProps) {
     setIsMyContractsLoading(true);
     setIsOpenContractsLoading(true);
 
-    const [myContractsResult, openContractsResult] = await Promise.all([
-        fetchContractsForUser(user.id, user.role as 'farmer' | 'company', 'active'),
-        fetchContractsForUser(user.id, user.role as 'farmer' | 'company', 'open')
-    ]);
-    
-    setMyContracts(myContractsResult);
-    setIsMyContractsLoading(false);
+    // Fetch my contracts
+    try {
+        const myContractsResult = await fetchContractsForUser(user.id, user.role as 'farmer' | 'company', 'active');
+        setMyContracts(myContractsResult);
+    } catch (error) {
+        console.error("Failed to fetch active contracts:", error);
+        toast({ variant: 'destructive', title: "Error", description: "Could not load your active contracts." });
+    } finally {
+        setIsMyContractsLoading(false);
+    }
 
-    setOpenContracts(openContractsResult);
-    setIsOpenContractsLoading(false);
-    
-  }, [user]);
+    // Fetch open contracts
+    try {
+        const openContractsResult = await fetchContractsForUser(user.id, user.role as 'farmer' | 'company', 'open');
+        setOpenContracts(openContractsResult);
+    } catch (error) {
+        console.error("Failed to fetch open contracts:", error);
+        toast({ variant: 'destructive', title: "Error", description: "Could not load open contracts." });
+    } finally {
+        setIsOpenContractsLoading(false);
+    }
+  }, [user, toast]);
   
   useEffect(() => {
     loadDashboardData();
