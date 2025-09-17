@@ -25,7 +25,7 @@ function serializeTimestamps(obj: any): any {
   }
 
   // Handle Firestore Timestamps by converting them to ISO strings
-  if (typeof obj.toDate === 'function') {
+  if (obj instanceof Timestamp || (obj.toDate && typeof obj.toDate === 'function')) {
     return obj.toDate().toISOString();
   }
   
