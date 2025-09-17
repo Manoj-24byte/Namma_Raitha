@@ -23,8 +23,6 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '.
 import { useAuth } from '@/context/auth-context';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from './ui/alert-dialog';
 import { useRouter } from 'next/navigation';
-import { storage } from '@/lib/firebase';
-import { ref, uploadBytesResumable, getDownloadURL } from "firebase/storage";
 import { Progress } from './ui/progress';
 import { Skeleton } from './ui/skeleton';
 
@@ -45,7 +43,7 @@ const farmerUpdateSchema = z.object({
   fertilizerUsed: z.string().min(1, 'Please enter fertilizer details'),
   pesticideUsed: z.string().min(1, 'Please enter pesticide details'),
   notes: z.string().optional(),
-  photoUrl: z.string().optional(),
+  photoDataUri: z.string().optional(),
 });
 type FarmerUpdateFormData = z.infer<typeof farmerUpdateSchema>;
 
@@ -88,7 +86,7 @@ export function ContractDashboard({ userType }: ContractDashboardProps) {
 
   const farmerUpdateForm = useForm<FarmerUpdateFormData>({
     resolver: zodResolver(farmerUpdateSchema),
-    defaultValues: { fertilizerUsed: '', pesticideUsed: '', notes: '', photoUrl: '' }
+    defaultValues: { fertilizerUsed: '', pesticideUsed: '', notes: '', photoDataUri: '' }
   });
   
   const companyGuidelineForm = useForm<CompanyGuidelineFormData>({
@@ -107,10 +105,10 @@ export function ContractDashboard({ userType }: ContractDashboardProps) {
         fetchContractsForUser(user.id, user.role as 'farmer' | 'company', 'open')
     ]);
     
-    setMyContracts(myContractsResult.myContracts);
+    setMyContracts(myContractsResult);
     setIsMyContractsLoading(false);
 
-    setOpenContracts(openContractsResult.openContracts);
+    setOpenContracts(openContractsResult);
     setIsOpenContractsLoading(false);
     
   }, [user]);
@@ -192,7 +190,7 @@ export function ContractDashboard({ userType }: ContractDashboardProps) {
     const result = await addFarmerUpdateAction(selectedContract.id, data);
     if (result.success) {
       toast({ title: "Update Added", description: "Your update has been logged." });
-      farmerUpdateForm.reset({ fertilizerUsed: '', pesticideUsed: '', notes: '', photoUrl: '' });
+      farmerUpdateForm.reset({ fertilizerUsed: '', pesticideUsed: '', notes: '', photoDataUri: '' });
       await loadDetailsData(selectedContract.id);
     } else {
       toast({ variant: 'destructive', title: "Error", description: result.error });
@@ -213,34 +211,28 @@ export function ContractDashboard({ userType }: ContractDashboardProps) {
 
   const handleFileChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
-    if (!file || !selectedContract || !user) return;
+    if (!file) return;
 
     setIsUploading(true);
-    setUploadProgress(0);
-    
-    const storageRef = ref(storage, `contract-updates/${selectedContract.id}/${user.id}/${Date.now()}_${file.name}`);
-    const uploadTask = uploadBytesResumable(storageRef, file);
+    setUploadProgress(30); // Show some initial progress
 
-    uploadTask.on('state_changed',
-      (snapshot) => {
-        const progress = (snapshot.bytesTransferred / snapshot.totalBytes) * 100;
-        setUploadProgress(progress);
-      },
-      (error) => {
-        console.error("Error uploading image:", error);
-        toast({ variant: 'destructive', title: "Upload Failed", description: "Could not upload the image. Please try again." });
+    const reader = new FileReader();
+    reader.readAsDataURL(file);
+    reader.onload = () => {
+        setUploadProgress(100);
+        farmerUpdateForm.setValue('photoDataUri', reader.result as string);
+        toast({ title: "Image Ready", description: "Image is ready to be submitted with your update." });
         setIsUploading(false);
-      },
-      async () => {
-        const downloadURL = await getDownloadURL(uploadTask.snapshot.ref);
-        farmerUpdateForm.setValue('photoUrl', downloadURL);
-        toast({ title: "Image Uploaded", description: "Image is ready to be submitted with your update." });
+    };
+    reader.onerror = (error) => {
+        console.error("Error reading file:", error);
+        toast({ variant: 'destructive', title: "Read Failed", description: "Could not read the image file." });
         setIsUploading(false);
-        if (fileInputRef.current) {
-            fileInputRef.current.value = '';
-        }
-      }
-    );
+    };
+
+    if (fileInputRef.current) {
+        fileInputRef.current.value = '';
+    }
   };
   
   const handleChatNavigation = (partnerId: string) => {
@@ -258,7 +250,7 @@ export function ContractDashboard({ userType }: ContractDashboardProps) {
                 <div className="flex justify-between items-start">
                     <div>
                         <CardTitle className="text-lg">{contract.cropType}</CardTitle>
-                        <CardDescription>{T.with} {contract.companyName}</CardDescription>
+                        <CardDescription>{T.with} {user.role === 'farmer' ? contract.companyName : contract.farmerName || 'Any Farmer'}</CardDescription>
                     </div>
                     <Badge variant={contract.status === 'Active' ? 'default' : (contract.status === 'Open' ? 'outline' : 'secondary')}>{contract.status}</Badge>
                 </div>
@@ -532,13 +524,13 @@ export function ContractDashboard({ userType }: ContractDashboardProps) {
                                                     </div>
                                                 )}
 
-                                                {farmerUpdateForm.watch('photoUrl') && !isUploading && (
+                                                {farmerUpdateForm.watch('photoDataUri') && !isUploading && (
                                                     <div className="relative h-24 w-24">
-                                                        <Image src={farmerUpdateForm.watch('photoUrl')!} alt="Uploaded preview" fill className="rounded-md object-cover" />
+                                                        <Image src={farmerUpdateForm.watch('photoDataUri')!} alt="Uploaded preview" fill className="rounded-md object-cover" />
                                                     </div>
                                                 )}
                                                 <div className="flex justify-between gap-2">
-                                                    <Input type="file" accept="image/*" className="hidden" ref={fileInputRef} onChange={handleFileChange} />
+                                                    <Input type="file" accept="image/*" className="hidden" ref={fileInputRef} onChange={handleFileChange} disabled={isUploading} />
                                                     <Button type="button" variant="outline" onClick={() => fileInputRef.current?.click()} disabled={isUploading}>
                                                         <Upload className="mr-2 h-4 w-4" />
                                                         {T.uploadPhoto}
@@ -563,10 +555,5 @@ export function ContractDashboard({ userType }: ContractDashboardProps) {
     </div>
   );
 }
-    
-
-    
-
-    
 
     

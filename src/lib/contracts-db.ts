@@ -3,6 +3,8 @@
 
 import { collection, getDocs, query, where, addDoc, doc, updateDoc, orderBy, serverTimestamp, Timestamp, or, deleteDoc, getDoc } from 'firebase/firestore';
 import { firestore } from './firebase';
+import { adminStorage } from './firebase-admin';
+import { v4 as uuidv4 } from 'uuid';
 
 // Interfaces remain the same
 export interface Contract {
@@ -88,49 +90,43 @@ export const fetchFarmers = async (): Promise<Farmer[]> => {
     }
 };
 
-export const fetchContractsForUser = async (userId: string, userRole: 'farmer' | 'company', type: 'active' | 'open'): Promise<{ myContracts: Contract[], openContracts: Contract[] }> => {
-  try {
-    const serializeContract = (doc: any): Contract => {
-        const data = doc.data();
-        return {
-            id: doc.id,
-            ...data,
-            createdAt: data.createdAt instanceof Timestamp ? data.createdAt.toDate().toISOString() : new Date().toISOString()
-        } as Contract;
-    };
+export const fetchContractsForUser = async (userId: string, userRole: 'farmer' | 'company', type: 'active' | 'open'): Promise<Contract[]> => {
+    try {
+        const serializeContract = (doc: any): Contract => {
+            const data = doc.data();
+            return {
+                id: doc.id,
+                ...data,
+                createdAt: data.createdAt instanceof Timestamp ? data.createdAt.toDate().toISOString() : new Date().toISOString()
+            } as Contract;
+        };
 
-    let myContracts: Contract[] = [];
-    let openContracts: Contract[] = [];
+        let contracts: Contract[] = [];
+        let q;
 
-    if (type === 'active') {
-        const participantField = userRole === 'farmer' ? 'farmerId' : 'companyId';
-        const q = query(contractsCollection, where(participantField, '==', userId));
-        const snapshot = await getDocs(q);
-        myContracts = snapshot.docs
-            .map(serializeContract)
-            .filter(c => c.status !== 'Open'); // Ensure we don't show open contracts here
-    } else { // type === 'open'
-       if (userRole === 'farmer') {
-            const q = query(contractsCollection, where('status', '==', 'Open'));
-            const snapshot = await getDocs(q);
-            openContracts = snapshot.docs.map(serializeContract);
-        } else { // company
-            const q = query(contractsCollection, where('companyId', '==', userId), where('status', '==', 'Open'));
-            const snapshot = await getDocs(q);
-            openContracts = snapshot.docs.map(serializeContract);
+        if (type === 'active') {
+            const participantField = userRole === 'farmer' ? 'farmerId' : 'companyId';
+            q = query(contractsCollection, where(participantField, '==', userId), where('status', '!=', 'Open'));
+        } else { // type === 'open'
+            if (userRole === 'farmer') {
+                q = query(contractsCollection, where('status', '==', 'Open'));
+            } else { // company
+                q = query(contractsCollection, where('companyId', '==', userId), where('status', '==', 'Open'));
+            }
         }
+        
+        const snapshot = await getDocs(q);
+        contracts = snapshot.docs.map(serializeContract);
+
+        // Sort results by creation date
+        contracts.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+
+        return contracts;
+
+    } catch (error) {
+        console.error("Error fetching contracts for user:", error);
+        return [];
     }
-    
-    // Sort results by creation date
-    myContracts.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
-    openContracts.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
-
-    return { myContracts, openContracts };
-
-  } catch(error) {
-      console.error("Error fetching contracts:", error);
-      return { myContracts: [], openContracts: [] };
-  }
 };
 
 export const fetchFarmerUpdates = async (contractId: string): Promise<FarmerUpdate[]> => {
@@ -169,10 +165,49 @@ export const fetchCompanyGuidelines = async (contractId: string): Promise<Compan
     }
 }
 
-export const addFarmerUpdate = async (contractId: string, update: Omit<FarmerUpdate, 'id' | 'timestamp' | 'contractId'>): Promise<FarmerUpdate> => {
+async function uploadImageFromDataUri(dataUri: string, path: string): Promise<string> {
+    const bucket = adminStorage.bucket();
+    
+    // Extract mime type and base64 data
+    const matches = dataUri.match(/^data:(.+);base64,(.+)$/);
+    if (!matches || matches.length !== 3) {
+        throw new Error('Invalid data URI string');
+    }
+    const mimeType = matches[1];
+    const base64Data = matches[2];
+    const buffer = Buffer.from(base64Data, 'base64');
+    
+    // Create a file in the bucket
+    const file = bucket.file(path);
+    
+    // Upload the image
+    await file.save(buffer, {
+        metadata: {
+            contentType: mimeType,
+        },
+        public: true, // Make the file publicly readable
+    });
+    
+    // Return the public URL
+    return file.publicUrl();
+}
+
+export const addFarmerUpdate = async (
+  contractId: string,
+  update: Omit<FarmerUpdate, 'id' | 'timestamp' | 'contractId' | 'photoUrl'> & { photoDataUri?: string }
+): Promise<FarmerUpdate> => {
+    const { photoDataUri, ...updateData } = update;
+    let photoUrl: string | undefined;
+
+    if (photoDataUri) {
+        const imagePath = `contract-updates/${contractId}/${uuidv4()}.jpg`;
+        photoUrl = await uploadImageFromDataUri(photoDataUri, imagePath);
+    }
+    
     const updatesCollection = collection(firestore, 'contracts', contractId, 'farmerUpdates');
     const newUpdate = {
-        ...update,
+        ...updateData,
+        photoUrl,
         contractId,
         timestamp: serverTimestamp(),
     }
@@ -228,3 +263,5 @@ export const deleteContract = async (contractId: string): Promise<void> => {
     const contractRef = doc(firestore, 'contracts', contractId);
     await deleteDoc(contractRef);
 };
+
+    

@@ -1,5 +1,4 @@
 
-
 'use server';
 
 import '@/lib/firebase-admin'; // Ensure admin app is initialized
@@ -251,7 +250,7 @@ export async function updateContractStatusAction(contractId: string, status: Con
     }
 }
 
-export async function addFarmerUpdateAction(contractId: string, updateData: Omit<FarmerUpdate, 'id' | 'timestamp' | 'contractId'>): Promise<{ success: boolean; data?: FarmerUpdate; error?: string; }> {
+export async function addFarmerUpdateAction(contractId: string, updateData: Omit<FarmerUpdate, 'id' | 'timestamp' | 'contractId' | 'photoUrl'> & { photoDataUri?: string }): Promise<{ success: boolean; data?: FarmerUpdate; error?: string; }> {
     try {
         const result = await addFarmerUpdate(contractId, updateData);
         return { success: true, data: serializeTimestamps(result) };
@@ -426,3 +425,5 @@ export async function summarizeHistoryAction(
     return { success: false, error: 'Failed to summarize history.' };
   }
 }
+
+    
