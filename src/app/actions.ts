@@ -425,5 +425,3 @@ export async function summarizeHistoryAction(
     return { success: false, error: 'Failed to summarize history.' };
   }
 }
-
-    
