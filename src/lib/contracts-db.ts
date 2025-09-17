@@ -1,7 +1,7 @@
 
 'use server';
 
-import { collection, getDocs, query, where, addDoc, doc, updateDoc, orderBy, serverTimestamp, Timestamp, or, deleteDoc, getDoc } from 'firebase/firestore';
+import { collection, getDocs, query, where, addDoc, doc, updateDoc, orderBy, serverTimestamp, Timestamp, deleteDoc, getDoc } from 'firebase/firestore';
 import { firestore } from './firebase';
 import { adminStorage } from './firebase-admin';
 import { v4 as uuidv4 } from 'uuid';
@@ -92,22 +92,12 @@ export const fetchFarmers = async (): Promise<Farmer[]> => {
 
 export const fetchContractsForUser = async (userId: string, userRole: 'farmer' | 'company', type: 'active' | 'open'): Promise<Contract[]> => {
     try {
-        const serializeContract = (doc: any): Contract => {
-            const data = doc.data();
-            return {
-                id: doc.id,
-                ...data,
-                createdAt: data.createdAt instanceof Timestamp ? data.createdAt.toDate().toISOString() : new Date().toISOString()
-            } as Contract;
-        };
-
         let q;
-
         if (type === 'active') {
-            // Fetch contracts where the user is a participant and the status is NOT 'Open'.
-            // This covers 'Active', 'Completed', 'Rejected', etc.
+            // Fetch contracts where the user is a participant.
             const participantField = userRole === 'farmer' ? 'farmerId' : 'companyId';
-            q = query(contractsCollection, where(participantField, '==', userId), where('status', '!=', 'Open'));
+            q = query(contractsCollection, where(participantField, '==', userId));
+
         } else { // type === 'open'
             if (userRole === 'farmer') {
                 // Farmers see all contracts with 'Open' status.
@@ -119,7 +109,17 @@ export const fetchContractsForUser = async (userId: string, userRole: 'farmer' |
         }
         
         const snapshot = await getDocs(q);
-        const contracts = snapshot.docs.map(serializeContract);
+        const contracts = snapshot.docs
+            .map(doc => {
+                const data = doc.data();
+                return {
+                    id: doc.id,
+                    ...data,
+                    createdAt: data.createdAt instanceof Timestamp ? data.createdAt.toDate().toISOString() : new Date().toISOString()
+                } as Contract;
+            })
+            // Post-query filter for active contracts to exclude 'Open' status
+            .filter(contract => type === 'active' ? contract.status !== 'Open' : true);
 
         // Sort results by creation date, most recent first.
         contracts.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
