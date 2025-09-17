@@ -98,17 +98,19 @@ export function ContractDashboard({ userType }: ContractDashboardProps) {
 
   const loadDashboardData = useCallback(async () => {
     if (!user) return;
+
     setIsMyContractsLoading(true);
     setIsOpenContractsLoading(true);
 
-    // Fetch my contracts
-    const { myContracts: fetchedMyContracts } = await fetchContractsForUser(user.id, user.role as 'farmer' | 'company', 'active');
-    setMyContracts(fetchedMyContracts);
+    const [myContractsResult, openContractsResult] = await Promise.all([
+        fetchContractsForUser(user.id, user.role as 'farmer' | 'company', 'active'),
+        fetchContractsForUser(user.id, user.role as 'farmer' | 'company', 'open')
+    ]);
+    
+    setMyContracts(myContractsResult.myContracts);
     setIsMyContractsLoading(false);
 
-    // Fetch open contracts
-    const { openContracts: fetchedOpenContracts } = await fetchContractsForUser(user.id, user.role as 'farmer' | 'company', 'open');
-    setOpenContracts(fetchedOpenContracts);
+    setOpenContracts(openContractsResult.openContracts);
     setIsOpenContractsLoading(false);
     
   }, [user]);
@@ -561,6 +563,7 @@ export function ContractDashboard({ userType }: ContractDashboardProps) {
     </div>
   );
 }
+    
 
     
 
