@@ -3,8 +3,6 @@
 
 import { collection, getDocs, query, where, addDoc, doc, updateDoc, orderBy, serverTimestamp, deleteDoc, getDoc } from 'firebase/firestore';
 import { firestore } from './firebase';
-import { adminStorage } from './firebase-admin';
-import { v4 as uuidv4 } from 'uuid';
 
 // Interfaces remain the same
 export interface Contract {
@@ -36,7 +34,7 @@ export interface FarmerUpdate {
   fertilizerUsed: string;
   pesticideUsed: string;
   notes?: string;
-  photoUrl?: string;
+  photoUrl?: string; // This will now store the data URI
 }
 
 export interface CompanyGuideline {
@@ -165,30 +163,6 @@ export const fetchCompanyGuidelines = async (contractId: string): Promise<Compan
     }
 }
 
-async function uploadImageFromDataUri(dataUri: string, path: string): Promise<string> {
-    const bucket = adminStorage.bucket();
-    
-    const matches = dataUri.match(/^data:(.+);base64,(.+)$/);
-    if (!matches || matches.length !== 3) {
-      throw new Error('Invalid data URI string format.');
-    }
-  
-    const mimeType = matches[1];
-    const base64Data = matches[2];
-    const buffer = Buffer.from(base64Data, 'base64');
-    
-    const file = bucket.file(path);
-    
-    await file.save(buffer, {
-      metadata: {
-        contentType: mimeType,
-      },
-    });
-  
-    await file.makePublic();
-    
-    return file.publicUrl();
-}
 
 export const addFarmerUpdate = async (
   contractId: string,
@@ -203,13 +177,10 @@ export const addFarmerUpdate = async (
         contractId,
         timestamp: serverTimestamp(),
     };
-
+    
+    // If a photo data URI is provided, add it to the document.
     if (photoDataUri) {
-        const imagePath = `contract-updates/${contractId}/${uuidv4()}.jpg`;
-        const photoUrl = await uploadImageFromDataUri(photoDataUri, imagePath);
-        if (photoUrl) {
-           newUpdate.photoUrl = photoUrl;
-        }
+        newUpdate.photoUrl = photoDataUri;
     }
 
     const docRef = await addDoc(updatesCollection, newUpdate);
