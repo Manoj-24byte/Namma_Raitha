@@ -250,13 +250,17 @@ export async function updateContractStatusAction(contractId: string, status: Con
     }
 }
 
-export async function addFarmerUpdateAction(contractId: string, updateData: Omit<FarmerUpdate, 'id' | 'timestamp' | 'contractId' | 'photoUrl'> & { photoDataUri?: string }): Promise<{ success: boolean; data?: FarmerUpdate; error?: string; }> {
+export async function addFarmerUpdateAction(
+    contractId: string, 
+    updateData: Omit<FarmerUpdate, 'id' | 'timestamp' | 'contractId' | 'photoUrl'>,
+    photoDataUri?: string
+): Promise<{ success: boolean; data?: FarmerUpdate; error?: string; }> {
     try {
-        const result = await addFarmerUpdate(contractId, updateData);
+        const result = await addFarmerUpdate(contractId, updateData, photoDataUri);
         return { success: true, data: serializeTimestamps(result) };
-    } catch (error) {
+    } catch (error: any) {
         console.error('Error adding farmer update:', error);
-        return { success: false, error: 'Failed to add farmer update.' };
+        return { success: false, error: error.message || 'Failed to add farmer update.' };
     }
 }
 

@@ -201,13 +201,16 @@ export function ContractDashboard({ userType }: ContractDashboardProps) {
 
   const handleAddFarmerUpdate = async (data: FarmerUpdateFormData) => {
     if (!selectedContract) return;
-    const result = await addFarmerUpdateAction(selectedContract.id, data);
+    
+    const { photoDataUri, ...updateData } = data;
+    const result = await addFarmerUpdateAction(selectedContract.id, updateData, photoDataUri);
+
     if (result.success) {
       toast({ title: "Update Added", description: "Your update has been logged." });
       farmerUpdateForm.reset({ fertilizerUsed: '', pesticideUsed: '', notes: '', photoDataUri: '' });
       await loadDetailsData(selectedContract.id);
     } else {
-      toast({ variant: 'destructive', title: "Error", description: result.error });
+      toast({ variant: "destructive", title: "Error", description: result.error });
     }
   }
 

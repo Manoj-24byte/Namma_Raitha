@@ -192,9 +192,9 @@ async function uploadImageFromDataUri(dataUri: string, path: string): Promise<st
 
 export const addFarmerUpdate = async (
   contractId: string,
-  update: Omit<FarmerUpdate, 'id' | 'timestamp' | 'contractId' | 'photoUrl'> & { photoDataUri?: string }
+  updateData: Omit<FarmerUpdate, 'id' | 'timestamp' | 'contractId' | 'photoUrl'>,
+  photoDataUri?: string
 ): Promise<FarmerUpdate> => {
-    const { photoDataUri, ...updateData } = update;
     let photoUrl: string | undefined;
 
     if (photoDataUri) {
