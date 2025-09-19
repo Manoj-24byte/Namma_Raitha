@@ -195,7 +195,7 @@ export const addFarmerUpdate = async (
   updateData: Omit<FarmerUpdate, 'id' | 'timestamp' | 'contractId' | 'photoUrl'>,
   photoDataUri?: string
 ): Promise<FarmerUpdate> => {
-    let photoUrl: string | undefined;
+    let photoUrl: string | undefined = undefined;
 
     if (photoDataUri) {
         const imagePath = `contract-updates/${contractId}/${uuidv4()}.jpg`;
@@ -203,12 +203,17 @@ export const addFarmerUpdate = async (
     }
     
     const updatesCollection = collection(firestore, 'contracts', contractId, 'farmerUpdates');
-    const newUpdate = {
+    
+    const newUpdate: any = {
         ...updateData,
-        photoUrl,
         contractId,
         timestamp: serverTimestamp(),
+    };
+
+    if (photoUrl) {
+        newUpdate.photoUrl = photoUrl;
     }
+
     const docRef = await addDoc(updatesCollection, newUpdate);
     const newDocSnap = await getDoc(docRef);
     const data = newDocSnap.data();
