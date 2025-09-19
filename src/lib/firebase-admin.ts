@@ -1,5 +1,4 @@
 
-import 'dotenv/config'; // Ensure environment variables are loaded
 import admin from 'firebase-admin';
 import { firebaseConfig } from './firebase-config';
 
