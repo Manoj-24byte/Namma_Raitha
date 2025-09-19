@@ -205,7 +205,7 @@ export function ContractDashboard({ userType }: ContractDashboardProps) {
   }
 
   const handleAddFarmerUpdate = async (data: FarmerUpdateFormData) => {
-    if (!selectedContract) return;
+    if (!selectedContract || !user) return;
 
     const result = await addFarmerUpdateAction(selectedContract.id, {
         fertilizerUsed: data.fertilizerUsed,
@@ -223,8 +223,8 @@ export function ContractDashboard({ userType }: ContractDashboardProps) {
   };
 
   const handleAddCompanyGuideline = async (data: CompanyGuidelineFormData) => {
-    if (!selectedContract) return;
-    const result = await addCompanyGuidelineAction(selectedContract.id, data);
+    if (!selectedContract || !user) return;
+    const result = await addCompanyGuidelineAction(contractId, data);
      if (result.success) {
       toast({ title: "Guideline Sent", description: "Your guideline has been sent to the farmer." });
       companyGuidelineForm.reset();
@@ -280,13 +280,23 @@ export function ContractDashboard({ userType }: ContractDashboardProps) {
     }
   };
 
+  const { replies, generalGuidelines } = useMemo(() => {
+    const replies: CompanyGuideline[] = [];
+    const generalGuidelines: CompanyGuideline[] = [];
+    companyGuidelines.forEach(g => {
+        if (g.instructionType === 'Reply to Update') {
+            replies.push(g);
+        } else {
+            generalGuidelines.push(g);
+        }
+    });
+    return { replies, generalGuidelines };
+  }, [companyGuidelines]);
+  
   const timelineEvents = useMemo(() => {
-    const combined = [
-        ...farmerUpdates.map(u => ({ ...u, type: 'farmerUpdate' as const, date: new Date(u.timestamp) })),
-        ...companyGuidelines.map(g => ({ ...g, type: 'companyGuideline' as const, date: new Date(g.guidelineTimestamp) })),
-    ];
-    return combined.sort((a, b) => a.date.getTime() - b.date.getTime());
-  }, [farmerUpdates, companyGuidelines]);
+     return [...farmerUpdates].sort((a,b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime());
+  }, [farmerUpdates]);
+
 
   if (!user) {
     return <div className="flex justify-center items-center p-8"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>;
@@ -563,6 +573,21 @@ export function ContractDashboard({ userType }: ContractDashboardProps) {
                                 </Card>
                             )}
 
+                             {generalGuidelines.length > 0 && (
+                                <div>
+                                    <h4 className="font-semibold mb-2">{T.companyGuidelines}</h4>
+                                    <div className="space-y-2">
+                                        {generalGuidelines.map(g => (
+                                            <div key={g.id} className="text-sm p-3 rounded-md border bg-blue-50 border-blue-200 dark:bg-blue-900/20 dark:border-blue-700/40">
+                                                 <p className="font-bold text-blue-800 dark:text-blue-300">{g.instructionType}</p>
+                                                 <p className="text-sm text-blue-700 dark:text-blue-400 whitespace-pre-wrap">{g.message}</p>
+                                                 <p className="text-xs text-muted-foreground mt-2">{new Date(g.guidelineTimestamp).toLocaleString()}</p>
+                                            </div>
+                                        ))}
+                                    </div>
+                                </div>
+                             )}
+
                         </div>
 
                         {/* Right Pane: Timeline */}
@@ -570,53 +595,42 @@ export function ContractDashboard({ userType }: ContractDashboardProps) {
                              <h4 className="font-semibold mb-2">Contract Timeline</h4>
                               <div className="space-y-4">
                                 {timelineEvents.length > 0 ? timelineEvents.map(event => (
-                                    <div
-                                        key={`${event.type}-${event.id}`}
-                                        className={cn(
-                                            'flex items-start gap-3',
-                                            event.type === 'companyGuideline' && 'justify-end'
-                                        )}
-                                    >
-                                        {event.type === 'farmerUpdate' && (
-                                            <Avatar>
+                                    <div key={event.id} className="p-3 rounded-lg border bg-green-50 border-green-200 dark:bg-green-900/20 dark:border-green-700/40 space-y-2">
+                                        <div className="flex items-start gap-3">
+                                            <Avatar className="h-8 w-8">
                                                 <AvatarFallback><User /></AvatarFallback>
                                             </Avatar>
-                                        )}
-                                        <div
-                                            className={cn(
-                                                'p-3 rounded-lg max-w-xs',
-                                                event.type === 'farmerUpdate' ? 'bg-green-50 border border-green-200 dark:bg-green-900/20 dark:border-green-700/40' : 'bg-blue-50 border border-blue-200 dark:bg-blue-900/20 dark:border-blue-700/40'
-                                            )}
-                                        >
-                                            {event.type === 'farmerUpdate' ? (
-                                                <div className="text-sm space-y-1">
-                                                    <p><strong>{T.fertilizerUsed}:</strong> {event.fertilizerUsed}</p>
-                                                    <p><strong>{T.pesticideUsed}:</strong> {event.pesticideUsed}</p>
-                                                    {event.notes && <p><strong>{T.notes}:</strong> {event.notes}</p>}
-                                                    {event.photoUrl && <a href={event.photoUrl} target="_blank" className="text-green-600 hover:underline" rel="noopener noreferrer">{T.viewPhoto}</a>}
-                                                </div>
-                                            ) : (
-                                                <div>
-                                                    <p className="font-bold text-blue-800 dark:text-blue-300">{event.instructionType}</p>
-                                                    <p className="text-sm text-blue-700 dark:text-blue-400 whitespace-pre-wrap">{event.message}</p>
-                                                </div>
-                                            )}
-
-                                            <div className="flex justify-between items-center mt-2">
-                                                <p className="text-xs text-muted-foreground">{event.date.toLocaleString()}</p>
-                                                {user.role === 'company' && event.type === 'farmerUpdate' && (
-                                                    <Button variant="ghost" size="sm" onClick={() => handleReplyToUpdate(event)}>
-                                                        <Reply className="h-3 w-3 mr-1" />
-                                                        Reply
-                                                    </Button>
-                                                )}
+                                            <div className="text-sm space-y-1 flex-1">
+                                                <p><strong>{T.fertilizerUsed}:</strong> {event.fertilizerUsed}</p>
+                                                <p><strong>{T.pesticideUsed}:</strong> {event.pesticideUsed}</p>
+                                                {event.notes && <p><strong>{T.notes}:</strong> {event.notes}</p>}
+                                                {event.photoUrl && <a href={event.photoUrl} target="_blank" className="text-green-600 hover:underline" rel="noopener noreferrer">{T.viewPhoto}</a>}
                                             </div>
                                         </div>
-                                         {event.type === 'companyGuideline' && (
-                                            <Avatar>
-                                                <AvatarFallback><Building /></AvatarFallback>
-                                            </Avatar>
-                                        )}
+                                         <div className="flex justify-between items-center">
+                                            <p className="text-xs text-muted-foreground">{new Date(event.timestamp).toLocaleString()}</p>
+                                            {user.role === 'company' && (
+                                                <Button variant="ghost" size="sm" onClick={() => handleReplyToUpdate(event)}>
+                                                    <Reply className="h-3 w-3 mr-1" />
+                                                    Reply
+                                                </Button>
+                                            )}
+                                        </div>
+                                        
+                                        {/* Nested Replies */}
+                                        {replies.filter(r => r.message.includes(`In response to your update on ${new Date(event.timestamp).toLocaleDateString()}`)).map(reply => (
+                                             <div key={reply.id} className="ml-8 mt-2 p-3 rounded-lg border bg-blue-50 border-blue-200 dark:bg-blue-900/20 dark:border-blue-700/40 flex items-start gap-3">
+                                                 <Avatar className="h-8 w-8">
+                                                    <AvatarFallback><Building /></AvatarFallback>
+                                                </Avatar>
+                                                <div className="flex-1">
+                                                    <p className="font-bold text-blue-800 dark:text-blue-300">{reply.instructionType}</p>
+                                                    <p className="text-sm text-blue-700 dark:text-blue-400 whitespace-pre-wrap">{reply.message}</p>
+                                                    <p className="text-xs text-muted-foreground mt-2">{new Date(reply.guidelineTimestamp).toLocaleString()}</p>
+                                                </div>
+                                             </div>
+                                        ))}
+
                                     </div>
                                 )) : (
                                     <p className="text-sm text-muted-foreground">{T.noFarmerUpdates}</p>
@@ -633,3 +647,4 @@ export function ContractDashboard({ userType }: ContractDashboardProps) {
   );
 }
 
+    
