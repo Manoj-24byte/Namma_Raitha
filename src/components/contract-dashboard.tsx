@@ -1,12 +1,13 @@
 
+
 'use client';
 
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import Image from 'next/image';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Contract, fetchContractsForUser, Company, fetchCompanies, Farmer, fetchFarmers, FarmerUpdate, fetchFarmerUpdates, CompanyGuideline, fetchCompanyGuidelines } from '@/lib/contracts-db';
-import { Loader2, Send, Upload, Check, XIcon, PlusCircle, Trash2, MessageSquare, Briefcase, Reply } from 'lucide-react';
+import { Loader2, Send, Upload, Check, XIcon, PlusCircle, Trash2, MessageSquare, Briefcase, Reply, Building, User } from 'lucide-react';
 import { Badge } from './ui/badge';
 import { Separator } from './ui/separator';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogClose } from '@/components/ui/dialog';
@@ -25,6 +26,8 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { useRouter } from 'next/navigation';
 import { Progress } from './ui/progress';
 import { Skeleton } from './ui/skeleton';
+import { Avatar, AvatarFallback, AvatarImage } from './ui/avatar';
+import { cn } from '@/lib/utils';
 
 const contractSchema = z.object({
     companyId: z.string(),
@@ -271,12 +274,19 @@ export function ContractDashboard({ userType }: ContractDashboardProps) {
         companyGuidelineMessageRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' });
         setTimeout(() => {
             companyGuidelineMessageRef.current?.focus();
-            // Move cursor to the end
             const len = quotedMessage.length;
             companyGuidelineMessageRef.current?.setSelectionRange(len, len);
         }, 300);
     }
   };
+
+  const timelineEvents = useMemo(() => {
+    const combined = [
+        ...farmerUpdates.map(u => ({ ...u, type: 'farmerUpdate' as const, date: new Date(u.timestamp) })),
+        ...companyGuidelines.map(g => ({ ...g, type: 'companyGuideline' as const, date: new Date(g.guidelineTimestamp) })),
+    ];
+    return combined.sort((a, b) => a.date.getTime() - b.date.getTime());
+  }, [farmerUpdates, companyGuidelines]);
 
   if (!user) {
     return <div className="flex justify-center items-center p-8"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>;
@@ -456,9 +466,8 @@ export function ContractDashboard({ userType }: ContractDashboardProps) {
                     {isDetailsLoading ? (
                         <div className="flex-1 flex items-center justify-center"><Loader2 className="h-8 w-8 animate-spin" /></div>
                     ) : (
-                    <div className="grid md:grid-cols-2 gap-6 flex-1 overflow-y-auto pr-2">
-                        {/* Left Pane */}
-                        <div className="flex flex-col space-y-4">
+                    <div className="grid md:grid-cols-2 gap-6 flex-1 overflow-hidden">
+                        <div className="flex flex-col space-y-4 overflow-y-auto pr-4">
                            <div>
                                 <h4 className="font-semibold mb-2">{T.contractTerms}</h4>
                                 <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm p-3 rounded-md bg-muted/50">
@@ -472,84 +481,7 @@ export function ContractDashboard({ userType }: ContractDashboardProps) {
                                     <div className="col-span-2"><span className="font-semibold">{T.period}:</span> {new Date(selectedContract.startDate).toLocaleDateString()} - {new Date(selectedContract.endDate).toLocaleDateString()}</div>
                                 </div>
                             </div>
-                            <Separator />
-                             <div>
-                                <h4 className="font-semibold mb-2">{T.companyGuidelines}</h4>
-                                <div className="space-y-3">
-                                {companyGuidelines.map(g => (
-                                    <div key={g.id} className="text-sm p-3 rounded-md border bg-blue-50 border-blue-200 dark:bg-blue-900/20 dark:border-blue-700/40">
-                                        <p className="font-bold text-blue-800 dark:text-blue-300">{g.instructionType}</p>
-                                        <p className="text-blue-700 dark:text-blue-400 whitespace-pre-wrap">{g.message}</p>
-                                        <p className="text-xs text-blue-500 mt-1">{new Date(g.guidelineTimestamp).toLocaleString()}</p>
-                                    </div>
-                                ))}
-                                {companyGuidelines.length === 0 && <p className="text-sm text-muted-foreground">{T.noGuidelines}</p>}
-                                </div>
-                            </div>
-                            {user.role === 'company' && selectedContract.status === 'Active' && (
-                                <Card>
-                                    <CardContent className="p-4">
-                                         <h4 className="font-semibold mb-2 text-base">{T.sendGuideline}</h4>
-                                        <Form {...companyGuidelineForm}>
-                                            <form onSubmit={companyGuidelineForm.handleSubmit(handleAddCompanyGuideline)} className="space-y-2">
-                                                <FormField control={companyGuidelineForm.control} name="instructionType" render={({ field }) => (
-                                                    <FormItem>
-                                                        <Select onValueChange={field.onChange} value={field.value}>
-                                                            <FormControl><SelectTrigger><SelectValue /></SelectTrigger></FormControl>
-                                                            <SelectContent>
-                                                                <SelectItem value="General">General</SelectItem>
-                                                                <SelectItem value="Fertilizer Reminder">Fertilizer Reminder</SelectItem>
-                                                                <SelectItem value="Pest Control">Pest Control</SelectItem>
-                                                                <SelectItem value="Harvest Notice">Harvest Notice</SelectItem>
-                                                                <SelectItem value="Reply to Update">Reply to Update</SelectItem>
-                                                            </SelectContent>
-                                                        </Select>
-                                                    </FormItem>
-                                                )} />
-                                                <FormField control={companyGuidelineForm.control} name="message" render={({ field }) => (
-                                                    <FormItem>
-                                                        <FormControl><Textarea {...field} ref={companyGuidelineMessageRef} placeholder={T.guidelinePlaceholder} rows={4} /></FormControl>
-                                                        <FormMessage/>
-                                                    </FormItem>
-                                                )} />
-                                                <Button type="submit" disabled={companyGuidelineForm.formState.isSubmitting}>
-                                                  {companyGuidelineForm.formState.isSubmitting && <Loader2 className="h-4 w-4 mr-2 animate-spin"/>}
-                                                  <Send className="h-4 w-4 mr-2" /> Send
-                                                </Button>
-                                            </form>
-                                        </Form>
-                                    </CardContent>
-                                </Card>
-                            )}
-                        </div>
-
-                        {/* Right Pane */}
-                        <div className="flex flex-col space-y-4">
-                            <div>
-                                <h4 className="font-semibold mb-2">{T.farmerUpdates}</h4>
-                                <div className="space-y-3">
-                                {farmerUpdates.map(update => (
-                                     <div key={update.id} className="text-sm p-3 rounded-md border bg-green-50 border-green-200 dark:bg-green-900/20 dark:border-green-700/40">
-                                        <div className="space-y-1">
-                                            <p><strong>{T.fertilizerUsed}:</strong> {update.fertilizerUsed}</p>
-                                            <p><strong>{T.pesticideUsed}:</strong> {update.pesticideUsed}</p>
-                                            {update.notes && <p><strong>{T.notes}:</strong> {update.notes}</p>}
-                                            {update.photoUrl && <a href={update.photoUrl} target="_blank" className="text-green-600 hover:underline" rel="noopener noreferrer">{T.viewPhoto}</a>}
-                                        </div>
-                                        <div className="flex justify-between items-center mt-2">
-                                            <p className="text-xs text-green-500">{new Date(update.timestamp).toLocaleString()}</p>
-                                            {user.role === 'company' && (
-                                                <Button variant="ghost" size="sm" onClick={() => handleReplyToUpdate(update)}>
-                                                    <Reply className="h-3 w-3 mr-1" />
-                                                    Reply
-                                                </Button>
-                                            )}
-                                        </div>
-                                    </div>
-                                ))}
-                                {farmerUpdates.length === 0 && <p className="text-sm text-muted-foreground">{T.noFarmerUpdates}</p>}
-                                </div>
-                            </div>
+                            
                             {user.role === 'farmer' && selectedContract.status === 'Active' && (
                                 <Card>
                                      <CardContent className="p-4">
@@ -594,6 +526,102 @@ export function ContractDashboard({ userType }: ContractDashboardProps) {
                                     </CardContent>
                                 </Card>
                             )}
+
+                             {user.role === 'company' && selectedContract.status === 'Active' && (
+                                <Card>
+                                    <CardContent className="p-4">
+                                         <h4 className="font-semibold mb-2 text-base">{T.sendGuideline}</h4>
+                                        <Form {...companyGuidelineForm}>
+                                            <form onSubmit={companyGuidelineForm.handleSubmit(handleAddCompanyGuideline)} className="space-y-2">
+                                                <FormField control={companyGuidelineForm.control} name="instructionType" render={({ field }) => (
+                                                    <FormItem>
+                                                        <Select onValueChange={field.onChange} value={field.value}>
+                                                            <FormControl><SelectTrigger><SelectValue /></SelectTrigger></FormControl>
+                                                            <SelectContent>
+                                                                <SelectItem value="General">General</SelectItem>
+                                                                <SelectItem value="Fertilizer Reminder">Fertilizer Reminder</SelectItem>
+                                                                <SelectItem value="Pest Control">Pest Control</SelectItem>
+                                                                <SelectItem value="Harvest Notice">Harvest Notice</SelectItem>
+                                                                <SelectItem value="Reply to Update">Reply to Update</SelectItem>
+                                                            </SelectContent>
+                                                        </Select>
+                                                    </FormItem>
+                                                )} />
+                                                <FormField control={companyGuidelineForm.control} name="message" render={({ field }) => (
+                                                    <FormItem>
+                                                        <FormControl><Textarea {...field} ref={companyGuidelineMessageRef} placeholder={T.guidelinePlaceholder} rows={4} /></FormControl>
+                                                        <FormMessage/>
+                                                    </FormItem>
+                                                )} />
+                                                <Button type="submit" disabled={companyGuidelineForm.formState.isSubmitting}>
+                                                  {companyGuidelineForm.formState.isSubmitting && <Loader2 className="h-4 w-4 mr-2 animate-spin"/>}
+                                                  <Send className="h-4 w-4 mr-2" /> Send
+                                                </Button>
+                                            </form>
+                                        </Form>
+                                    </CardContent>
+                                </Card>
+                            )}
+
+                        </div>
+
+                        {/* Right Pane: Timeline */}
+                        <div className="flex flex-col space-y-4 overflow-y-auto pr-4">
+                             <h4 className="font-semibold mb-2">Contract Timeline</h4>
+                              <div className="space-y-4">
+                                {timelineEvents.length > 0 ? timelineEvents.map(event => (
+                                    <div
+                                        key={`${event.type}-${event.id}`}
+                                        className={cn(
+                                            'flex items-start gap-3',
+                                            event.type === 'companyGuideline' && 'justify-end'
+                                        )}
+                                    >
+                                        {event.type === 'farmerUpdate' && (
+                                            <Avatar>
+                                                <AvatarFallback><User /></AvatarFallback>
+                                            </Avatar>
+                                        )}
+                                        <div
+                                            className={cn(
+                                                'p-3 rounded-lg max-w-xs',
+                                                event.type === 'farmerUpdate' ? 'bg-green-50 border border-green-200 dark:bg-green-900/20 dark:border-green-700/40' : 'bg-blue-50 border border-blue-200 dark:bg-blue-900/20 dark:border-blue-700/40'
+                                            )}
+                                        >
+                                            {event.type === 'farmerUpdate' ? (
+                                                <div className="text-sm space-y-1">
+                                                    <p><strong>{T.fertilizerUsed}:</strong> {event.fertilizerUsed}</p>
+                                                    <p><strong>{T.pesticideUsed}:</strong> {event.pesticideUsed}</p>
+                                                    {event.notes && <p><strong>{T.notes}:</strong> {event.notes}</p>}
+                                                    {event.photoUrl && <a href={event.photoUrl} target="_blank" className="text-green-600 hover:underline" rel="noopener noreferrer">{T.viewPhoto}</a>}
+                                                </div>
+                                            ) : (
+                                                <div>
+                                                    <p className="font-bold text-blue-800 dark:text-blue-300">{event.instructionType}</p>
+                                                    <p className="text-sm text-blue-700 dark:text-blue-400 whitespace-pre-wrap">{event.message}</p>
+                                                </div>
+                                            )}
+
+                                            <div className="flex justify-between items-center mt-2">
+                                                <p className="text-xs text-muted-foreground">{event.date.toLocaleString()}</p>
+                                                {user.role === 'company' && event.type === 'farmerUpdate' && (
+                                                    <Button variant="ghost" size="sm" onClick={() => handleReplyToUpdate(event)}>
+                                                        <Reply className="h-3 w-3 mr-1" />
+                                                        Reply
+                                                    </Button>
+                                                )}
+                                            </div>
+                                        </div>
+                                         {event.type === 'companyGuideline' && (
+                                            <Avatar>
+                                                <AvatarFallback><Building /></AvatarFallback>
+                                            </Avatar>
+                                        )}
+                                    </div>
+                                )) : (
+                                    <p className="text-sm text-muted-foreground">{T.noFarmerUpdates}</p>
+                                )}
+                              </div>
                         </div>
                     </div>
                     )}
@@ -604,3 +632,4 @@ export function ContractDashboard({ userType }: ContractDashboardProps) {
     </div>
   );
 }
+
