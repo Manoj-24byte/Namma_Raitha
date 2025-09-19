@@ -44,7 +44,7 @@ export interface CompanyGuideline {
     contractId: string;
     guidelineTimestamp: any;
     message: string;
-    instructionType: 'Fertilizer Reminder' | 'Pest Control' | 'Harvest Notice' | 'General';
+    instructionType: 'Fertilizer Reminder' | 'Pest Control' | 'Harvest Notice' | 'General' | 'Reply to Update';
 }
 
 export interface Company {
@@ -182,21 +182,19 @@ export const addFarmerUpdate = async (
   updateData: Omit<FarmerUpdate, 'id' | 'timestamp' | 'contractId' | 'photoUrl'>,
   photoDataUri?: string
 ): Promise<FarmerUpdate> => {
-    const updatesCollection = collection(firestore, 'contracts', contractId, 'farmerUpdates');
     
-    // Start with the base data
-    const newUpdatePayload: any = {
+    const newUpdate: any = {
         ...updateData,
         contractId,
         timestamp: serverTimestamp(),
     };
 
-    // If a photo data URI is provided, add it to the payload.
     if (photoDataUri) {
-        newUpdatePayload.photoUrl = photoDataUri;
+        newUpdate.photoUrl = photoDataUri;
     }
 
-    const docRef = await addDoc(updatesCollection, newUpdatePayload);
+    const updatesCollection = collection(firestore, 'contracts', contractId, 'farmerUpdates');
+    const docRef = await addDoc(updatesCollection, newUpdate);
     const newDocSnap = await getDoc(docRef);
     const data = newDocSnap.data();
 

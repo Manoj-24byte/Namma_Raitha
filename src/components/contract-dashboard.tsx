@@ -48,7 +48,7 @@ const farmerUpdateSchema = z.object({
 type FarmerUpdateFormData = z.infer<typeof farmerUpdateSchema>;
 
 const companyGuidelineSchema = z.object({
-  instructionType: z.enum(['Fertilizer Reminder', 'Pest Control', 'Harvest Notice', 'General']),
+  instructionType: z.enum(['Fertilizer Reminder', 'Pest Control', 'Harvest Notice', 'General', 'Reply to Update']),
   message: z.string().min(5, 'Guideline message is required'),
 });
 type CompanyGuidelineFormData = z.infer<typeof companyGuidelineSchema>;
@@ -204,8 +204,11 @@ export function ContractDashboard({ userType }: ContractDashboardProps) {
   const handleAddFarmerUpdate = async (data: FarmerUpdateFormData) => {
     if (!selectedContract) return;
 
-    const { photoDataUri, ...updateData } = data;
-    const result = await addFarmerUpdateAction(selectedContract.id, updateData, photoDataUri);
+    const result = await addFarmerUpdateAction(selectedContract.id, {
+        fertilizerUsed: data.fertilizerUsed,
+        pesticideUsed: data.pesticideUsed,
+        notes: data.notes,
+    }, data.photoDataUri);
 
     if (result.success) {
       toast({ title: "Update Added", description: "Your update has been logged." });
@@ -259,10 +262,19 @@ export function ContractDashboard({ userType }: ContractDashboardProps) {
       router.push(`/chats?userId=${partnerId}`);
   }
 
-  const handleReplyToUpdate = () => {
+  const handleReplyToUpdate = (update: FarmerUpdate) => {
+    companyGuidelineForm.setValue('instructionType', 'Reply to Update');
+    const quotedMessage = `> In response to your update on ${new Date(update.timestamp).toLocaleDateString()}:\n> "${update.notes || 'Fertilizer: ' + update.fertilizerUsed}"\n\n`;
+    companyGuidelineForm.setValue('message', quotedMessage);
+
     if (companyGuidelineMessageRef.current) {
         companyGuidelineMessageRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        setTimeout(() => companyGuidelineMessageRef.current?.focus(), 300);
+        setTimeout(() => {
+            companyGuidelineMessageRef.current?.focus();
+            // Move cursor to the end
+            const len = quotedMessage.length;
+            companyGuidelineMessageRef.current?.setSelectionRange(len, len);
+        }, 300);
     }
   };
 
@@ -467,7 +479,7 @@ export function ContractDashboard({ userType }: ContractDashboardProps) {
                                 {companyGuidelines.map(g => (
                                     <div key={g.id} className="text-sm p-3 rounded-md border bg-blue-50 border-blue-200 dark:bg-blue-900/20 dark:border-blue-700/40">
                                         <p className="font-bold text-blue-800 dark:text-blue-300">{g.instructionType}</p>
-                                        <p className="text-blue-700 dark:text-blue-400">{g.message}</p>
+                                        <p className="text-blue-700 dark:text-blue-400 whitespace-pre-wrap">{g.message}</p>
                                         <p className="text-xs text-blue-500 mt-1">{new Date(g.guidelineTimestamp).toLocaleString()}</p>
                                     </div>
                                 ))}
@@ -482,20 +494,21 @@ export function ContractDashboard({ userType }: ContractDashboardProps) {
                                             <form onSubmit={companyGuidelineForm.handleSubmit(handleAddCompanyGuideline)} className="space-y-2">
                                                 <FormField control={companyGuidelineForm.control} name="instructionType" render={({ field }) => (
                                                     <FormItem>
-                                                        <Select onValueChange={field.onChange} defaultValue={field.value}>
+                                                        <Select onValueChange={field.onChange} value={field.value}>
                                                             <FormControl><SelectTrigger><SelectValue /></SelectTrigger></FormControl>
                                                             <SelectContent>
                                                                 <SelectItem value="General">General</SelectItem>
                                                                 <SelectItem value="Fertilizer Reminder">Fertilizer Reminder</SelectItem>
                                                                 <SelectItem value="Pest Control">Pest Control</SelectItem>
                                                                 <SelectItem value="Harvest Notice">Harvest Notice</SelectItem>
+                                                                <SelectItem value="Reply to Update">Reply to Update</SelectItem>
                                                             </SelectContent>
                                                         </Select>
                                                     </FormItem>
                                                 )} />
                                                 <FormField control={companyGuidelineForm.control} name="message" render={({ field }) => (
                                                     <FormItem>
-                                                        <FormControl><Textarea {...field} ref={companyGuidelineMessageRef} placeholder={T.guidelinePlaceholder} /></FormControl>
+                                                        <FormControl><Textarea {...field} ref={companyGuidelineMessageRef} placeholder={T.guidelinePlaceholder} rows={4} /></FormControl>
                                                         <FormMessage/>
                                                     </FormItem>
                                                 )} />
@@ -526,7 +539,7 @@ export function ContractDashboard({ userType }: ContractDashboardProps) {
                                         <div className="flex justify-between items-center mt-2">
                                             <p className="text-xs text-green-500">{new Date(update.timestamp).toLocaleString()}</p>
                                             {user.role === 'company' && (
-                                                <Button variant="ghost" size="sm" onClick={handleReplyToUpdate}>
+                                                <Button variant="ghost" size="sm" onClick={() => handleReplyToUpdate(update)}>
                                                     <Reply className="h-3 w-3 mr-1" />
                                                     Reply
                                                 </Button>
