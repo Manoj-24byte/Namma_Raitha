@@ -261,33 +261,42 @@ export async function updateContractStatusAction(contractId: string, status: Con
 }
 
 export async function addFarmerUpdateAction(
-    contractId: string, 
-    updateData: Omit<FarmerUpdate, 'id' | 'timestamp' | 'contractId' | 'photoUrl'>,
-    photoDataUri?: string
-): Promise<{ success: boolean; data?: FarmerUpdate; error?: string; }> {
-    try {
-        const result = await addFarmerUpdate(contractId, updateData, photoDataUri);
-        
-        // After successfully adding an update, notify the company
-        const contract = await getContract(contractId);
-        const farmer = contract?.farmerId ? await findUserById(contract.farmerId) : null;
-        if (contract && farmer) {
-             await createNotification({
-                userId: contract.companyId,
-                fromUserName: farmer.name || 'A farmer',
-                message: `posted a new update for the '${contract.cropType}' contract.`,
-                link: '/contracts'
-            });
-        }
-        
-        return { success: true, data: serializeTimestamps(result) };
-    } catch (error: any) {
-        console.error('Error adding farmer update:', error);
-        if (error.message && error.message.includes('The specified bucket does not exist')) {
-             return { success: false, error: 'Firebase Storage has not been enabled for this project. Please go to the Firebase Console, select your project, navigate to Storage, and click "Get Started" to enable it.' };
-        }
-        return { success: false, error: error.message || 'Failed to add farmer update.' };
+  contractId: string,
+  updateData: Omit<FarmerUpdate, 'id' | 'timestamp' | 'contractId' | 'photoUrl'>,
+  photoDataUri?: string
+): Promise<{ success: boolean; data?: FarmerUpdate; error?: string }> {
+  try {
+    const result = await addFarmerUpdate(contractId, updateData, photoDataUri);
+
+    // After successfully adding an update, notify the company
+    const contract = await getContract(contractId);
+    if (contract && contract.farmerId) {
+      const farmer = await findUserById(contract.farmerId);
+      if (farmer) {
+        await createNotification({
+          userId: contract.companyId,
+          fromUserName: farmer.name || 'A farmer',
+          message: `posted a new update for the '${contract.cropType}' contract.`,
+          link: '/contracts',
+        });
+      }
     }
+
+    return { success: true, data: serializeTimestamps(result) };
+  } catch (error: any) {
+    console.error('Error adding farmer update:', error);
+    if (
+      error.message &&
+      error.message.includes('The specified bucket does not exist')
+    ) {
+      return {
+        success: false,
+        error:
+          'Firebase Storage has not been enabled for this project. Please go to the Firebase Console, select your project, navigate to Storage, and click "Get Started" to enable it.',
+      };
+    }
+    return { success: false, error: error.message || 'Failed to add farmer update.' };
+  }
 }
 
 export async function addCompanyGuidelineAction(contractId: string, guidelineData: Omit<CompanyGuideline, 'id' | 'guidelineTimestamp' | 'contractId'>): Promise<{ success: boolean; data?: CompanyGuideline; error?: string; }> {
