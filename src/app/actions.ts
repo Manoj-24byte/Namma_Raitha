@@ -9,13 +9,14 @@ import { getWeatherInfo, type GetWeatherInfoInput } from '@/ai/flows/get-weather
 import { diagnoseImage, type DiagnoseImageInput as GenImageInput } from '@/ai/flows/diagnose-image-query';
 import { summarizeHistory } from '@/ai/flows/summarize-history';
 import { fetchGuidelines, type Guideline } from '@/lib/guidelines-db';
-import { createContract, type Contract, updateContractStatus, addFarmerUpdate, FarmerUpdate, addCompanyGuideline, CompanyGuideline, deleteContract, acceptContract } from '@/lib/contracts-db';
-import { fetchAllUsers, type User, updateUserInDb, deleteUserFromDb } from '@/lib/users-db';
+import { createContract, type Contract, updateContractStatus, addFarmerUpdate, FarmerUpdate, addCompanyGuideline, CompanyGuideline, deleteContract, acceptContract, getContract } from '@/lib/contracts-db';
+import { fetchAllUsers, type User, updateUserInDb, deleteUserFromDb, findUserById } from '@/lib/users-db';
 import { Timestamp } from 'firebase/firestore';
 import { getPosts, addPostToDb, ForumPost, getPost, getCommentsForPost, addCommentToDb, ForumComment, togglePostLike, updatePost, deletePost } from '@/lib/forum-db';
 import { Listing, deleteListingFromDb, updateListingInDb } from '@/lib/listings-db';
 import { getChatSessionsForUser, getMessagesForSession, createNewChatSession, deleteChatSession, saveMessage } from '@/lib/chat-db';
 import type { ChatSession, ChatMessage } from '@/lib/chat-db';
+import { createNotification, getNotificationsForUser, markNotificationsAsRead, type Notification } from '@/lib/notifications-db';
 
 
 // Helper to serialize any Firestore Timestamps in an object
@@ -232,6 +233,15 @@ export async function createContractAction(contractData: Omit<Contract, 'id' | '
 export async function acceptContractAction(contractId: string, farmerId: string, farmerName: string): Promise<{ success: boolean; data?: Contract; error?: string; }> {
     try {
         const result = await acceptContract(contractId, farmerId, farmerName);
+        if (result) {
+            // Notify the company that their open contract was accepted
+            await createNotification({
+                userId: result.companyId,
+                fromUserName: farmerName,
+                message: `has accepted your open contract for ${result.cropType}.`,
+                link: `/contracts`,
+            });
+        }
         return { success: true, data: serializeTimestamps(result) };
     } catch (error) {
         console.error('Error accepting contract:', error);
@@ -257,6 +267,19 @@ export async function addFarmerUpdateAction(
 ): Promise<{ success: boolean; data?: FarmerUpdate; error?: string; }> {
     try {
         const result = await addFarmerUpdate(contractId, updateData, photoDataUri);
+        
+        // After successfully adding an update, notify the company
+        const contract = await getContract(contractId);
+        const farmer = contract?.farmerId ? await findUserById(contract.farmerId) : null;
+        if (contract && farmer) {
+             await createNotification({
+                userId: contract.companyId,
+                fromUserName: farmer.name || 'A farmer',
+                message: `posted a new update for the '${contract.cropType}' contract.`,
+                link: '/contracts'
+            });
+        }
+        
         return { success: true, data: serializeTimestamps(result) };
     } catch (error: any) {
         console.error('Error adding farmer update:', error);
@@ -270,6 +293,18 @@ export async function addFarmerUpdateAction(
 export async function addCompanyGuidelineAction(contractId: string, guidelineData: Omit<CompanyGuideline, 'id' | 'guidelineTimestamp' | 'contractId'>): Promise<{ success: boolean; data?: CompanyGuideline; error?: string; }> {
     try {
         const result = await addCompanyGuideline(contractId, guidelineData);
+        
+        // After successfully adding a guideline, notify the farmer
+        const contract = await getContract(contractId);
+        if (contract && contract.farmerId) {
+            await createNotification({
+                userId: contract.farmerId,
+                fromUserName: contract.companyName,
+                message: `posted a new guideline for your '${contract.cropType}' contract.`,
+                link: '/contracts'
+            });
+        }
+        
         return { success: true, data: serializeTimestamps(result) };
     } catch (error) {
         console.error('Error adding company guideline:', error);
@@ -433,7 +468,23 @@ export async function summarizeHistoryAction(
   }
 }
 
-    
+// Notification Actions
+export async function getNotificationsAction(userId: string): Promise<{ success: boolean, data?: Notification[], error?: string }> {
+    try {
+        const result = await getNotificationsForUser(userId);
+        return { success: true, data: serializeTimestamps(result) };
+    } catch (error) {
+        console.error('Error fetching notifications:', error);
+        return { success: false, error: 'Failed to fetch notifications.' };
+    }
+}
 
-    
-
+export async function markNotificationsReadAction(userId: string): Promise<{ success: boolean, error?: string }> {
+    try {
+        await markNotificationsAsRead(userId);
+        return { success: true };
+    } catch (error) {
+        console.error('Error marking notifications as read:', error);
+        return { success: false, error: 'Failed to mark notifications as read.' };
+    }
+}

@@ -21,6 +21,7 @@ import { SidebarTrigger } from './ui/sidebar';
 import { useAuth } from '@/context/auth-context';
 import { Popover, PopoverContent, PopoverTrigger } from './ui/popover';
 import { WeatherWidget } from './weather-widget';
+import { Notifications } from './notifications';
 
 
 export function Header() {
@@ -69,6 +70,8 @@ export function Header() {
               </PopoverContent>
             </Popover>
           )}
+
+          <Notifications />
 
           <Button variant="outline" size="icon" onClick={toggleLanguage} disabled={isTranslating} title={currentUiText.languageToggle}>
               {isTranslating ? <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-primary"></div> : <Languages />}

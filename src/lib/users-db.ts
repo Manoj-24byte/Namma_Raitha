@@ -32,6 +32,16 @@ export const fetchAllUsers = async (): Promise<User[]> => {
     }
 }
 
+export const findUserById = async (id: string): Promise<User | null> => {
+    const userDocRef = doc(firestore, 'users', id);
+    const userDoc = await getDoc(userDocRef);
+    if (userDoc.exists()) {
+        return { id: userDoc.id, ...userDoc.data() } as User;
+    }
+    return null;
+}
+
+
 export const findUserByPhone = async (phoneNumber: string): Promise<User | null> => {
     const q = query(usersCollection, where('phoneNumber', '==', phoneNumber));
     const snapshot = await getDocs(q);

@@ -3,6 +3,8 @@
 
 import { collection, getDocs, query, where, addDoc, doc, updateDoc, orderBy, serverTimestamp, deleteDoc, getDoc } from 'firebase/firestore';
 import { firestore } from './firebase';
+import { admin } from './firebase-admin';
+import { v4 as uuidv4 } from 'uuid';
 
 // Interfaces remain the same
 export interface Contract {
@@ -88,6 +90,17 @@ export const fetchFarmers = async (): Promise<Farmer[]> => {
     }
 };
 
+export const getContract = async (contractId: string): Promise<Contract | null> => {
+    const contractRef = doc(firestore, 'contracts', contractId);
+    const docSnap = await getDoc(contractRef);
+    if (docSnap.exists()) {
+        const data = docSnap.data();
+        return { id: docSnap.id, ...data } as Contract;
+    }
+    return null;
+};
+
+
 export const fetchContractsForUser = async (userId: string, userRole: 'farmer' | 'company', type: 'active' | 'open' = 'active'): Promise<Contract[]> => {
     try {
         let contractsQuery;
@@ -169,25 +182,25 @@ export const addFarmerUpdate = async (
   updateData: Omit<FarmerUpdate, 'id' | 'timestamp' | 'contractId' | 'photoUrl'>,
   photoDataUri?: string
 ): Promise<FarmerUpdate> => {
-    
     const updatesCollection = collection(firestore, 'contracts', contractId, 'farmerUpdates');
     
-    const newUpdate: any = {
+    // Start with the base data
+    const newUpdatePayload: any = {
         ...updateData,
         contractId,
         timestamp: serverTimestamp(),
     };
-    
-    // If a photo data URI is provided, add it to the document.
+
+    // If a photo data URI is provided, add it to the payload.
     if (photoDataUri) {
-        newUpdate.photoUrl = photoDataUri;
+        newUpdatePayload.photoUrl = photoDataUri;
     }
 
-    const docRef = await addDoc(updatesCollection, newUpdate);
+    const docRef = await addDoc(updatesCollection, newUpdatePayload);
     const newDocSnap = await getDoc(docRef);
     const data = newDocSnap.data();
 
-     if (!data) {
+    if (!data) {
         throw new Error("Failed to create farmer update: document not found after creation.");
     }
 
