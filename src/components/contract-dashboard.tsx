@@ -6,7 +6,7 @@ import Image from 'next/image';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Contract, fetchContractsForUser, Company, fetchCompanies, Farmer, fetchFarmers, FarmerUpdate, fetchFarmerUpdates, CompanyGuideline, fetchCompanyGuidelines } from '@/lib/contracts-db';
-import { Loader2, Send, Upload, Check, XIcon, PlusCircle, Trash2, MessageSquare, Briefcase } from 'lucide-react';
+import { Loader2, Send, Upload, Check, XIcon, PlusCircle, Trash2, MessageSquare, Briefcase, Reply } from 'lucide-react';
 import { Badge } from './ui/badge';
 import { Separator } from './ui/separator';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogClose } from '@/components/ui/dialog';
@@ -14,7 +14,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
-import { Input } from '@/components/ui/input';
+import { Input } from './ui/input';
 import { useToast } from '@/hooks/use-toast';
 import { createContractAction, updateContractStatusAction, addFarmerUpdateAction, addCompanyGuidelineAction, deleteContractAction, acceptContractAction } from '@/app/actions';
 import { Textarea } from './ui/textarea';
@@ -77,6 +77,8 @@ export function ContractDashboard({ userType }: ContractDashboardProps) {
   const { getUiText } = useLanguage();
   const T = getUiText().contracts;
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const companyGuidelineMessageRef = useRef<HTMLTextAreaElement>(null);
+
 
   const { toast } = useToast();
 
@@ -201,7 +203,7 @@ export function ContractDashboard({ userType }: ContractDashboardProps) {
 
   const handleAddFarmerUpdate = async (data: FarmerUpdateFormData) => {
     if (!selectedContract) return;
-    
+
     const { photoDataUri, ...updateData } = data;
     const result = await addFarmerUpdateAction(selectedContract.id, updateData, photoDataUri);
 
@@ -212,7 +214,7 @@ export function ContractDashboard({ userType }: ContractDashboardProps) {
     } else {
       toast({ variant: "destructive", title: "Error", description: result.error });
     }
-  }
+  };
 
   const handleAddCompanyGuideline = async (data: CompanyGuidelineFormData) => {
     if (!selectedContract) return;
@@ -256,6 +258,13 @@ export function ContractDashboard({ userType }: ContractDashboardProps) {
       setIsDetailsOpen(false);
       router.push(`/chats?userId=${partnerId}`);
   }
+
+  const handleReplyToUpdate = () => {
+    if (companyGuidelineMessageRef.current) {
+        companyGuidelineMessageRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        setTimeout(() => companyGuidelineMessageRef.current?.focus(), 300);
+    }
+  };
 
   if (!user) {
     return <div className="flex justify-center items-center p-8"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>;
@@ -486,7 +495,7 @@ export function ContractDashboard({ userType }: ContractDashboardProps) {
                                                 )} />
                                                 <FormField control={companyGuidelineForm.control} name="message" render={({ field }) => (
                                                     <FormItem>
-                                                        <FormControl><Textarea {...field} placeholder={T.guidelinePlaceholder} /></FormControl>
+                                                        <FormControl><Textarea {...field} ref={companyGuidelineMessageRef} placeholder={T.guidelinePlaceholder} /></FormControl>
                                                         <FormMessage/>
                                                     </FormItem>
                                                 )} />
@@ -508,11 +517,21 @@ export function ContractDashboard({ userType }: ContractDashboardProps) {
                                 <div className="space-y-3">
                                 {farmerUpdates.map(update => (
                                      <div key={update.id} className="text-sm p-3 rounded-md border bg-green-50 border-green-200 dark:bg-green-900/20 dark:border-green-700/40">
-                                        <p><strong>{T.fertilizerUsed}:</strong> {update.fertilizerUsed}</p>
-                                        <p><strong>{T.pesticideUsed}:</strong> {update.pesticideUsed}</p>
-                                        {update.notes && <p><strong>{T.notes}:</strong> {update.notes}</p>}
-                                        {update.photoUrl && <a href={update.photoUrl} target="_blank" className="text-green-600 hover:underline" rel="noopener noreferrer">{T.viewPhoto}</a>}
-                                        <p className="text-xs text-green-500 mt-1">{new Date(update.timestamp).toLocaleString()}</p>
+                                        <div className="space-y-1">
+                                            <p><strong>{T.fertilizerUsed}:</strong> {update.fertilizerUsed}</p>
+                                            <p><strong>{T.pesticideUsed}:</strong> {update.pesticideUsed}</p>
+                                            {update.notes && <p><strong>{T.notes}:</strong> {update.notes}</p>}
+                                            {update.photoUrl && <a href={update.photoUrl} target="_blank" className="text-green-600 hover:underline" rel="noopener noreferrer">{T.viewPhoto}</a>}
+                                        </div>
+                                        <div className="flex justify-between items-center mt-2">
+                                            <p className="text-xs text-green-500">{new Date(update.timestamp).toLocaleString()}</p>
+                                            {user.role === 'company' && (
+                                                <Button variant="ghost" size="sm" onClick={handleReplyToUpdate}>
+                                                    <Reply className="h-3 w-3 mr-1" />
+                                                    Reply
+                                                </Button>
+                                            )}
+                                        </div>
                                     </div>
                                 ))}
                                 {farmerUpdates.length === 0 && <p className="text-sm text-muted-foreground">{T.noFarmerUpdates}</p>}
@@ -572,5 +591,3 @@ export function ContractDashboard({ userType }: ContractDashboardProps) {
     </div>
   );
 }
-
-    
