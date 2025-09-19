@@ -260,6 +260,9 @@ export async function addFarmerUpdateAction(
         return { success: true, data: serializeTimestamps(result) };
     } catch (error: any) {
         console.error('Error adding farmer update:', error);
+        if (error.message && error.message.includes('The specified bucket does not exist')) {
+             return { success: false, error: 'Firebase Storage has not been enabled for this project. Please go to the Firebase Console, select your project, navigate to Storage, and click "Get Started" to enable it.' };
+        }
         return { success: false, error: error.message || 'Failed to add farmer update.' };
     }
 }
@@ -433,3 +436,4 @@ export async function summarizeHistoryAction(
     
 
     
+
