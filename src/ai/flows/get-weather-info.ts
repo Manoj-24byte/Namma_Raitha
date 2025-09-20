@@ -98,15 +98,16 @@ const getCurrentWeather = ai.defineTool(
 
         const currentLocalDate = toLocalTime(currentData.dt);
 
-        const currentDateTime = currentLocalDate.toLocaleDateString('en-US', {
+        const currentDateTime = new Intl.DateTimeFormat('en-US', {
             year: 'numeric',
             month: 'long',
             day: 'numeric',
-        }) + ', ' + currentLocalDate.toLocaleTimeString('en-US', {
             hour: 'numeric',
             minute: '2-digit',
             hour12: true,
-        });
+            timeZone: 'UTC', // We are manually applying offset, so treat the created date as UTC
+        }).format(currentLocalDate).replace(' at ', ', ');
+
         
         // HOURLY FORECAST
         const hourlyForecast: z.infer<typeof HourForecastSchema>[] = forecastData.list.slice(0, 8).map((item: any) => {
@@ -135,13 +136,13 @@ const getCurrentWeather = ai.defineTool(
             return acc;
         }, {});
 
-        const today = new Date();
-        today.setHours(0, 0, 0, 0);
+        const today = new Date(currentLocalDate);
+        today.setUTCHours(0, 0, 0, 0);
 
         const dailyForecast = Object.keys(dailyData).slice(0, 5).map(dayKey => {
             const dateParts = dayKey.split('-').map(Number);
-            const dateObj = new Date(dateParts[0], dateParts[1] - 1, dateParts[2]);
-            dateObj.setHours(0,0,0,0);
+            const dateObj = new Date(Date.UTC(dateParts[0], dateParts[1] - 1, dateParts[2]));
+            dateObj.setUTCHours(0,0,0,0);
             
             let dayName: string;
             const timeDiff = dateObj.getTime() - today.getTime();
@@ -152,7 +153,7 @@ const getCurrentWeather = ai.defineTool(
             } else if (dayDiff === 1) {
                 dayName = 'Tomorrow';
             } else {
-                dayName = dateObj.toLocaleDateString('en-US', { weekday: 'short' });
+                dayName = dateObj.toLocaleDateString('en-US', { weekday: 'short', timeZone: 'UTC' });
             }
 
             const dayInfo = dailyData[dayKey];
