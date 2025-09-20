@@ -1,8 +1,7 @@
 
-
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -181,14 +180,14 @@ export function AuthForm() {
     try {
         const aadhaarExists = await findUserByAadhaar(data.aadhaarNumber);
         if (aadhaarExists) {
-            toast({ variant: 'destructive', title: T.error, description: "A user with this Aadhaar number already exists." });
+            toast({ variant: 'destructive', title: T.error, description: T.errorAadhaarExists });
             setIsSubmitting(false);
             return;
         }
 
         const phoneExists = await findUserByPhone(data.phoneNumber);
         if (phoneExists) {
-            toast({ variant: 'destructive', title: T.error, description: "This phone number is already registered." });
+            toast({ variant: 'destructive', title: T.error, description: T.errorPhoneExists });
             setIsSubmitting(false);
             return;
         }
@@ -202,7 +201,7 @@ export function AuthForm() {
        toast({
           variant: 'destructive',
           title: T.error,
-          description: error.message || 'An unexpected error occurred.',
+          description: error.message || T.errorCouldNotRegister,
         });
     } finally {
         setIsSubmitting(false);
@@ -214,17 +213,17 @@ export function AuthForm() {
     try {
         const emailExists = await findUserByEmail(data.email);
         if (emailExists) {
-            toast({ variant: 'destructive', title: T.error, description: 'A company with this email already exists.' });
+            toast({ variant: 'destructive', title: T.error, description: T.errorEmailExists });
             return;
         }
 
         await addUser({ ...data, role: 'company', name: data.companyName });
-        toast({ title: "Registration Successful!", description: "Please log in with your email." });
+        toast({ title: T.regSuccess, description: T.regSuccessDesc });
         setAuthMode('login');
 
     } catch (error) {
         console.error("Error adding document: ", error);
-        toast({ variant: 'destructive', title: T.error, description: 'Could not complete registration.' });
+        toast({ variant: 'destructive', title: T.error, description: T.errorCouldNotRegister });
     } finally {
         setIsSubmitting(false);
     }
@@ -236,7 +235,7 @@ export function AuthForm() {
         const user = await findUserByEmail(data.email);
 
         if (!user || user.role !== 'company') {
-            toast({ variant: 'destructive', title: "Login Failed", description: "Invalid credentials. Please try again." });
+            toast({ variant: 'destructive', title: T.login, description: T.errorInvalidCreds });
             return;
         }
         
@@ -246,7 +245,7 @@ export function AuthForm() {
 
     } catch (error) {
         console.error("Error logging in: ", error);
-        toast({ variant: 'destructive', title: T.error, description: 'An unexpected error occurred during login.' });
+        toast({ variant: 'destructive', title: T.error, description: T.errorUnexpected });
     } finally {
         setIsSubmitting(false);
     }
@@ -257,7 +256,7 @@ export function AuthForm() {
     try {
         const user = await findUserByPhone(data.phoneNumber);
         if (!user || user.role !== 'farmer') {
-             toast({ variant: 'destructive', title: 'Login Failed', description: 'This phone number is not registered. Please register first.' });
+             toast({ variant: 'destructive', title: T.login, description: T.errorNotRegistered });
              return;
         }
 
@@ -266,7 +265,7 @@ export function AuthForm() {
         router.push('/home');
     } catch (error) {
         console.error("Error logging in: ", error);
-        toast({ variant: 'destructive', title: T.error, description: 'An unexpected error occurred during login.' });
+        toast({ variant: 'destructive', title: T.error, description: T.errorUnexpected });
     } finally {
         setIsSubmitting(false);
     }
@@ -292,7 +291,7 @@ export function AuthForm() {
   return (
     <Card className="bg-transparent border-0 shadow-none">
       <CardHeader className="text-center p-0 mb-6">
-        <CardTitle className="text-3xl font-bold text-card-foreground">Namma Raitha</CardTitle>
+        <CardTitle className="text-3xl font-bold text-card-foreground">{getUiText().appName}</CardTitle>
         <CardDescription>
             {authMode === 'login' ? T.loginTitle(T[activeTab]) : T.registerTitle(T[activeTab])}
         </CardDescription>
@@ -322,12 +321,3 @@ export function AuthForm() {
     </Card>
   );
 }
-
-
-
-
-
-
-
-
-      

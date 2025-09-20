@@ -1,15 +1,14 @@
 
 'use client';
 
-import { useState, useEffect } from 'react';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { useRouter } from "next/navigation";
-import { BookOpen, FileText, MessageSquareText, Store, Wheat, SprayCan, Wrench, Briefcase, Loader2, Bot } from "lucide-react";
+import { BookOpen, FileText, MessageSquareText, Store, Wheat, SprayCan, Wrench, Briefcase, Bot } from "lucide-react";
 import { Skeleton } from '@/components/ui/skeleton';
 import { useAuth } from '@/context/auth-context';
-import { WeatherWidget } from './weather-widget';
 import { useAIAssistant } from '@/context/ai-assistant-context';
+import { useLanguage } from "@/context/language-context";
 
 type UserType = 'farmer' | 'company';
 
@@ -17,79 +16,29 @@ export default function HomePageClient() {
   const router = useRouter();
   const { user, loading } = useAuth();
   const { setOpen: openAIAssistant } = useAIAssistant();
+  const { getUiText } = useLanguage();
+  const T = getUiText().home;
   
   const userType = user?.role as UserType;
 
-  const farmerFeatures = [
-    {
-      title: "Marketplace",
-      description: "Buy and sell agricultural products directly.",
-      icon: <Store className="h-8 w-8 text-primary" />,
-      path: "/marketplace",
-    },
-    {
-      title: "Community Forum",
-      description: "Connect with other farmers and share knowledge.",
-      icon: <MessageSquareText className="h-8 w-8 text-primary" />,
-      path: "/forum",
-    },
-    {
-      title: "Contract Farming",
-      description: "Manage your farming contracts with companies.",
-      icon: <FileText className="h-8 w-8 text-primary" />,
-      path: `/contracts`,
-    },
-    {
-        title: "Fertilizers",
-        description: "Order high-quality fertilizers for your crops.",
-        icon: <Wheat className="h-8 w-8 text-primary" />,
-        path: "/fertilizers",
-    },
-    {
-        title: "Pesticides",
-        description: "Protect your crops with effective pesticides.",
-        icon: <SprayCan className="h-8 w-8 text-primary" />,
-        path: "/pesticides",
-    },
-    {
-        title: "Farming Tools",
-        description: "Get the right tools and equipment for the job.",
-        icon: <Wrench className="h-8 w-8 text-primary" />,
-        path: "/tools",
-    },
-     {
-      title: "Usage Guidelines",
-      description: "Get best practices for products.",
-      icon: <BookOpen className="h-8 w-8 text-primary" />,
-      path: "/guidelines",
-    },
-  ];
+  const featuresData = {
+      farmer: [
+        { title: T.features.marketplace, description: T.features.marketplaceDesc, icon: <Store className="h-8 w-8 text-primary" />, path: "/marketplace" },
+        { title: T.features.forum, description: T.features.forumDesc, icon: <MessageSquareText className="h-8 w-8 text-primary" />, path: "/forum" },
+        { title: T.features.contracts, description: T.features.contractsDesc, icon: <FileText className="h-8 w-8 text-primary" />, path: `/contracts` },
+        { title: T.features.fertilizers, description: T.features.fertilizersDesc, icon: <Wheat className="h-8 w-8 text-primary" />, path: "/fertilizers" },
+        { title: T.features.pesticides, description: T.features.pesticidesDesc, icon: <SprayCan className="h-8 w-8 text-primary" />, path: "/pesticides" },
+        { title: T.features.tools, description: T.features.toolsDesc, icon: <Wrench className="h-8 w-8 text-primary" />, path: "/tools" },
+        { title: T.features.guidelines, description: T.features.guidelinesDesc, icon: <BookOpen className="h-8 w-8 text-primary" />, path: "/guidelines" },
+      ],
+      company: [
+        { title: T.features.contractDashboard, description: T.features.contractDashboardDesc, icon: <Briefcase className="h-8 w-8 text-primary" />, path: `/contracts` },
+        { title: T.features.marketplace, description: T.features.marketplaceCompanyDesc, icon: <Store className="h-8 w-8 text-primary" />, path: "/marketplace" },
+        { title: T.features.guidelines, description: T.features.guidelinesCompanyDesc, icon: <BookOpen className="h-8 w-8 text-primary" />, path: "/guidelines" },
+      ]
+  }
 
-  const companyFeatures = [
-    {
-      title: "Contract Dashboard",
-      description: "Manage and propose farming contracts with farmers.",
-      icon: <Briefcase className="h-8 w-8 text-primary" />,
-      path: `/contracts`,
-    },
-    {
-      title: "Marketplace",
-      description: "Source products directly from farmers.",
-      icon: <Store className="h-8 w-8 text-primary" />,
-      path: "/marketplace",
-    },
-    {
-      title: "Usage Guidelines",
-      description: "Review best practices for products.",
-      icon: <BookOpen className="h-8 w-8 text-primary" />,
-      path: "/guidelines",
-    },
-  ];
-
-
-  const features = userType === 'farmer' 
-    ? farmerFeatures 
-    : companyFeatures;
+  const features = userType ? featuresData[userType] : [];
 
   const handleNavigate = (path: string) => {
     router.push(path);
@@ -117,9 +66,9 @@ export default function HomePageClient() {
       <main className="flex-grow container mx-auto p-4 md:p-8">
         <div className="flex flex-wrap justify-between items-start gap-4 mb-8">
             <div className="space-y-2">
-                <h1 className="text-3xl font-bold tracking-tight">Welcome to Namma Raitha</h1>
+                <h1 className="text-3xl font-bold tracking-tight">{T.welcome}</h1>
                 <p className="text-muted-foreground">
-                  You are logged in as a <span className="font-bold text-primary">{userType}</span>. Select a feature to get started.
+                  {T.subheading(userType)}
                 </p>
             </div>
         </div>
@@ -138,7 +87,7 @@ export default function HomePageClient() {
                     </CardHeader>
                     <CardContent className="flex-grow flex items-end">
                         <Button className="w-full" onClick={() => handleNavigate(feature.path)}>
-                            Go to {feature.title}
+                            {T.goTo(feature.title)}
                         </Button>
                     </CardContent>
                 </Card>
@@ -147,7 +96,7 @@ export default function HomePageClient() {
       </main>
       
       <footer className="text-center p-4 text-sm text-muted-foreground mt-auto">
-        Namma Raitha | Built with Next.js for modern farming.
+        {T.footer}
       </footer>
     </div>
   );
