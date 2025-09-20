@@ -6,7 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from './ui/
 import { Skeleton } from './ui/skeleton';
 import { getWeatherInfoAction } from '@/app/actions';
 import type { GetWeatherInfoOutput } from '@/ai/flows/get-weather-info';
-import { AlertCircle, Sun, Cloud, CloudRain, Droplets, Wind, Info, CloudSun, Calendar } from 'lucide-react';
+import { AlertCircle, Sun, Cloud, CloudRain, Droplets, Wind, Info, CloudSun, Calendar, CloudFog } from 'lucide-react';
 import { ScrollArea, ScrollBar } from './ui/scroll-area';
 import { Separator } from './ui/separator';
 
@@ -25,6 +25,8 @@ export const WeatherIcon = ({ condition, className }: { condition: string; class
         case 'rain showers':
         case 'drizzle':
             return <CloudRain className={className} />;
+        case 'haze':
+            return <CloudFog className={className} />;
         default:
             return <Cloud className={className} />;
     }
@@ -100,7 +102,7 @@ export function WeatherWidget() {
              <CardHeader className="p-3 pb-2">
                 <CardTitle className="text-lg">Weather in {city}</CardTitle>
                 <CardDescription>
-                    {currentDateTime || 'Loading date...'}
+                    {currentDateTime}
                 </CardDescription>
             </CardHeader>
              <CardContent className="p-3 pt-0 flex-1 overflow-auto">
