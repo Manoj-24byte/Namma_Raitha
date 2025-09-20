@@ -40,8 +40,8 @@ const GetWeatherInfoOutputSchema = z.object({
     humidity: z.string().describe("The current humidity (e.g., '45%')."),
     wind: z.string().describe("The current wind speed (in km/h)."),
   }),
-  hourlyForecast: z.array(HourForecastSchema).describe('A 12-hour weather forecast, starting from the current hour.'),
-  dailyForecast: z.array(DayForecastSchema).describe('A 7-day weather forecast.'),
+  hourlyForecast: z.array(HourForecastSchema).describe('An 8-hour weather forecast, starting from the current hour.'),
+  dailyForecast: z.array(DayForecastSchema).describe('A 5-day weather forecast.'),
   farmingTip: z.string().describe('A crop-specific farming tip based on the weather.'),
 });
 export type GetWeatherInfoOutput = z.infer<typeof GetWeatherInfoOutputSchema>;
@@ -74,8 +74,8 @@ const getCurrentWeather = ai.defineTool(
 
         // Fetch Current Weather and 5-day forecast
         const [currentWeatherResponse, forecastResponse] = await Promise.all([
-             fetch(`https://open-weather13.p.rapidapi.com/latlon?latitude=${latitude}&longitude=${longitude}&lang=EN`, options),
-             fetch(`https://open-weather13.p.rapidapi.com/fivedaysforcast?latitude=${latitude}&longitude=${longitude}&lang=EN`, options)
+             fetch(`https://open-weather13.p.rapidapi.com/latlon/${latitude}/${longitude}?lang=EN`, options),
+             fetch(`https://open-weather13.p.rapidapi.com/fivedaysforcast/${latitude}/${longitude}?lang=EN`, options)
         ]);
 
         if (!currentWeatherResponse.ok) {
@@ -124,7 +124,7 @@ const getCurrentWeather = ai.defineTool(
             dailyData[dayKey].conditions[condition] = (dailyData[dayKey].conditions[condition] || 0) + 1;
         });
 
-        const dailyForecast: z.infer<typeof DayForecastSchema>[] = Object.keys(dailyData).slice(0, 7).map((dayKey, index) => {
+        const dailyForecast: z.infer<typeof DayForecastSchema>[] = Object.keys(dailyData).slice(0, 5).map((dayKey) => {
             const date = new Date(dayKey);
             const today = new Date(currentTime);
             today.setHours(0,0,0,0);
