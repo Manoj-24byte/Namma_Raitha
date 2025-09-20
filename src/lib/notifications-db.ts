@@ -31,9 +31,11 @@ export const createNotification = async (notificationData: Omit<Notification, 'i
 
 export const getNotificationsForUser = async (userId: string): Promise<Notification[]> => {
     try {
-        const q = query(notificationsCollection, where('userId', '==', userId), orderBy('timestamp', 'desc'));
+        // Removed orderBy from the query to avoid needing a composite index.
+        const q = query(notificationsCollection, where('userId', '==', userId));
         const snapshot = await getDocs(q);
-        return snapshot.docs.map(doc => {
+        
+        const notifications = snapshot.docs.map(doc => {
             const data = doc.data();
             return {
                 id: doc.id,
@@ -41,6 +43,11 @@ export const getNotificationsForUser = async (userId: string): Promise<Notificat
                 timestamp: data.timestamp?.toDate ? data.timestamp.toDate().toISOString() : new Date().toISOString(),
             } as Notification;
         });
+
+        // Sort the notifications manually in code.
+        notifications.sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
+
+        return notifications;
     } catch (error) {
         console.error("Error fetching notifications:", error);
         return [];
