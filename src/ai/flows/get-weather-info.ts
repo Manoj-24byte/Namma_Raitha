@@ -115,14 +115,14 @@ const getCurrentWeather = ai.defineTool(
 
 
         // =================================================================
-        // CORRECTED DAILY FORECAST LOGIC
+        // DEFINITIVELY CORRECTED DAILY FORECAST LOGIC
         // =================================================================
         const dailyData: { [key: string]: { highs: number[], lows: number[], conditions: { [key:string]: number } } } = {};
         
         forecastData.list.forEach((item: any) => {
-            const localDate = new Date((item.dt + timezoneOffsetSeconds) * 1000);
-            // THIS IS THE CORRECTED LOGIC FOR THE KEY
-            const dayKey = `${localDate.getFullYear()}-${(localDate.getMonth() + 1).toString().padStart(2, '0')}-${localDate.getDate().toString().padStart(2, '0')}`;
+            const localDate = toLocalTime(item.dt);
+            // This is the corrected logic for the key, using local date parts
+            const dayKey = `${localDate.getUTCFullYear()}-${(localDate.getUTCMonth() + 1).toString().padStart(2, '0')}-${localDate.getUTCDate().toString().padStart(2, '0')}`;
             
             if (!dailyData[dayKey]) {
                 dailyData[dayKey] = { highs: [], lows: [], conditions: {} };
@@ -133,13 +133,11 @@ const getCurrentWeather = ai.defineTool(
             dailyData[dayKey].conditions[condition] = (dailyData[dayKey].conditions[condition] || 0) + 1;
         });
 
-        // THIS IS THE CORRECTED LOGIC FOR GETTING TODAY'S KEY
-        const todayInLocation = new Date(new Date().getTime() + timezoneOffsetSeconds * 1000);
-        const todayKey = `${todayInLocation.getFullYear()}-${(todayInLocation.getMonth() + 1).toString().padStart(2, '0')}-${todayInLocation.getDate().toString().padStart(2, '0')}`;
+        const todayInLocation = toLocalTime(Math.floor(Date.now() / 1000));
+        const todayKey = `${todayInLocation.getUTCFullYear()}-${(todayInLocation.getUTCMonth() + 1).toString().padStart(2, '0')}-${todayInLocation.getUTCDate().toString().padStart(2, '0')}`;
 
         const dailyForecast: z.infer<typeof DayForecastSchema>[] = Object.keys(dailyData).slice(0, 5).map((dayKey) => {
             const dateParts = dayKey.split('-').map(Number);
-            // Use UTC for date object creation to avoid local timezone interference
             const dateObj = new Date(Date.UTC(dateParts[0], dateParts[1] - 1, dateParts[2]));
 
             let dayName: string;
