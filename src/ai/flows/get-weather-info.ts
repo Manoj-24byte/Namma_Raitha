@@ -71,6 +71,8 @@ const getCurrentWeather = ai.defineTool(
                 'x-rapidapi-key': apiKey,
             },
         };
+        
+        const timezoneOffset = new Date(currentTime).getTimezoneOffset();
 
         // Fetch Current Weather and 5-day forecast
         const [currentWeatherResponse, forecastResponse] = await Promise.all([
@@ -91,17 +93,19 @@ const getCurrentWeather = ai.defineTool(
         // Extract city from forecast data, as it's more reliable
         const city = forecastData.city?.name || currentData.name || 'Unknown Location';
 
+        // Get the current local date to filter today's hourly forecast
+        const localCurrentDate = new Date(currentTime);
+        
         // Hourly forecast from the 5-day/3-hour forecast data
         const hourlyForecast: z.infer<typeof HourForecastSchema>[] = forecastData.list.slice(0, 8).map((item: any) => {
-            const date = new Date(item.dt * 1000);
-            return {
+             const date = new Date(item.dt * 1000);
+             return {
                 hour: date.toLocaleTimeString('en-US', { hour: 'numeric', hour12: true }),
                 condition: item.weather[0]?.main || 'Cloudy',
                 temp: `${Math.round(item.main.temp)}°C`,
             };
         });
         
-        // Add "Now" to the beginning of the hourly forecast
         hourlyForecast.unshift({
              hour: 'Now',
              condition: currentData.weather[0]?.main || 'Cloudy',
@@ -114,7 +118,7 @@ const getCurrentWeather = ai.defineTool(
         
         forecastData.list.forEach((item: any) => {
             const date = new Date(item.dt * 1000);
-            const dayKey = date.toISOString().split('T')[0]; // YYYY-MM-DD
+            const dayKey = date.toLocaleDateString('en-CA'); // Use a consistent format like YYYY-MM-DD
             if (!dailyData[dayKey]) {
                 dailyData[dayKey] = { highs: [], lows: [], conditions: {} };
             }
@@ -131,7 +135,7 @@ const getCurrentWeather = ai.defineTool(
             date.setHours(12,0,0,0); // Set to noon to avoid timezone issues with date comparison
 
             let dayName = date.toLocaleDateString('en-US', { weekday: 'short' });
-            if (date.getDate() === today.getDate()) {
+             if (date.toLocaleDateString('en-CA') === today.toLocaleDateString('en-CA')) {
                 dayName = 'Today';
             }
 
