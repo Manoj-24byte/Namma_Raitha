@@ -10,7 +10,7 @@
  */
 
 import {ai} from '@/ai/genkit';
-import {z} from 'genkit';
+import {z} from 'zod';
 
 const GetWeatherInfoInputSchema = z.object({
   latitude: z.number().describe('The latitude of the user.'),
@@ -128,10 +128,10 @@ const getCurrentWeather = ai.defineTool(
             const date = new Date(dayKey);
             const today = new Date(currentTime);
             today.setHours(0,0,0,0);
-            date.setHours(0,0,0,0);
+            date.setHours(12,0,0,0); // Set to noon to avoid timezone issues with date comparison
 
             let dayName = date.toLocaleDateString('en-US', { weekday: 'short' });
-            if (date.getTime() === today.getTime()) {
+            if (date.getDate() === today.getDate()) {
                 dayName = 'Today';
             }
 
