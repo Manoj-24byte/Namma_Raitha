@@ -83,7 +83,7 @@ const getCurrentWeather = ai.defineTool(
             throw new Error(`Forecast API request failed with status ${forecastResponse.status}: ${await forecastResponse.text()}`);
         }
         
-        const currentData = await currentWeatherResponse.json();
+        const currentData = await forecastResponse.json();
         const forecastData = await forecastResponse.json();
 
         // The API provides timezone offset in seconds. We'll use this.
