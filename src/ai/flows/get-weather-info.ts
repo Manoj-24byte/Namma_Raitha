@@ -59,87 +59,100 @@ const getCurrentWeather = ai.defineTool(
         outputSchema: GetWeatherInfoOutputSchema.omit({ farmingTip: true }), // The tool provides data, AI provides the tip
     },
     async ({ latitude, longitude, currentTime }) => {
-        // Using a free, public weather API (Open-Meteo) that doesn't require a key.
-        const apiUrl = `https://api.open-meteo.com/v1/forecast?latitude=${latitude}&longitude=${longitude}&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m&hourly=temperature_2m,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=auto`;
-        
-        const response = await fetch(apiUrl);
-        if (!response.ok) {
-            throw new Error(`Weather API request failed with status ${response.status}`);
+        const apiKey = process.env.RAPIDAPI_WEATHER_KEY;
+        if (!apiKey) {
+            throw new Error('RapidAPI Weather Key is not configured.');
         }
-        const data = await response.json();
 
-        const mapWeatherCode = (code: number): string => {
-            if (code <= 1) return 'Clear';
-            if (code <= 3) return 'Partly cloudy';
-            if (code <= 48) return 'Cloudy'; // Fog and depositing rime fog
-            if (code <= 57) return 'Drizzle';
-            if (code <= 67) return 'Rain';
-            if (code <= 77) return 'Snow';
-            if (code <= 82) return 'Rain showers';
-            if (code <= 86) return 'Snow showers';
-            if (code >= 95) return 'Thunderstorm';
-            return 'Cloudy';
+        const options = {
+            method: 'GET',
+            headers: {
+                'x-rapidapi-host': 'open-weather13.p.rapidapi.com',
+                'x-rapidapi-key': apiKey,
+            },
         };
-        
-        const locationResponse = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${latitude}&lon=${longitude}`);
-        const locationData = await locationResponse.json();
-        const address = locationData.address;
-        const city = address.town || address.village || address.city || address.county || address.state || 'Unknown Location';
 
+        // Fetch Current Weather and 5-day forecast
+        const [currentWeatherResponse, forecastResponse] = await Promise.all([
+             fetch(`https://open-weather13.p.rapidapi.com/latlon?latitude=${latitude}&longitude=${longitude}&lang=EN`, options),
+             fetch(`https://open-weather13.p.rapidapi.com/fivedaysforcast?latitude=${latitude}&longitude=${longitude}&lang=EN`, options)
+        ]);
 
-        const clientDate = new Date(currentTime);
-        // Find the index in the hourly time array that matches the client's current hour
-        const clientHour = clientDate.getHours();
-        
-        let startIndex = data.hourly.time.findIndex((time: string) => {
-            const apiDate = new Date(time);
-            return apiDate >= clientDate;
-        });
-
-        if (startIndex === -1) {
-            // If no future time is found, just use the last few hours of data
-            startIndex = data.hourly.time.length - 12;
-            if (startIndex < 0) startIndex = 0;
+        if (!currentWeatherResponse.ok) {
+            throw new Error(`Current weather API request failed with status ${currentWeatherResponse.status}: ${await currentWeatherResponse.text()}`);
         }
+         if (!forecastResponse.ok) {
+            throw new Error(`Forecast API request failed with status ${forecastResponse.status}: ${await forecastResponse.text()}`);
+        }
+        
+        const currentData = await currentWeatherResponse.json();
+        const forecastData = await forecastResponse.json();
+        
+        // Extract city from forecast data, as it's more reliable
+        const city = forecastData.city?.name || currentData.name || 'Unknown Location';
 
-        // Hourly Forecast
-        const hourlyForecast: z.infer<typeof HourForecastSchema>[] = data.hourly.time.slice(startIndex, startIndex + 12).map((time: string, index: number) => {
-            const date = new Date(time);
-            const hour = index === 0 ? 'Now' : date.toLocaleTimeString('en-US', { hour: 'numeric', hour12: true, timeZone: data.timezone });
+        // Hourly forecast from the 5-day/3-hour forecast data
+        const hourlyForecast: z.infer<typeof HourForecastSchema>[] = forecastData.list.slice(0, 8).map((item: any) => {
+            const date = new Date(item.dt * 1000);
             return {
-                hour,
-                condition: mapWeatherCode(data.hourly.weather_code[startIndex + index]),
-                temp: `${Math.round(data.hourly.temperature_2m[startIndex + index])}°C`,
+                hour: date.toLocaleTimeString('en-US', { hour: 'numeric', hour12: true }),
+                condition: item.weather[0]?.main || 'Cloudy',
+                temp: `${Math.round(item.main.temp)}°C`,
             };
         });
-
-        // Daily Forecast
-        const dailyForecast: z.infer<typeof DayForecastSchema>[] = data.daily.time.slice(0, 7).map((time: string, index: number) => {
-            const date = new Date(time);
-             // Make 'Today' relative to the client's date
-            const today = new Date(currentTime); // Use the client's time for comparison
-            today.setHours(0, 0, 0, 0);
-            const forecastDate = new Date(date);
-            forecastDate.setHours(0, 0, 0, 0);
-
-            const isToday = forecastDate.getTime() === today.getTime();
-            
-            return {
-                day: isToday ? 'Today' : date.toLocaleDateString('en-US', { weekday: 'short', timeZone: data.timezone }),
-                condition: mapWeatherCode(data.daily.weather_code[index]),
-                high: `${Math.round(data.daily.temperature_2m_max[index])}°C`,
-                low: `${Math.round(data.daily.temperature_2m_min[index])}°C`,
-            };
+        
+        // Add "Now" to the beginning of the hourly forecast
+        hourlyForecast.unshift({
+             hour: 'Now',
+             condition: currentData.weather[0]?.main || 'Cloudy',
+             temp: `${Math.round(currentData.main.temp)}°C`,
         });
 
 
+        // Daily forecast from the 5-day/3-hour forecast data
+        const dailyData: { [key: string]: { highs: number[], lows: number[], conditions: { [key:string]: number } } } = {};
+        
+        forecastData.list.forEach((item: any) => {
+            const date = new Date(item.dt * 1000);
+            const dayKey = date.toISOString().split('T')[0]; // YYYY-MM-DD
+            if (!dailyData[dayKey]) {
+                dailyData[dayKey] = { highs: [], lows: [], conditions: {} };
+            }
+            dailyData[dayKey].highs.push(item.main.temp_max);
+            dailyData[dayKey].lows.push(item.main.temp_min);
+            const condition = item.weather[0].main;
+            dailyData[dayKey].conditions[condition] = (dailyData[dayKey].conditions[condition] || 0) + 1;
+        });
+
+        const dailyForecast: z.infer<typeof DayForecastSchema>[] = Object.keys(dailyData).slice(0, 7).map((dayKey, index) => {
+            const dayInfo = dailyData[dayKey];
+            const date = new Date(dayKey);
+            const today = new Date(currentTime);
+            today.setHours(0,0,0,0);
+            date.setHours(0,0,0,0);
+
+            let dayName = date.toLocaleDateString('en-US', { weekday: 'short' });
+            if (date.getTime() === today.getTime()) {
+                dayName = 'Today';
+            }
+
+            const mostCommonCondition = Object.keys(dayInfo.conditions).reduce((a, b) => dayInfo.conditions[a] > dayInfo.conditions[b] ? a : b, 'Cloudy');
+
+            return {
+                day: dayName,
+                condition: mostCommonCondition,
+                high: `${Math.round(Math.max(...dayInfo.highs))}°C`,
+                low: `${Math.round(Math.min(...dayInfo.lows))}°C`,
+            };
+        });
+        
         return {
             city: city,
             current: {
-                temp: `${Math.round(data.current.temperature_2m)}°C`,
-                condition: mapWeatherCode(data.current.weather_code),
-                humidity: `${data.current.relative_humidity_2m}%`,
-                wind: `${Math.round(data.current.wind_speed_10m)} km/h`,
+                temp: `${Math.round(currentData.main.temp)}°C`,
+                condition: currentData.weather[0]?.main || 'Cloudy',
+                humidity: `${currentData.main.humidity}%`,
+                wind: `${Math.round(currentData.wind.speed * 3.6)} km/h`, // convert m/s to km/h
             },
             hourlyForecast,
             dailyForecast,
