@@ -77,20 +77,26 @@ const getCurrentWeather = ai.defineTool(
         ]);
 
         if (!currentWeatherResponse.ok) {
-            throw new Error(`Current weather API request failed with status ${currentWeatherResponse.status}: ${await currentWeatherResponse.text()}`);
+            console.log("Raw current weather response error:", await currentWeatherResponse.text());
+            throw new Error(`Current weather API request failed with status ${currentWeatherResponse.status}`);
         }
          if (!forecastResponse.ok) {
-            throw new Error(`Forecast API request failed with status ${forecastResponse.status}: ${await forecastResponse.text()}`);
+            console.log("Raw forecast response error:", await forecastResponse.text());
+            throw new Error(`Forecast API request failed with status ${forecastResponse.status}`);
         }
         
         const currentData = await currentWeatherResponse.json();
         const forecastData = await forecastResponse.json();
+        
+        console.log("Raw current weather data:", JSON.stringify(currentData, null, 2));
+        console.log("Raw forecast data:", JSON.stringify(forecastData, null, 2));
         
         const timezone = forecastData.city?.timezone ? forecastData.city.timezone : 0;
         
         const city = forecastData.city?.name || currentData.name || 'Unknown Location';
         
         const toLocalTime = (dt: number) => {
+            // Create a date object in UTC and then add the timezone offset from the API
             const utcDate = new Date(dt * 1000);
             const localDate = new Date(utcDate.getTime() + timezone * 1000);
             return localDate;
@@ -102,7 +108,7 @@ const getCurrentWeather = ai.defineTool(
             day: 'numeric',
             hour: '2-digit',
             minute: '2-digit',
-            timeZone: 'UTC', // We've already applied the offset, so treat it as UTC
+            timeZone: 'UTC', // We've already applied the offset, treat as UTC for formatting
         });
 
         const hourlyForecast: z.infer<typeof HourForecastSchema>[] = forecastData.list.slice(0, 8).map((item: any) => {
@@ -126,11 +132,12 @@ const getCurrentWeather = ai.defineTool(
         // =================================================================
         const dailyData: { [key: string]: { highs: number[], lows: number[], conditions: { [key:string]: number } } } = {};
         
-        const now = toLocalTime(Math.floor(Date.now() / 1000));
+        const now = toLocalTime(Date.now() / 1000); // Current local time
         
         forecastData.list.forEach((item: any) => {
             const localDate = toLocalTime(item.dt);
-            const dayKey = `${localDate.getUTCFullYear()}-${(localDate.getUTCMonth() + 1).toString().padStart(2, '0')}-${localDate.getUTCDate().toString().padStart(2, '0')}`;
+            // Use standard JS methods on the correct localDate object
+            const dayKey = `${localDate.getFullYear()}-${(localDate.getMonth() + 1).toString().padStart(2, '0')}-${localDate.getDate().toString().padStart(2, '0')}`;
             
             if (!dailyData[dayKey]) {
                 dailyData[dayKey] = { highs: [], lows: [], conditions: {} };
@@ -145,22 +152,23 @@ const getCurrentWeather = ai.defineTool(
 
         const dailyForecast: z.infer<typeof DayForecastSchema>[] = sortedDayKeys.slice(0, 5).map((dayKey) => {
             const dateParts = dayKey.split('-').map(Number);
-            const dateObj = new Date(Date.UTC(dateParts[0], dateParts[1] - 1, dateParts[2]));
+            // Create date object from parts in local time context, not UTC
+            const dateObj = new Date(dateParts[0], dateParts[1] - 1, dateParts[2]);
 
             let dayName: string;
             
-            const todayKey = `${now.getUTCFullYear()}-${(now.getUTCMonth() + 1).toString().padStart(2, '0')}-${now.getUTCDate().toString().padStart(2, '0')}`;
+            const todayKey = `${now.getFullYear()}-${(now.getMonth() + 1).toString().padStart(2, '0')}-${now.getDate().toString().padStart(2, '0')}`;
             const tomorrow = new Date(now);
-            tomorrow.setUTCDate(now.getUTCDate() + 1);
-            const tomorrowKey = `${tomorrow.getUTCFullYear()}-${(tomorrow.getUTCMonth() + 1).toString().padStart(2, '0')}-${tomorrow.getUTCDate().toString().padStart(2, '0')}`;
-
+            tomorrow.setDate(now.getDate() + 1);
+            const tomorrowKey = `${tomorrow.getFullYear()}-${(tomorrow.getMonth() + 1).toString().padStart(2, '0')}-${tomorrow.getDate().toString().padStart(2, '0')}`;
+            
             if (dayKey === todayKey) {
                 dayName = 'Today';
             } else if (dayKey === tomorrowKey) {
                 dayName = 'Tomorrow';
             }
             else {
-                 dayName = dateObj.toLocaleDateString('en-US', { weekday: 'short', timeZone: 'UTC' });
+                 dayName = dateObj.toLocaleDateString('en-US', { weekday: 'short' });
             }
 
             const mostCommonCondition = Object.keys(dailyData[dayKey].conditions).reduce((a, b) => dailyData[dayKey].conditions[a] > dailyData[dayKey].conditions[b] ? a : b, 'Cloudy');
@@ -225,6 +233,8 @@ const getWeatherInfoFlow = ai.defineFlow(
     return output;
   }
 );
+
+    
 
     
 
