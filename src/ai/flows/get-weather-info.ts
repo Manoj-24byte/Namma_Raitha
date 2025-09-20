@@ -92,7 +92,7 @@ const getCurrentWeather = ai.defineTool(
         
         const toLocalTime = (dt: number) => new Date((dt + timezoneOffsetSeconds) * 1000);
 
-        const hourlyForecast: z.infer<typeof HourForecastSchema>[] = forecastData.list.slice(0, 12).map((item: any) => {
+        const hourlyForecast: z.infer<typeof HourForecastSchema>[] = forecastData.list.slice(0, 8).map((item: any) => {
              const localDate = toLocalTime(item.dt);
              return {
                 hour: localDate.toLocaleTimeString('en-US', { hour: 'numeric', hour12: true, timeZone: 'UTC' }),
