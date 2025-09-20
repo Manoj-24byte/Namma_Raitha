@@ -96,19 +96,19 @@ const getCurrentWeather = ai.defineTool(
         const city = forecastData.city?.name || currentData.name || 'Unknown Location';
         
         const toLocalTime = (dt: number) => {
-            // Create a date object in UTC and then add the timezone offset from the API
             const utcDate = new Date(dt * 1000);
-            const localDate = new Date(utcDate.getTime() + timezone * 1000);
-            return localDate;
+            return new Date(utcDate.getTime() + timezone * 1000);
         };
 
-        const currentDateTime = toLocalTime(currentData.dt).toLocaleString('en-US', {
+        const currentLocalDate = toLocalTime(currentData.dt);
+
+        const currentDateTime = currentLocalDate.toLocaleString('en-US', {
             weekday: 'long',
             month: 'long',
             day: 'numeric',
-            hour: '2-digit',
+            hour: 'numeric',
             minute: '2-digit',
-            timeZone: 'UTC', // We've already applied the offset, treat as UTC for formatting
+            hour12: true,
         });
 
         const hourlyForecast: z.infer<typeof HourForecastSchema>[] = forecastData.list.slice(0, 8).map((item: any) => {
@@ -126,17 +126,13 @@ const getCurrentWeather = ai.defineTool(
              temp: `${Math.round(currentData.main.temp)}°C`,
         });
 
-
         // =================================================================
         // DEFINITIVELY CORRECTED DAILY FORECAST LOGIC
         // =================================================================
         const dailyData: { [key: string]: { highs: number[], lows: number[], conditions: { [key:string]: number } } } = {};
         
-        const now = toLocalTime(Date.now() / 1000); // Current local time
-        
         forecastData.list.forEach((item: any) => {
             const localDate = toLocalTime(item.dt);
-            // Use standard JS methods on the correct localDate object
             const dayKey = `${localDate.getFullYear()}-${(localDate.getMonth() + 1).toString().padStart(2, '0')}-${localDate.getDate().toString().padStart(2, '0')}`;
             
             if (!dailyData[dayKey]) {
@@ -152,14 +148,14 @@ const getCurrentWeather = ai.defineTool(
 
         const dailyForecast: z.infer<typeof DayForecastSchema>[] = sortedDayKeys.slice(0, 5).map((dayKey) => {
             const dateParts = dayKey.split('-').map(Number);
-            // Create date object from parts in local time context, not UTC
             const dateObj = new Date(dateParts[0], dateParts[1] - 1, dateParts[2]);
 
             let dayName: string;
             
-            const todayKey = `${now.getFullYear()}-${(now.getMonth() + 1).toString().padStart(2, '0')}-${now.getDate().toString().padStart(2, '0')}`;
-            const tomorrow = new Date(now);
-            tomorrow.setDate(now.getDate() + 1);
+            const todayKey = `${currentLocalDate.getFullYear()}-${(currentLocalDate.getMonth() + 1).toString().padStart(2, '0')}-${currentLocalDate.getDate().toString().padStart(2, '0')}`;
+            
+            const tomorrow = new Date(currentLocalDate);
+            tomorrow.setDate(currentLocalDate.getDate() + 1);
             const tomorrowKey = `${tomorrow.getFullYear()}-${(tomorrow.getMonth() + 1).toString().padStart(2, '0')}-${tomorrow.getDate().toString().padStart(2, '0')}`;
             
             if (dayKey === todayKey) {
@@ -233,9 +229,5 @@ const getWeatherInfoFlow = ai.defineFlow(
     return output;
   }
 );
-
-    
-
-    
 
     
