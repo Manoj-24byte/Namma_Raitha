@@ -85,6 +85,12 @@ const getCurrentWeather = ai.defineTool(
         
         const currentData = await currentWeatherResponse.json();
         const forecastData = await forecastResponse.json();
+        
+        console.log('=============== RAW API DATA START ===============');
+        console.log('RAW CURRENT DATA:', JSON.stringify(currentData, null, 2));
+        console.log('RAW FORECAST DATA:', JSON.stringify(forecastData, null, 2));
+        console.log('================ RAW API DATA END ================');
+
 
         const timezoneOffsetSeconds = forecastData.city?.timezone || 0;
         
@@ -92,7 +98,7 @@ const getCurrentWeather = ai.defineTool(
         
         const toLocalTime = (dt: number) => new Date((dt + timezoneOffsetSeconds) * 1000);
 
-        const hourlyForecast: z.infer<typeof HourForecastSchema>[] = forecastData.list.slice(0, 8).map((item: any) => {
+        const hourlyForecast: z.infer<typeof HourForecastSchema>[] = forecastData.list.slice(0, 12).map((item: any) => {
              const localDate = toLocalTime(item.dt);
              return {
                 hour: localDate.toLocaleTimeString('en-US', { hour: 'numeric', hour12: true, timeZone: 'UTC' }),
@@ -136,7 +142,7 @@ const getCurrentWeather = ai.defineTool(
 
         const dailyForecast: z.infer<typeof DayForecastSchema>[] = Object.keys(dailyData).slice(0, 5).map((dayKey) => {
             const dateObj = new Date(dayKey + 'T00:00:00.000Z');
-            let dayName = dateObj.toLocaleDateString('en-US', { weekday: 'short', timeZone: 'UTC' });
+            let dayName = dateObj.toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' });
             if (dayKey === todayKey) {
                 dayName = 'Today';
             }
