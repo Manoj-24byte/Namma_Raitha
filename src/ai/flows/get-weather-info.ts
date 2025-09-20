@@ -83,7 +83,7 @@ const getCurrentWeather = ai.defineTool(
             throw new Error(`Forecast API request failed with status ${forecastResponse.status}: ${await forecastResponse.text()}`);
         }
         
-        const currentData = await forecastResponse.json();
+        const currentData = await currentWeatherResponse.json();
         const forecastData = await forecastResponse.json();
 
         // The API provides timezone offset in seconds. We'll use this.
@@ -104,6 +104,7 @@ const getCurrentWeather = ai.defineTool(
             };
         });
         
+        // Use the current data for the "Now" forecast
         hourlyForecast.unshift({
              hour: 'Now',
              condition: currentData.weather[0]?.main || 'Cloudy',
