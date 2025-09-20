@@ -50,11 +50,10 @@ export function WeatherWidget() {
         navigator.geolocation.getCurrentPosition(
             async (position) => {
                 const { latitude, longitude } = position.coords;
-                // Get the client's current time as an ISO string
-                const currentTime = new Date().toISOString();
                 
                 try {
-                    const response = await getWeatherInfoAction({ latitude, longitude, currentTime });
+                    // Remove the currentTime parameter, as it's no longer needed
+                    const response = await getWeatherInfoAction({ latitude, longitude });
 
                     if (response.success && response.data) {
                         setWeatherData(response.data);
@@ -143,7 +142,7 @@ export function WeatherWidget() {
                         <div className="space-y-2">
                             <div className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
                                 <Calendar className="h-4 w-4" />
-                                <span>7-Day Forecast</span>
+                                <span>5-Day Forecast</span>
                             </div>
                             <div className="space-y-1">
                                 {dailyForecast.map(day => (

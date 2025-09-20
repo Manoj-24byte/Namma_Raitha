@@ -15,7 +15,6 @@ import {z} from 'zod';
 const GetWeatherInfoInputSchema = z.object({
   latitude: z.number().describe('The latitude of the user.'),
   longitude: z.number().describe('The longitude of the user.'),
-  currentTime: z.string().describe("The user's current local time as an ISO string."),
 });
 export type GetWeatherInfoInput = z.infer<typeof GetWeatherInfoInputSchema>;
 
@@ -54,11 +53,10 @@ const getCurrentWeather = ai.defineTool(
         inputSchema: z.object({
             latitude: z.number(),
             longitude: z.number(),
-            currentTime: z.string(),
         }),
         outputSchema: GetWeatherInfoOutputSchema.omit({ farmingTip: true }), // The tool provides data, AI provides the tip
     },
-    async ({ latitude, longitude, currentTime }) => {
+    async ({ latitude, longitude }) => {
         const apiKey = process.env.RAPIDAPI_WEATHER_KEY;
         if (!apiKey) {
             throw new Error('RapidAPI Weather Key is not configured.');
@@ -87,23 +85,20 @@ const getCurrentWeather = ai.defineTool(
         
         const currentData = await currentWeatherResponse.json();
         const forecastData = await forecastResponse.json();
+
+        // The API provides timezone offset in seconds. We'll use this.
+        const timezoneOffsetSeconds = forecastData.city?.timezone || 0;
         
         // Extract city from forecast data, as it's more reliable
         const city = forecastData.city?.name || currentData.name || 'Unknown Location';
         
-        // Create a formatter for the user's local time zone
-        const clientTimeZone = new Intl.DateTimeFormat().resolvedOptions().timeZone;
-        const timeFormatter = new Intl.DateTimeFormat('en-US', {
-            hour: 'numeric',
-            hour12: true,
-            timeZone: clientTimeZone,
-        });
+        const toLocalTime = (dt: number) => new Date((dt + timezoneOffsetSeconds) * 1000);
 
         // Hourly forecast from the 5-day/3-hour forecast data
         const hourlyForecast: z.infer<typeof HourForecastSchema>[] = forecastData.list.slice(0, 8).map((item: any) => {
-             const date = new Date(item.dt * 1000);
+             const localDate = toLocalTime(item.dt);
              return {
-                hour: timeFormatter.format(date),
+                hour: localDate.toLocaleTimeString('en-US', { hour: 'numeric', hour12: true, timeZone: 'UTC' }),
                 condition: item.weather[0]?.main || 'Cloudy',
                 temp: `${Math.round(item.main.temp)}°C`,
             };
@@ -118,11 +113,10 @@ const getCurrentWeather = ai.defineTool(
 
         // Daily forecast from the 5-day/3-hour forecast data
         const dailyData: { [key: string]: { highs: number[], lows: number[], conditions: { [key:string]: number } } } = {};
-        const localDateFormatter = new Intl.DateTimeFormat('en-CA', { timeZone: clientTimeZone });
         
         forecastData.list.forEach((item: any) => {
-            const date = new Date(item.dt * 1000);
-            const dayKey = localDateFormatter.format(date); // Use local date string as key
+            const localDate = toLocalTime(item.dt);
+            const dayKey = localDate.toISOString().split('T')[0]; // YYYY-MM-DD in UTC, but derived from local time
             
             if (!dailyData[dayKey]) {
                 dailyData[dayKey] = { highs: [], lows: [], conditions: {} };
@@ -133,11 +127,12 @@ const getCurrentWeather = ai.defineTool(
             dailyData[dayKey].conditions[condition] = (dailyData[dayKey].conditions[condition] || 0) + 1;
         });
         
-        const todayKey = localDateFormatter.format(new Date(currentTime));
-        const dayOfWeekFormatter = new Intl.DateTimeFormat('en-US', { weekday: 'short', timeZone: clientTimeZone });
+        const todayKey = toLocalTime(Date.now() / 1000).toISOString().split('T')[0];
 
         const dailyForecast: z.infer<typeof DayForecastSchema>[] = Object.keys(dailyData).slice(0, 5).map((dayKey) => {
-            let dayName = dayOfWeekFormatter.format(new Date(dayKey));
+            // Create date object correctly for formatting
+            const dateObj = new Date(dayKey + 'T00:00:00.000Z');
+            let dayName = dateObj.toLocaleDateString('en-US', { weekday: 'short', timeZone: 'UTC' });
             if (dayKey === todayKey) {
                 dayName = 'Today';
             }
@@ -178,7 +173,7 @@ const prompt = ai.definePrompt({
   output: {schema: GetWeatherInfoOutputSchema},
   prompt: `You are a helpful weather and agriculture assistant. 
   
-  First, get the weather forecast for the user's location (Latitude: {{{latitude}}}, Longitude: {{{longitude}}}) and current time ({{{currentTime}}}) by calling the 'getCurrentWeather' tool.
+  First, get the weather forecast for the user's location (Latitude: {{{latitude}}}, Longitude: {{{longitude}}}) by calling the 'getCurrentWeather' tool.
   
   Then, using the weather data returned from the tool, provide a relevant, crop-specific farming tip. For example, if it is going to rain, suggest preparing for drainage. If it is sunny, suggest irrigation schedules.
   
