@@ -72,8 +72,6 @@ const getCurrentWeather = ai.defineTool(
             },
         };
         
-        const timezoneOffset = new Date(currentTime).getTimezoneOffset();
-
         // Fetch Current Weather and 5-day forecast
         const [currentWeatherResponse, forecastResponse] = await Promise.all([
              fetch(`https://open-weather13.p.rapidapi.com/latlon/${latitude}/${longitude}?lang=EN`, options),
@@ -92,15 +90,20 @@ const getCurrentWeather = ai.defineTool(
         
         // Extract city from forecast data, as it's more reliable
         const city = forecastData.city?.name || currentData.name || 'Unknown Location';
-
-        // Get the current local date to filter today's hourly forecast
-        const localCurrentDate = new Date(currentTime);
         
+        // Create a formatter for the user's local time zone
+        const clientTimeZone = new Intl.DateTimeFormat().resolvedOptions().timeZone;
+        const timeFormatter = new Intl.DateTimeFormat('en-US', {
+            hour: 'numeric',
+            hour12: true,
+            timeZone: clientTimeZone,
+        });
+
         // Hourly forecast from the 5-day/3-hour forecast data
         const hourlyForecast: z.infer<typeof HourForecastSchema>[] = forecastData.list.slice(0, 8).map((item: any) => {
              const date = new Date(item.dt * 1000);
              return {
-                hour: date.toLocaleTimeString('en-US', { hour: 'numeric', hour12: true }),
+                hour: timeFormatter.format(date),
                 condition: item.weather[0]?.main || 'Cloudy',
                 temp: `${Math.round(item.main.temp)}°C`,
             };
@@ -115,10 +118,12 @@ const getCurrentWeather = ai.defineTool(
 
         // Daily forecast from the 5-day/3-hour forecast data
         const dailyData: { [key: string]: { highs: number[], lows: number[], conditions: { [key:string]: number } } } = {};
+        const localDateFormatter = new Intl.DateTimeFormat('en-CA', { timeZone: clientTimeZone });
         
         forecastData.list.forEach((item: any) => {
             const date = new Date(item.dt * 1000);
-            const dayKey = date.toLocaleDateString('en-CA'); // Use a consistent format like YYYY-MM-DD
+            const dayKey = localDateFormatter.format(date); // Use local date string as key
+            
             if (!dailyData[dayKey]) {
                 dailyData[dayKey] = { highs: [], lows: [], conditions: {} };
             }
@@ -127,15 +132,13 @@ const getCurrentWeather = ai.defineTool(
             const condition = item.weather[0].main;
             dailyData[dayKey].conditions[condition] = (dailyData[dayKey].conditions[condition] || 0) + 1;
         });
+        
+        const todayKey = localDateFormatter.format(new Date(currentTime));
+        const dayOfWeekFormatter = new Intl.DateTimeFormat('en-US', { weekday: 'short', timeZone: clientTimeZone });
 
         const dailyForecast: z.infer<typeof DayForecastSchema>[] = Object.keys(dailyData).slice(0, 5).map((dayKey) => {
-            const date = new Date(dayKey);
-            const today = new Date(currentTime);
-            today.setHours(0,0,0,0);
-            date.setHours(12,0,0,0); // Set to noon to avoid timezone issues with date comparison
-
-            let dayName = date.toLocaleDateString('en-US', { weekday: 'short' });
-             if (date.toLocaleDateString('en-CA') === today.toLocaleDateString('en-CA')) {
+            let dayName = dayOfWeekFormatter.format(new Date(dayKey));
+            if (dayKey === todayKey) {
                 dayName = 'Today';
             }
 
