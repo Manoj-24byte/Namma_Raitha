@@ -125,7 +125,6 @@ const getCurrentWeather = ai.defineTool(
         });
 
         const dailyForecast: z.infer<typeof DayForecastSchema>[] = Object.keys(dailyData).slice(0, 7).map((dayKey, index) => {
-            const dayInfo = dailyData[dayKey];
             const date = new Date(dayKey);
             const today = new Date(currentTime);
             today.setHours(0,0,0,0);
@@ -136,13 +135,13 @@ const getCurrentWeather = ai.defineTool(
                 dayName = 'Today';
             }
 
-            const mostCommonCondition = Object.keys(dayInfo.conditions).reduce((a, b) => dayInfo.conditions[a] > dayInfo.conditions[b] ? a : b, 'Cloudy');
+            const mostCommonCondition = Object.keys(dailyData[dayKey].conditions).reduce((a, b) => dailyData[dayKey].conditions[a] > dailyData[dayKey].conditions[b] ? a : b, 'Cloudy');
 
             return {
                 day: dayName,
                 condition: mostCommonCondition,
-                high: `${Math.round(Math.max(...dayInfo.highs))}°C`,
-                low: `${Math.round(Math.min(...dayInfo.lows))}°C`,
+                high: `${Math.round(Math.max(...dailyData[dayKey].highs))}°C`,
+                low: `${Math.round(Math.min(...dailyData[dayKey].lows))}°C`,
             };
         });
         
