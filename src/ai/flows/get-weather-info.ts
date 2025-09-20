@@ -88,22 +88,18 @@ const getCurrentWeather = ai.defineTool(
         const currentData = await currentWeatherResponse.json();
         const forecastData = await forecastResponse.json();
         
-        console.log("Raw current weather data:", JSON.stringify(currentData, null, 2));
-        console.log("Raw forecast data:", JSON.stringify(forecastData, null, 2));
-        
         const timezone = forecastData.city?.timezone ? forecastData.city.timezone : 0;
         
-        const city = forecastData.city?.name || currentData.name || 'Unknown Location';
-        
-        const toLocalTime = (dt: number) => {
+        const toLocalTime = (dt: number, tz: number) => {
+            // Create a date object in UTC, then adjust by the timezone offset from the API
             const utcDate = new Date(dt * 1000);
-            return new Date(utcDate.getTime() + timezone * 1000);
+            return new Date(utcDate.getTime() + tz * 1000);
         };
 
-        const currentLocalDate = toLocalTime(currentData.dt);
+        const currentLocalDate = toLocalTime(currentData.dt, timezone);
 
         const currentDateTime = currentLocalDate.toLocaleString('en-US', {
-            weekday: 'long',
+            year: 'numeric',
             month: 'long',
             day: 'numeric',
             hour: 'numeric',
@@ -111,10 +107,11 @@ const getCurrentWeather = ai.defineTool(
             hour12: true,
         });
 
+        // HOURLY FORECAST
         const hourlyForecast: z.infer<typeof HourForecastSchema>[] = forecastData.list.slice(0, 8).map((item: any) => {
-             const localDate = toLocalTime(item.dt);
+             const localDate = toLocalTime(item.dt, timezone);
              return {
-                hour: localDate.toLocaleTimeString('en-US', { hour: 'numeric', hour12: true, timeZone: 'UTC' }),
+                hour: localDate.toLocaleTimeString('en-US', { hour: 'numeric', hour12: true }),
                 condition: item.weather[0]?.main || 'Cloudy',
                 temp: `${Math.round(item.main.temp)}°C`,
             };
@@ -126,13 +123,11 @@ const getCurrentWeather = ai.defineTool(
              temp: `${Math.round(currentData.main.temp)}°C`,
         });
 
-        // =================================================================
-        // DEFINITIVELY CORRECTED DAILY FORECAST LOGIC
-        // =================================================================
+        // DAILY FORECAST - DEFINITIVE FIX
         const dailyData: { [key: string]: { highs: number[], lows: number[], conditions: { [key:string]: number } } } = {};
         
         forecastData.list.forEach((item: any) => {
-            const localDate = toLocalTime(item.dt);
+            const localDate = toLocalTime(item.dt, timezone);
             const dayKey = `${localDate.getFullYear()}-${(localDate.getMonth() + 1).toString().padStart(2, '0')}-${localDate.getDate().toString().padStart(2, '0')}`;
             
             if (!dailyData[dayKey]) {
@@ -146,27 +141,29 @@ const getCurrentWeather = ai.defineTool(
 
         const sortedDayKeys = Object.keys(dailyData).sort();
 
+        const getDayName = (date: Date, today: Date) => {
+            const tomorrow = new Date(today);
+            tomorrow.setDate(today.getDate() + 1);
+
+            const isToday = date.getFullYear() === today.getFullYear() &&
+                            date.getMonth() === today.getMonth() &&
+                            date.getDate() === today.getDate();
+            
+            const isTomorrow = date.getFullYear() === tomorrow.getFullYear() &&
+                               date.getMonth() === tomorrow.getMonth() &&
+                               date.getDate() === tomorrow.getDate();
+
+            if (isToday) return 'Today';
+            if (isTomorrow) return 'Tomorrow';
+            return date.toLocaleDateString('en-US', { weekday: 'short' });
+        }
+        
         const dailyForecast: z.infer<typeof DayForecastSchema>[] = sortedDayKeys.slice(0, 5).map((dayKey) => {
             const dateParts = dayKey.split('-').map(Number);
             const dateObj = new Date(dateParts[0], dateParts[1] - 1, dateParts[2]);
 
-            let dayName: string;
+            const dayName = getDayName(dateObj, currentLocalDate);
             
-            const todayKey = `${currentLocalDate.getFullYear()}-${(currentLocalDate.getMonth() + 1).toString().padStart(2, '0')}-${currentLocalDate.getDate().toString().padStart(2, '0')}`;
-            
-            const tomorrow = new Date(currentLocalDate);
-            tomorrow.setDate(currentLocalDate.getDate() + 1);
-            const tomorrowKey = `${tomorrow.getFullYear()}-${(tomorrow.getMonth() + 1).toString().padStart(2, '0')}-${tomorrow.getDate().toString().padStart(2, '0')}`;
-            
-            if (dayKey === todayKey) {
-                dayName = 'Today';
-            } else if (dayKey === tomorrowKey) {
-                dayName = 'Tomorrow';
-            }
-            else {
-                 dayName = dateObj.toLocaleDateString('en-US', { weekday: 'short' });
-            }
-
             const mostCommonCondition = Object.keys(dailyData[dayKey].conditions).reduce((a, b) => dailyData[dayKey].conditions[a] > dailyData[dayKey].conditions[b] ? a : b, 'Cloudy');
 
             return {
@@ -177,10 +174,29 @@ const getCurrentWeather = ai.defineTool(
             };
         });
 
+        // Ensure "Today" is present if possible
+        const todayKey = `${currentLocalDate.getFullYear()}-${(currentLocalDate.getMonth() + 1).toString().padStart(2, '0')}-${currentLocalDate.getDate().toString().padStart(2, '0')}`;
+        if (!dailyForecast.some(d => d.day === 'Today') && dailyData[todayKey]) {
+             const todayTemps = dailyData[todayKey];
+             const mostCommonCondition = Object.keys(todayTemps.conditions).reduce((a, b) => todayTemps.conditions[a] > todayTemps.conditions[b] ? a : b, 'Cloudy');
+
+             const todayForecast = {
+                day: 'Today',
+                condition: mostCommonCondition,
+                high: `${Math.round(Math.max(...todayTemps.highs))}°C`,
+                low: `${Math.round(Math.min(...todayTemps.lows))}°C`,
+             }
+             if (dailyForecast[0]?.day !== 'Tomorrow') {
+                dailyForecast.unshift(todayForecast);
+                dailyForecast.pop();
+             } else {
+                dailyForecast[0] = todayForecast;
+             }
+        }
 
         return {
-            city: city,
-            currentDateTime: currentDateTime,
+            city: forecastData.city?.name || currentData.name || 'Unknown Location',
+            currentDateTime,
             current: {
                 temp: `${Math.round(currentData.main.temp)}°C`,
                 condition: currentData.weather[0]?.main || 'Cloudy',
@@ -188,7 +204,7 @@ const getCurrentWeather = ai.defineTool(
                 wind: `${Math.round(currentData.wind.speed * 3.6)} km/h`,
             },
             hourlyForecast,
-            dailyForecast,
+            dailyForecast: dailyForecast.slice(0, 5), // Ensure only 5 days are returned
         };
     }
 );

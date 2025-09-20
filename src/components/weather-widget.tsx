@@ -18,14 +18,13 @@ export const WeatherIcon = ({ condition, className }: { condition: string; class
             return <Sun className={className} />;
         case 'clouds':
         case 'cloudy':
-            return <Cloud className={className} />;
+        case 'partly cloudy':
+            return <CloudSun className={className} />;
         case 'rain':
         case 'rainy':
         case 'rain showers':
         case 'drizzle':
             return <CloudRain className={className} />;
-        case 'partly cloudy':
-            return <CloudSun className={className} />;
         default:
             return <Cloud className={className} />;
     }
@@ -48,6 +47,7 @@ export function WeatherWidget() {
                 const { latitude, longitude } = position.coords;
                 
                 try {
+                    setIsLoading(true);
                     const response = await getWeatherInfoAction({ latitude, longitude });
 
                     if (response.success && response.data) {
@@ -100,7 +100,7 @@ export function WeatherWidget() {
              <CardHeader className="p-3 pb-2">
                 <CardTitle className="text-lg">Weather in {city}</CardTitle>
                 <CardDescription>
-                    {currentDateTime ? currentDateTime : 'Loading date...'}
+                    {currentDateTime || 'Loading date...'}
                 </CardDescription>
             </CardHeader>
              <CardContent className="p-3 pt-0 flex-1 overflow-auto">
@@ -121,8 +121,8 @@ export function WeatherWidget() {
 
                         <ScrollArea className="w-full whitespace-nowrap">
                             <div className="flex w-max space-x-4 pb-4">
-                                {hourlyForecast.map((hour) => (
-                                    <div key={hour.hour} className="flex flex-col items-center gap-1.5 p-2 rounded-lg flex-shrink-0 bg-muted/50">
+                                {hourlyForecast.map((hour, index) => (
+                                    <div key={index} className="flex flex-col items-center gap-1.5 p-2 rounded-lg flex-shrink-0 bg-muted/50">
                                         <p className="font-semibold text-xs">{hour.hour}</p>
                                         <WeatherIcon condition={hour.condition} className="h-6 w-6 text-muted-foreground" />
                                         <p className="text-xs font-medium">{hour.temp}</p>
@@ -142,7 +142,7 @@ export function WeatherWidget() {
                             <div className="space-y-1">
                                 {dailyForecast.map(day => (
                                     <div key={day.day} className="flex justify-between items-center text-sm p-1 rounded-md hover:bg-muted/50">
-                                        <p className="font-medium w-12">{day.day}</p>
+                                        <p className="font-medium w-16">{day.day}</p>
                                         <WeatherIcon condition={day.condition} className="h-5 w-5 text-muted-foreground" />
                                         <div className="flex gap-2 w-24 justify-end">
                                             <p className="font-medium text-foreground">{day.high}</p>
