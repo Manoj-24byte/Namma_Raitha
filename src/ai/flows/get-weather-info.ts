@@ -33,7 +33,7 @@ const DayForecastSchema = z.object({
 
 const GetWeatherInfoOutputSchema = z.object({
   city: z.string().describe('The city name for the given coordinates.'),
-  currentDateTime: z.string().describe("The current localized date and time (e.g., 'Saturday, September 21 at 09:15 PM')."),
+  currentDateTime: z.string().describe("The current localized date and time (e.g., 'Saturday, September 21, 9:15 PM')."),
   current: z.object({
     temp: z.string().describe("The current temperature (e.g., '29°C')."),
     condition: z.string().describe("The current weather condition (e.g., 'Sunny', 'Clear')."),
@@ -88,15 +88,10 @@ const getCurrentWeather = ai.defineTool(
         const currentData = await currentWeatherResponse.json();
         const forecastData = await forecastResponse.json();
         
-        const timezoneOffset = forecastData.city?.timezone ? forecastData.city.timezone : 0;
+        // The API returns timezone as a string like "Asia/Kolkata" or just an offset in seconds.
+        const timeZone = forecastData.city?.timezone_name || 'UTC';
         
-        const toLocalTime = (dt: number) => {
-            const date = new Date(dt * 1000);
-            const utcTime = date.getTime() + (date.getTimezoneOffset() * 60000);
-            return new Date(utcTime + (timezoneOffset * 1000));
-        };
-
-        const currentLocalDate = toLocalTime(currentData.dt);
+        const currentLocalDate = new Date(currentData.dt * 1000);
 
         const currentDateTime = new Intl.DateTimeFormat('en-US', {
             year: 'numeric',
@@ -105,15 +100,15 @@ const getCurrentWeather = ai.defineTool(
             hour: 'numeric',
             minute: '2-digit',
             hour12: true,
-            timeZone: 'UTC', // We are manually applying offset, so treat the created date as UTC
-        }).format(currentLocalDate).replace(' at ', ', ');
+            timeZone,
+        }).format(currentLocalDate);
 
         
         // HOURLY FORECAST
         const hourlyForecast: z.infer<typeof HourForecastSchema>[] = forecastData.list.slice(0, 8).map((item: any) => {
-             const localDate = toLocalTime(item.dt);
+             const localDate = new Date(item.dt * 1000);
              return {
-                hour: localDate.toLocaleTimeString('en-US', { hour: 'numeric', hour12: true }),
+                hour: localDate.toLocaleTimeString('en-US', { hour: 'numeric', hour12: true, timeZone }),
                 condition: item.weather[0]?.main || 'Cloudy',
                 temp: `${Math.round(item.main.temp)}°C`,
             };
@@ -121,8 +116,9 @@ const getCurrentWeather = ai.defineTool(
 
         // DAILY FORECAST - DEFINITIVE FIX
         const dailyData = forecastData.list.reduce((acc: any, item: any) => {
-            const localDate = toLocalTime(item.dt);
-            const dayKey = `${localDate.getFullYear()}-${(localDate.getMonth() + 1).toString().padStart(2, '0')}-${localDate.getDate().toString().padStart(2, '0')}`;
+            const date = new Date(item.dt * 1000);
+            const formatter = new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' });
+            const dayKey = formatter.format(date); // Creates a 'YYYY-MM-DD' key for the local timezone
             
             if (!acc[dayKey]) {
                 acc[dayKey] = {
@@ -136,24 +132,25 @@ const getCurrentWeather = ai.defineTool(
             return acc;
         }, {});
 
-        const today = new Date(currentLocalDate);
-        today.setUTCHours(0, 0, 0, 0);
+        const today = new Date();
+        const todayKey = new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(today);
+        
+        const tomorrow = new Date(today);
+        tomorrow.setDate(tomorrow.getDate() + 1);
+        const tomorrowKey = new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(tomorrow);
+
 
         const dailyForecast = Object.keys(dailyData).slice(0, 5).map(dayKey => {
-            const dateParts = dayKey.split('-').map(Number);
-            const dateObj = new Date(Date.UTC(dateParts[0], dateParts[1] - 1, dateParts[2]));
-            dateObj.setUTCHours(0,0,0,0);
+            const dateObj = new Date(`${dayKey}T00:00:00`); // Create date object from the key
             
             let dayName: string;
-            const timeDiff = dateObj.getTime() - today.getTime();
-            const dayDiff = Math.round(timeDiff / (1000 * 3600 * 24));
 
-            if (dayDiff === 0) {
+            if (dayKey === todayKey) {
                 dayName = 'Today';
-            } else if (dayDiff === 1) {
+            } else if (dayKey === tomorrowKey) {
                 dayName = 'Tomorrow';
             } else {
-                dayName = dateObj.toLocaleDateString('en-US', { weekday: 'short', timeZone: 'UTC' });
+                dayName = dateObj.toLocaleDateString('en-US', { weekday: 'short', timeZone: 'UTC' }); // Use UTC here as we created a date without timezone.
             }
 
             const dayInfo = dailyData[dayKey];
