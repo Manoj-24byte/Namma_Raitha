@@ -35,12 +35,8 @@ export function WeatherWidget() {
     const [weatherData, setWeatherData] = useState<GetWeatherInfoOutput | null>(null);
     const [isLoading, setIsLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
-    const [currentDateTime, setCurrentDateTime] = useState<string | null>(null);
 
     useEffect(() => {
-        // Set date/time on the client to avoid hydration mismatch
-        setCurrentDateTime(new Date().toLocaleString([], { weekday: 'long', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit'}));
-
         if (!navigator.geolocation) {
             setError('Geolocation is not supported by your browser.');
             setIsLoading(false);
@@ -52,7 +48,6 @@ export function WeatherWidget() {
                 const { latitude, longitude } = position.coords;
                 
                 try {
-                    // Remove the currentTime parameter, as it's no longer needed
                     const response = await getWeatherInfoAction({ latitude, longitude });
 
                     if (response.success && response.data) {
@@ -98,7 +93,7 @@ export function WeatherWidget() {
         );
     }
 
-    const { city, current, hourlyForecast, dailyForecast, farmingTip } = weatherData;
+    const { city, current, hourlyForecast, dailyForecast, farmingTip, currentDateTime } = weatherData;
 
     return (
         <div className="flex flex-col h-[70vh]">
@@ -171,3 +166,5 @@ export function WeatherWidget() {
         </div>
     );
 }
+
+    
