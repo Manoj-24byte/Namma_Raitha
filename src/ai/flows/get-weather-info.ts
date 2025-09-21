@@ -2,9 +2,8 @@
 'use server';
 
 /**
- * @fileOverview This file defines a Genkit flow for fetching weather information.
- * This has been completely rewritten to use a self-contained AI tool, removing
- * the need for an external API key.
+ * @fileOverview This file defines a flow for fetching weather information using a direct call
+ * to the weatherapi.com service, ensuring accurate and real-time data.
  * - getWeatherInfo - A function that fetches weather data and a farming tip.
  * - GetWeatherInfoInput - The input type for the getWeatherInfo function.
  * - GetWeatherInfoOutput - The return type for the getWeatherInfo function.
@@ -12,6 +11,7 @@
 
 import {ai} from '@/ai/genkit';
 import {z} from 'zod';
+import {format} from 'date-fns';
 
 const GetWeatherInfoInputSchema = z.object({
   latitude: z.number().describe('The latitude of the user.').optional(),
@@ -48,39 +48,103 @@ const GetWeatherInfoOutputSchema = z.object({
 });
 export type GetWeatherInfoOutput = z.infer<typeof GetWeatherInfoOutputSchema>;
 
-
-const weatherSearchTool = ai.defineTool(
-  {
-    name: 'weatherSearchTool',
-    description: 'Provides real-time weather and forecast data for a given location (latitude/longitude or city name).',
-    inputSchema: GetWeatherInfoInputSchema,
-    outputSchema: GetWeatherInfoOutputSchema,
-  },
-  async () => {
-    // This is a placeholder. The model's built-in search will handle the actual data fetching.
-    // The schema provides the structure for the model's search results.
-    throw new Error("This tool is not meant to be executed directly.");
-  }
-);
-
-
-const weatherPrompt = ai.definePrompt({
-    name: 'getWeatherWithTipPrompt',
-    input: { schema: GetWeatherInfoInputSchema },
-    output: { schema: GetWeatherInfoOutputSchema },
-    tools: [weatherSearchTool],
-    prompt: `First, use the weatherSearchTool to get the current, real-time weather forecast for the specified location.
+// This function now directly fetches from the API, ensuring accuracy.
+async function getRealtimeWeather(input: GetWeatherInfoInput): Promise<any> {
+    const apiKey = process.env.WEATHERAPI_KEY;
+    if (!apiKey) {
+        throw new Error('Weather API key is not configured.');
+    }
     
-After getting the live weather data, formulate a relevant, short, crop-specific farming tip for a farmer in India based on that real-time data. Keep it to 1-2 sentences.
+    let locationQuery;
+    if (input.latitude && input.longitude) {
+        locationQuery = `${input.latitude},${input.longitude}`;
+    } else if (input.city) {
+        locationQuery = input.city;
+    } else {
+        throw new Error('Either location coordinates or a city name must be provided.');
+    }
 
-Finally, return the full, accurate weather data object you retrieved, including the new farming tip.`,
+    const url = `https://api.weatherapi.com/v1/forecast.json?key=${apiKey}&q=${locationQuery}&days=5&aqi=no&alerts=no`;
+
+    const response = await fetch(url);
+    if (!response.ok) {
+        if (response.status === 401) {
+            throw new Error('Invalid Weather API Key.');
+        }
+        throw new Error(`Weather API request failed with status ${response.status}`);
+    }
+    return await response.json();
+}
+
+const generateFarmingTipPrompt = ai.definePrompt({
+    name: 'generateFarmingTipPrompt',
+    input: { schema: z.object({ weather: z.string() }) },
+    output: { schema: z.object({ tip: z.string() }) },
+    prompt: `Based on the following weather data for a location in India, provide a short, relevant, crop-specific farming tip (1-2 sentences). Weather data: {{{weather}}}`,
 });
 
-
 export async function getWeatherInfo(input: GetWeatherInfoInput): Promise<GetWeatherInfoOutput> {
-  const { output } = await weatherPrompt(input);
-  if (!output) {
-      throw new Error('The AI model failed to return weather data. Please try again.');
-  }
-  return output;
+  
+  const rawData = await getRealtimeWeather(input);
+
+  // Process the raw data into our required format
+  const now = new Date();
+  const currentHour = now.getHours();
+
+  const city = rawData.location.name;
+  const currentDateTime = format(now, "eeee, MMMM d, h:mm a");
+
+  const current = {
+      temp: `${Math.round(rawData.current.temp_c)}°C`,
+      condition: rawData.current.condition.text,
+      humidity: `${rawData.current.humidity}%`,
+      wind: `${Math.round(rawData.current.wind_kph)} km/h`,
+  };
+
+  // Get today's and tomorrow's hourly forecasts combined
+  const todayHours = rawData.forecast.forecastday[0].hour;
+  const tomorrowHours = rawData.forecast.forecastday.length > 1 ? rawData.forecast.forecastday[1].hour : [];
+
+  const hourlyForecast = todayHours
+    .concat(tomorrowHours)
+    .filter((h: any) => new Date(h.time_epoch * 1000) >= now)
+    .slice(0, 8)
+    .map((hourData: any, index: number) => ({
+        hour: index === 0 ? 'Now' : format(new Date(hourData.time_epoch * 1000), 'h a'),
+        condition: hourData.condition.text,
+        temp: `${Math.round(hourData.temp_c)}°C`,
+    }));
+
+  const dailyForecast = rawData.forecast.forecastday.map((dayData: any, index: number) => {
+      const date = new Date(dayData.date_epoch * 1000);
+      let dayName = format(date, 'E');
+      if (index === 0) dayName = 'Today';
+      if (index === 1) dayName = 'Tomorrow';
+
+      return {
+          day: dayName,
+          condition: dayData.day.condition.text,
+          high: `${Math.round(dayData.day.maxtemp_c)}°C`,
+          low: `${Math.round(dayData.day.mintemp_c)}°C`,
+      }
+  }).slice(0, 5); // Ensure only 5 days
+
+
+  const weatherSummaryForTip = `
+    Current: ${current.condition}, ${current.temp}.
+    Forecast: ${dailyForecast.map(d => `${d.day}: ${d.condition}, High ${d.high}, Low ${d.low}`).join('; ')}
+  `;
+
+  const { output } = await generateFarmingTipPrompt({ weather: weatherSummaryForTip });
+  
+  const farmingTip = output?.tip || "Ensure proper irrigation for your crops based on current weather conditions.";
+
+  return {
+      city,
+      currentDateTime,
+      current,
+      hourlyForecast,
+      dailyForecast,
+      farmingTip
+  };
 }
