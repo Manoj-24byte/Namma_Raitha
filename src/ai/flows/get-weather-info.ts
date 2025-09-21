@@ -74,10 +74,10 @@ const getCurrentWeather = ai.defineTool(
 
         if (latitude && longitude) {
             weatherUrl = `https://open-weather13.p.rapidapi.com/latlon/${latitude}/${longitude}?lang=EN`;
-            forecastUrl = `https://open-weather13.p.rapidapi.com/fivedaysforcast/${latitude}/${longitude}?lang=EN`;
+            forecastUrl = `https://open-weather13.p.rapidapi.com/fivedaysforecast/${latitude}/${longitude}?lang=EN`;
         } else if (city) {
             weatherUrl = `https://open-weather13.p.rapidapi.com/city/${city}?lang=EN`;
-            forecastUrl = `https://open-weather13.p.rapidapi.com/fivedaysforcast/${city}?lang=EN`;
+            forecastUrl = `https://open-weather13.p.rapidapi.com/fivedaysforecast/${city}?lang=EN`;
         } else {
             throw new Error('Either latitude/longitude or a city must be provided.');
         }
