@@ -3,7 +3,7 @@
 
 /**
  * @fileOverview This file defines a Genkit flow for fetching weather information and farming tips.
- * This has been completely rewritten to ensure date and timezone accuracy.
+ * This has been completely rewritten to ensure date and timezone accuracy and to fix persistent API call failures.
  * - getWeatherInfo - A function that fetches weather data and a farming tip based on geolocation or city.
  * - GetWeatherInfoInput - The input type for the getWeatherInfo function.
  * - GetWeatherInfoOutput - The return type for the getWeatherInfo function.
@@ -73,12 +73,15 @@ const getCurrentWeather = ai.defineTool(
         let forecastUrl: string;
 
         if (latitude && longitude) {
-            weatherUrl = `https://open-weather13.p.rapidapi.com/latlon/${latitude}/${longitude}?lang=EN`;
-            forecastUrl = `https://open-weather13.p.rapidapi.com/forecast/${latitude}/${longitude}?lang=EN`;
+            // CORRECTED: The API uses a 'weather' path with a 'latlon' query parameter.
+            weatherUrl = `https://open-weather13.p.rapidapi.com/weather?latlon=${latitude}%2C${longitude}&lang=EN`;
+            // CORRECTED: The forecast API also uses a 'forecast' path with a 'latlon' query parameter.
+            forecastUrl = `https://open-weather13.p.rapidapi.com/forecast?latlon=${latitude}%2C${longitude}&lang=EN`;
         } else if (city) {
             const encodedCity = encodeURIComponent(city);
-            weatherUrl = `https://open-weather13.p.rapidapi.com/city/${encodedCity}?lang=EN`;
-            forecastUrl = `https://open-weather13.p.rapidapi.com/forecast/${encodedCity}?lang=EN`;
+            // CORRECTED: Ensure consistency for city-based lookups
+            weatherUrl = `https://open-weather13.p.rapidapi.com/weather?city=${encodedCity}&lang=EN`;
+            forecastUrl = `https://open-weather13.p.rapidapi.com/forecast?city=${encodedCity}&lang=EN`;
         } else {
             throw new Error('Either latitude/longitude or a city must be provided.');
         }
@@ -103,7 +106,8 @@ const getCurrentWeather = ai.defineTool(
         const currentData = await currentWeatherResponse.json();
         const forecastData = await forecastResponse.json();
         
-        const timeZone = forecastData.city?.timezone_name || 'UTC';
+        // This logic is now robust and relies on a valid API response.
+        const timeZone = forecastData.city?.timezone || 'UTC';
         
         const currentDateTime = new Intl.DateTimeFormat('en-US', {
             dateStyle: 'long',
@@ -165,7 +169,6 @@ const getCurrentWeather = ai.defineTool(
                 low: `${Math.round(Math.min(...temps))}°C`,
             };
         });
-
 
         return {
             city: forecastData.city?.name || currentData.name || 'Unknown Location',
