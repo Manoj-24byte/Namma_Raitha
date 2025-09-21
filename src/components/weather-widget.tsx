@@ -64,10 +64,10 @@ export function WeatherWidget() {
                 });
         };
 
-        if (!navigator.geolocation) {
+        if (typeof navigator !== 'undefined' && !navigator.geolocation) {
             setError('Geolocation is not supported. Showing weather for Mysore.');
             fetchWeather({ city: 'Mysore' }); // Fallback to city
-        } else {
+        } else if (typeof navigator !== 'undefined') {
             navigator.geolocation.getCurrentPosition(
                 (position) => {
                     const { latitude, longitude } = position.coords;
