@@ -89,11 +89,13 @@ const getCurrentWeather = ai.defineTool(
         const forecastData = await forecastResponse.json();
         
         // The API returns timezone as a string like "Asia/Kolkata" or just an offset in seconds.
+        // Prefer the name for Intl.DateTimeFormat
         const timeZone = forecastData.city?.timezone_name || 'UTC';
         
-        const currentLocalDate = new Date(currentData.dt * 1000);
+        const currentLocalDate = new Date();
 
         const currentDateTime = new Intl.DateTimeFormat('en-US', {
+            weekday: 'long',
             year: 'numeric',
             month: 'long',
             day: 'numeric',
@@ -116,14 +118,17 @@ const getCurrentWeather = ai.defineTool(
 
         // DAILY FORECAST - DEFINITIVE FIX
         const dailyData = forecastData.list.reduce((acc: any, item: any) => {
-            const date = new Date(item.dt * 1000);
+            const itemDate = new Date(item.dt * 1000);
+            
+            // Generate a 'YYYY-MM-DD' key for the local timezone of the forecast
             const formatter = new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' });
-            const dayKey = formatter.format(date); // Creates a 'YYYY-MM-DD' key for the local timezone
+            const dayKey = formatter.format(itemDate);
             
             if (!acc[dayKey]) {
                 acc[dayKey] = {
                     temps: [],
                     conditions: {},
+                    dateObj: itemDate, // Store the first date object for this day
                 };
             }
             acc[dayKey].temps.push(item.main.temp);
@@ -141,26 +146,24 @@ const getCurrentWeather = ai.defineTool(
 
 
         const dailyForecast = Object.keys(dailyData).slice(0, 5).map(dayKey => {
-            const dateObj = new Date(`${dayKey}T00:00:00`); // Create date object from the key
+            const { dateObj, temps, conditions } = dailyData[dayKey];
             
             let dayName: string;
-
             if (dayKey === todayKey) {
                 dayName = 'Today';
             } else if (dayKey === tomorrowKey) {
                 dayName = 'Tomorrow';
             } else {
-                dayName = dateObj.toLocaleDateString('en-US', { weekday: 'short', timeZone: 'UTC' }); // Use UTC here as we created a date without timezone.
+                dayName = dateObj.toLocaleDateString('en-US', { weekday: 'short', timeZone });
             }
 
-            const dayInfo = dailyData[dayKey];
-            const mostCommonCondition = Object.keys(dayInfo.conditions).reduce((a, b) => dayInfo.conditions[a] > dayInfo.conditions[b] ? a : b, 'Cloudy');
+            const mostCommonCondition = Object.keys(conditions).reduce((a, b) => conditions[a] > conditions[b] ? a : b, 'Cloudy');
 
             return {
                 day: dayName,
                 condition: mostCommonCondition,
-                high: `${Math.round(Math.max(...dayInfo.temps))}°C`,
-                low: `${Math.round(Math.min(...dayInfo.temps))}°C`,
+                high: `${Math.round(Math.max(...temps))}°C`,
+                low: `${Math.round(Math.min(...temps))}°C`,
             };
         });
 
@@ -176,7 +179,7 @@ const getCurrentWeather = ai.defineTool(
             },
             hourlyForecast: [
                 { hour: 'Now', condition: currentData.weather[0]?.main || 'Cloudy', temp: `${Math.round(currentData.main.temp)}°C` },
-                ...hourlyForecast.slice(0,7) // Ensure 8 total, including Now
+                ...hourlyForecast.slice(1,8) // Use slice(1,8) to get next 7 hours
             ],
             dailyForecast,
         };
@@ -219,5 +222,3 @@ const getWeatherInfoFlow = ai.defineFlow(
     return output;
   }
 );
-
-    
