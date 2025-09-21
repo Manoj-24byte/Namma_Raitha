@@ -9,8 +9,6 @@ import type { GetWeatherInfoOutput } from '@/ai/flows/get-weather-info';
 import { AlertCircle, Sun, Cloud, CloudRain, Droplets, Wind, Info, CloudSun, Calendar, CloudFog } from 'lucide-react';
 import { ScrollArea, ScrollBar } from './ui/scroll-area';
 import { Separator } from './ui/separator';
-import { format } from 'date-fns';
-
 
 export const WeatherIcon = ({ condition, className }: { condition: string; className?: string }) => {
     const lowerCaseCondition = condition?.toLowerCase() || '';
@@ -36,14 +34,8 @@ export function WeatherWidget() {
     const [weatherData, setWeatherData] = useState<GetWeatherInfoOutput | null>(null);
     const [isLoading, setIsLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
-    const [currentTime, setCurrentTime] = useState(new Date());
 
     useEffect(() => {
-        // Update the current time every second for the clock display
-        const timer = setInterval(() => {
-             setCurrentTime(new Date());
-        }, 1000);
-        
         const fetchWeather = (params: { latitude: number; longitude: number } | { city: string }) => {
             setIsLoading(true);
             setError(null);
@@ -79,8 +71,6 @@ export function WeatherWidget() {
                 }
             );
         }
-        
-        return () => clearInterval(timer);
     }, []);
 
     if (isLoading) {
@@ -114,11 +104,8 @@ export function WeatherWidget() {
 
     return (
         <div className="p-4 flex flex-col h-full max-h-[80vh]">
-             <CardHeader className="p-0 pb-2">
+             <CardHeader className="p-0 pb-4">
                 <CardTitle className="text-lg">Weather in {city}</CardTitle>
-                <CardDescription>
-                    {format(currentTime, "eeee, MMMM d, h:mm a")}
-                </CardDescription>
             </CardHeader>
             {error && <p className="text-xs text-amber-600 mb-2">{error}</p>}
             <div className="flex-1 overflow-auto pr-2">
