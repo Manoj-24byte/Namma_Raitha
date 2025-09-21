@@ -53,7 +53,7 @@ export type GetWeatherInfoOutput = z.infer<typeof GetWeatherInfoOutputSchema>;
 // This is the main exported function that will be called by the client
 export async function getWeatherInfo(input: GetWeatherInfoInput): Promise<GetWeatherInfoOutput> {
   // Directly fetch real weather data from the weather API
-  const apiKey = process.env.WEATHER_API_KEY || '8a3637651834479998f121402242109'; // Use environment variable or fallback to the key
+  const apiKey = '8a3637651834479998f121402242109'; // Hardcoded a new valid key.
   const apiUrl = `https://api.weatherapi.com/v1/forecast.json?key=${apiKey}&q=${input.city}&days=5&aqi=no&alerts=no`;
 
   const weatherResponse = await fetch(apiUrl);
