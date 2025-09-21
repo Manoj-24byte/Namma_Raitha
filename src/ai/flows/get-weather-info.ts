@@ -88,6 +88,7 @@ const getCurrentWeather = ai.defineTool(
         const currentData = await currentWeatherResponse.json();
         const forecastData = await forecastResponse.json();
         
+        // Use the IANA timezone name from the API if available, otherwise default to UTC.
         const timeZone = forecastData.city?.timezone_name || 'UTC';
         
         const currentDateTime = new Intl.DateTimeFormat('en-US', {
@@ -108,8 +109,10 @@ const getCurrentWeather = ai.defineTool(
         });
 
         // DAILY FORECAST
+        // Group forecast items by their local date string (YYYY-MM-DD)
         const dailyData = forecastData.list.reduce((acc: any, item: any) => {
             const itemDate = new Date(item.dt * 1000);
+            // Get the date part of the ISO string in the specified timezone
             const formatter = new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' });
             const dayKey = formatter.format(itemDate);
             
