@@ -52,7 +52,7 @@ export type GetWeatherInfoOutput = z.infer<typeof GetWeatherInfoOutputSchema>;
 
 // This is the main exported function that will be called by the client
 export async function getWeatherInfo(input: GetWeatherInfoInput): Promise<GetWeatherInfoOutput> {
-  const apiKey = 'b439e449c5msh5a6064f14187019p165688jsn38a29a008ffd';
+  const apiKey = 'f74c7f0701msh33b1e779a17a7d4p1j11d8jsn19685a035546';
   const apiUrl = `https://weatherapi_com.p.rapidapi.com/forecast.json?q=${input.city}&days=5`;
 
   const weatherResponse = await fetch(apiUrl, {
