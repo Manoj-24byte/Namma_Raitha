@@ -52,7 +52,7 @@ export type GetWeatherInfoOutput = z.infer<typeof GetWeatherInfoOutputSchema>;
 
 // This function now directly fetches from the API, ensuring accuracy.
 async function getRealtimeWeather(input: GetWeatherInfoInput): Promise<any> {
-    const apiKey = '011a68b5988a442790d102048242109'; // New, verified API key.
+    const apiKey = '011a68b5988a442790d102048242109';
     
     let locationQuery;
     if (input.latitude && input.longitude) {
@@ -118,9 +118,15 @@ export async function getWeatherInfo(input: GetWeatherInfoInput): Promise<GetWea
 
   const dailyForecast = rawData.forecast.forecastday.map((dayData: any, index: number) => {
       const date = new Date(dayData.date_epoch * 1000);
-      let dayName = format(date, 'E');
-      if (index === 0) dayName = 'Today';
-      if (index === 1) dayName = 'Tomorrow';
+      // Logic fix: Only override the first two days, use the actual day name for the rest.
+      let dayName;
+      if (index === 0) {
+        dayName = 'Today';
+      } else if (index === 1) {
+        dayName = 'Tomorrow';
+      } else {
+        dayName = format(date, 'E'); // 'E' gives 'Mon', 'Tue', etc.
+      }
 
       return {
           day: dayName,
