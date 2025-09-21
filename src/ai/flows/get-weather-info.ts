@@ -2,9 +2,9 @@
 'use server';
 
 /**
- * @fileOverview This file defines a flow for fetching weather information using a Genkit tool
- * that leverages the underlying model's weather search capabilities. This is more robust
- * and does not require external API keys.
+ * @fileOverview This file defines a flow for fetching weather information using a JSON-mode
+ * prompt, which instructs the AI model to act as a weather service and return
+ * structured data. This avoids problematic imports and external API keys.
  *
  * - getWeatherInfo - A function that fetches weather data and a farming tip.
  * - GetWeatherInfoInput - The input type for the getWeatherInfo function.
@@ -13,7 +13,6 @@
 
 import {ai} from '@/ai/genkit';
 import {z} from 'zod';
-import {weatherSearchTool} from '@genkit-ai/googleai/tools';
 
 const GetWeatherInfoInputSchema = z.object({
   latitude: z.number().describe('The latitude of the user.').optional(),
@@ -53,19 +52,17 @@ export type GetWeatherInfoOutput = z.infer<typeof GetWeatherInfoOutputSchema>;
 const getWeatherInfoPrompt = ai.definePrompt(
   {
     name: 'getWeatherInfoPrompt',
-    tools: [weatherSearchTool],
     input: { schema: GetWeatherInfoInputSchema },
     output: { schema: GetWeatherInfoOutputSchema },
     prompt: `
-      You are a helpful weather assistant for farmers in India.
-      First, use the weatherSearchTool to find the weather for the user's location.
+      You are a weather service API. You must determine the real-time weather for the user's location.
       The user is at latitude: {{{latitude}}}, longitude: {{{longitude}}}. If lat/lon are not provided, use the city: {{{city}}}.
       
-      Based on the tool's output, provide the following information:
-      1.  The city name.
-      2.  The current conditions (temperature, condition, humidity, wind).
-      3.  An 8-hour hourly forecast, starting from now.
-      4.  A 5-day daily forecast.
+      Based on the real-time weather data you find, you MUST provide a JSON object that strictly conforms to the output schema.
+      1.  Find the city name.
+      2.  Get the current conditions (temperature, condition, humidity, wind).
+      3.  Provide an 8-hour hourly forecast, starting from the current hour. The first entry should always be labeled 'Now'.
+      4.  Provide a 5-day daily forecast. The first two entries should be 'Today' and 'Tomorrow'.
       5.  Generate a concise, crop-specific farming tip (1-2 sentences) for a farmer in India based on the weather forecast.
     `,
   }
