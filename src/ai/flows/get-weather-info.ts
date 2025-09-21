@@ -49,7 +49,8 @@ export type GetWeatherInfoOutput = z.infer<typeof GetWeatherInfoOutputSchema>;
 
 // This function now directly fetches from the API, ensuring accuracy.
 async function getRealtimeWeather(input: GetWeatherInfoInput): Promise<any> {
-    const apiKey = process.env.WEATHERAPI_KEY;
+    // Hardcoding the key to ensure it is available in the server environment.
+    const apiKey = '5922325859dc48bc9d955052240706';
     if (!apiKey) {
         throw new Error('Weather API key is not configured.');
     }
@@ -88,7 +89,6 @@ export async function getWeatherInfo(input: GetWeatherInfoInput): Promise<GetWea
   const rawData = await getRealtimeWeather(input);
 
   const now = new Date(rawData.location.localtime_epoch * 1000);
-  const currentHour = now.getHours();
 
   const city = rawData.location.name;
 
