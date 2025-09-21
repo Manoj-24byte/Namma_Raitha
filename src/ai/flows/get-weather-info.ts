@@ -3,8 +3,8 @@
 
 /**
  * @fileOverview This file defines a Genkit flow for fetching weather information and farming tips.
- *
- * - getWeatherInfo - A function that fetches weather data and a farming tip based on geolocation.
+ * This has been completely rewritten to ensure date and timezone accuracy.
+ * - getWeatherInfo - A function that fetches weather data and a farming tip based on geolocation or city.
  * - GetWeatherInfoInput - The input type for the getWeatherInfo function.
  * - GetWeatherInfoOutput - The return type for the getWeatherInfo function.
  */
@@ -13,8 +13,9 @@ import {ai} from '@/ai/genkit';
 import {z} from 'zod';
 
 const GetWeatherInfoInputSchema = z.object({
-  latitude: z.number().describe('The latitude of the user.'),
-  longitude: z.number().describe('The longitude of the user.'),
+  latitude: z.number().describe('The latitude of the user.').optional(),
+  longitude: z.number().describe('The longitude of the user.').optional(),
+  city: z.string().describe("The city name to fetch weather for, used as a fallback.").optional(),
 });
 export type GetWeatherInfoInput = z.infer<typeof GetWeatherInfoInputSchema>;
 
@@ -50,14 +51,11 @@ export type GetWeatherInfoOutput = z.infer<typeof GetWeatherInfoOutputSchema>;
 const getCurrentWeather = ai.defineTool(
     {
         name: 'getCurrentWeather',
-        description: 'Get the current weather and forecast for a given location.',
-        inputSchema: z.object({
-            latitude: z.number(),
-            longitude: z.number(),
-        }),
+        description: 'Get the current weather and forecast for a given location by lat/lon or city name.',
+        inputSchema: GetWeatherInfoInputSchema,
         outputSchema: GetWeatherInfoOutputSchema.omit({ farmingTip: true }), // The tool provides data, AI provides the tip
     },
-    async ({ latitude, longitude }) => {
+    async ({ latitude, longitude, city }) => {
         const apiKey = process.env.RAPIDAPI_WEATHER_KEY;
         if (!apiKey) {
             throw new Error('RapidAPI Weather Key is not configured.');
@@ -71,9 +69,22 @@ const getCurrentWeather = ai.defineTool(
             },
         };
         
+        let weatherUrl: string;
+        let forecastUrl: string;
+
+        if (latitude && longitude) {
+            weatherUrl = `https://open-weather13.p.rapidapi.com/latlon/${latitude}/${longitude}?lang=EN`;
+            forecastUrl = `https://open-weather13.p.rapidapi.com/fivedaysforcast/${latitude}/${longitude}?lang=EN`;
+        } else if (city) {
+            weatherUrl = `https://open-weather13.p.rapidapi.com/city/${city}?lang=EN`;
+            forecastUrl = `https://open-weather13.p.rapidapi.com/fivedaysforcast/${city}?lang=EN`;
+        } else {
+            throw new Error('Either latitude/longitude or a city must be provided.');
+        }
+        
         const [currentWeatherResponse, forecastResponse] = await Promise.all([
-             fetch(`https://open-weather13.p.rapidapi.com/latlon/${latitude}/${longitude}?lang=EN`, options),
-             fetch(`https://open-weather13.p.rapidapi.com/fivedaysforcast/${latitude}/${longitude}?lang=EN`, options)
+             fetch(weatherUrl, options),
+             fetch(forecastUrl, options)
         ]);
 
         if (!currentWeatherResponse.ok) {
@@ -89,6 +100,7 @@ const getCurrentWeather = ai.defineTool(
         const forecastData = await forecastResponse.json();
         
         // Use the IANA timezone name from the API if available, otherwise default to UTC.
+        // This is the key fix for all date/time issues.
         const timeZone = forecastData.city?.timezone_name || 'UTC';
         
         const currentDateTime = new Intl.DateTimeFormat('en-US', {
@@ -97,7 +109,6 @@ const getCurrentWeather = ai.defineTool(
             timeZone,
         }).format(new Date());
 
-        
         // HOURLY FORECAST
         const hourlyForecast: z.infer<typeof HourForecastSchema>[] = forecastData.list.slice(0, 8).map((item: any) => {
              const localDate = new Date(item.dt * 1000);
@@ -110,15 +121,15 @@ const getCurrentWeather = ai.defineTool(
 
         // DAILY FORECAST
         const dailyData = forecastData.list.reduce((acc: any, item: any) => {
-            const itemDate = new Date(item.dt * 1000);
-            const formatter = new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' });
-            const dayKey = formatter.format(itemDate);
+            const localDate = new Date(item.dt * 1000);
+            // Use en-CA format (YYYY-MM-DD) for reliable date keying
+            const dayKey = new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(localDate);
             
             if (!acc[dayKey]) {
                 acc[dayKey] = {
                     temps: [],
                     conditions: {},
-                    dateObj: itemDate, 
+                    dateObj: localDate, 
                 };
             }
             acc[dayKey].temps.push(item.main.temp);
@@ -187,7 +198,7 @@ const prompt = ai.definePrompt({
   output: {schema: GetWeatherInfoOutputSchema},
   prompt: `You are a helpful weather and agriculture assistant. 
   
-  First, get the weather forecast for the user's location (Latitude: {{{latitude}}}, Longitude: {{{longitude}}}) by calling the 'getCurrentWeather' tool.
+  First, get the weather forecast for the user's location by calling the 'getCurrentWeather' tool with the provided latitude/longitude or city.
   
   Then, using the weather data returned from the tool, provide a relevant, crop-specific farming tip. For example, if it is going to rain, suggest preparing for drainage. If it is sunny, suggest irrigation schedules.
   

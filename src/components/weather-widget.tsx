@@ -2,7 +2,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Card, CardHeader, CardTitle, CardDescription } from './ui/card';
+import { CardHeader, CardTitle, CardDescription } from './ui/card';
 import { Skeleton } from './ui/skeleton';
 import { getWeatherInfoAction } from '@/app/actions';
 import type { GetWeatherInfoOutput } from '@/ai/flows/get-weather-info';
@@ -12,26 +12,23 @@ import { Separator } from './ui/separator';
 
 
 export const WeatherIcon = ({ condition, className }: { condition: string; className?: string }) => {
-    switch (condition?.toLowerCase()) {
-        case 'sunny':
-        case 'clear':
-            return <Sun className={className} />;
-        case 'clouds':
-        case 'cloudy':
-        case 'partly cloudy':
-            return <CloudSun className={className} />;
-        case 'rain':
-        case 'rainy':
-        case 'rain showers':
-        case 'drizzle':
-            return <CloudRain className={className} />;
-        case 'haze':
-        case 'mist':
-        case 'smoke':
-            return <CloudFog className={className} />;
-        default:
-            return <Cloud className={className} />;
+    const lowerCaseCondition = condition?.toLowerCase() || '';
+    if (lowerCaseCondition.includes('sun') && lowerCaseCondition.includes('cloud')) {
+        return <CloudSun className={className} />;
     }
+    if (lowerCaseCondition.includes('sun') || lowerCaseCondition.includes('clear')) {
+        return <Sun className={className} />;
+    }
+    if (lowerCaseCondition.includes('rain') || lowerCaseCondition.includes('drizzle')) {
+        return <CloudRain className={className} />;
+    }
+     if (lowerCaseCondition.includes('haze') || lowerCaseCondition.includes('mist') || lowerCaseCondition.includes('smoke') || lowerCaseCondition.includes('fog')) {
+        return <CloudFog className={className} />;
+    }
+    if (lowerCaseCondition.includes('cloud')) {
+        return <Cloud className={className} />;
+    }
+    return <Cloud className={className} />;
 };
 
 export function WeatherWidget() {
@@ -40,35 +37,39 @@ export function WeatherWidget() {
     const [error, setError] = useState<string | null>(null);
 
     useEffect(() => {
-        if (!navigator.geolocation) {
-            setError('Geolocation is not supported by your browser.');
-            setIsLoading(false);
-            return;
-        }
-
-        navigator.geolocation.getCurrentPosition(
-            async (position) => {
-                const { latitude, longitude } = position.coords;
-                
-                try {
-                    setIsLoading(true);
-                    const response = await getWeatherInfoAction({ latitude, longitude });
-
+        const fetchWeather = (params: { latitude: number; longitude: number } | { city: string }) => {
+            setIsLoading(true);
+            getWeatherInfoAction(params)
+                .then(response => {
                     if (response.success && response.data) {
                         setWeatherData(response.data);
                         setError(null);
                     } else {
                         setError(response.error || 'Failed to fetch weather data.');
                     }
-                } catch(e: any) {
+                })
+                .catch(e => {
                     setError(e.message || 'An unexpected error occurred.');
-                } finally {
-                     setIsLoading(false);
-                }
+                })
+                .finally(() => {
+                    setIsLoading(false);
+                });
+        };
+
+        if (!navigator.geolocation) {
+            setError('Geolocation is not supported. Showing weather for default location.');
+            fetchWeather({ city: 'Mysore' }); // Fallback to city
+            return;
+        }
+
+        navigator.geolocation.getCurrentPosition(
+            (position) => {
+                const { latitude, longitude } = position.coords;
+                fetchWeather({ latitude, longitude });
             },
             () => {
-                setError('Unable to retrieve your location. Please enable location services.');
-                setIsLoading(false);
+                setError('Location access denied. Showing weather for default location.');
+                fetchWeather({ city: 'Mysore' }); // Fallback to city on denial
             }
         );
     }, []);
@@ -88,7 +89,7 @@ export function WeatherWidget() {
         )
     }
 
-    if (error || !weatherData) {
+    if (error && !weatherData) {
         return (
             <div className="p-4 flex flex-col items-center justify-center text-center">
                 <AlertCircle className="h-8 w-8 text-destructive mb-2" />
@@ -97,6 +98,8 @@ export function WeatherWidget() {
             </div>
         );
     }
+    
+    if (!weatherData) return null; // Should not happen if loading is false and no error, but a good guard
 
     const { city, current, hourlyForecast, dailyForecast, farmingTip, currentDateTime } = weatherData;
 
@@ -108,6 +111,7 @@ export function WeatherWidget() {
                     {currentDateTime}
                 </CardDescription>
             </CardHeader>
+            {error && <p className="text-xs text-amber-600 mb-2">{error}</p>}
             <div className="flex-1 overflow-auto pr-2">
                 <div className="space-y-4">
                     <div className="flex items-center gap-4">
