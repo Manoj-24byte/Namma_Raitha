@@ -22,7 +22,8 @@ const GetWeatherInfoInputSchema = z.object({
 export type GetWeatherInfoInput = z.infer<typeof GetWeatherInfoInputSchema>;
 
 const HourForecastSchema = z.object({
-    hour: z.string().describe("The hour for the forecast (e.g., 'Now', '8 PM', '9 PM')."),
+    hour: z.string().describe("The hour for the forecast (e.g., 'Now', '1 PM', '2 PM')."),
+    isCurrent: z.boolean().describe("Set to true only for the current hour's forecast, otherwise false."),
     condition: z.string().describe("The weather condition (e.g., 'Sunny', 'Cloudy', 'Rainy')."),
     temp: z.string().describe("The temperature in Celsius (e.g., '28°C')."),
 });
@@ -42,7 +43,7 @@ const GetWeatherInfoOutputSchema = z.object({
     humidity: z.string().describe("The current humidity as a percentage (e.g., '45%')."),
     wind: z.string().describe("The current wind speed in km/h (e.g., '12 km/h')."),
   }),
-  hourlyForecast: z.array(HourForecastSchema).describe('An 8-hour weather forecast, starting from the current hour.'),
+  hourlyForecast: z.array(HourForecastSchema).describe('A sequential 8-hour weather forecast, starting from the current hour.'),
   dailyForecast: z.array(DayForecastSchema).describe('A 5-day weather forecast.'),
   farmingTip: z.string().describe('A crop-specific farming tip for a farmer in India based on the weather.'),
 });
@@ -61,7 +62,9 @@ const getWeatherInfoPrompt = ai.definePrompt(
       Based on the real-time weather data you find, you MUST provide a JSON object that strictly conforms to the output schema.
       1.  Find the city name.
       2.  Get the current conditions (temperature, condition, humidity, wind).
-      3.  Provide an 8-hour hourly forecast, starting from the current hour. The first entry should always be labeled 'Now'.
+      3.  Provide a sequential 8-hour hourly forecast. 
+          - The first entry MUST be for the current hour, with 'hour' set to "Now" and 'isCurrent' set to true.
+          - The subsequent 7 entries must be for the following hours in sequential order (e.g., '1 PM', '2 PM', etc.), with 'isCurrent' set to false.
       4.  Provide a 5-day daily forecast. The first two entries should be 'Today' and 'Tomorrow'.
       5.  Generate a concise, crop-specific farming tip (1-2 sentences) for a farmer in India based on the weather forecast.
     `,
