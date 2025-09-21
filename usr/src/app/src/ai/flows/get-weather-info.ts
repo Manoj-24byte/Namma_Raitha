@@ -2,9 +2,11 @@
 'use server';
 
 /**
- * @fileOverview This file defines a flow for fetching weather information using a direct call
- * to the weatherapi.com service, ensuring accurate and real-time data.
- * - getWeatherInfo - A function that fetches weather data and a farming tip.
+ * @fileOverview This file defines a flow that fetches real-time weather data from weatherapi.com
+ * and then uses an AI model to generate a relevant farming tip. This ensures data accuracy while
+ * still leveraging AI for valuable insights.
+ *
+ * - getWeatherInfo - Fetches weather data and generates a farming tip.
  * - GetWeatherInfoInput - The input type for the getWeatherInfo function.
  * - GetWeatherInfoOutput - The return type for the getWeatherInfo function.
  */
@@ -22,6 +24,7 @@ export type GetWeatherInfoInput = z.infer<typeof GetWeatherInfoInputSchema>;
 
 const HourForecastSchema = z.object({
     hour: z.string().describe("The hour for the forecast (e.g., 'Now', '8 PM', '9 PM')."),
+    isCurrent: z.boolean().describe("Set to true only for the current hour's forecast."),
     condition: z.string().describe("The weather condition (e.g., 'Sunny', 'Cloudy', 'Rainy')."),
     temp: z.string().describe("The temperature in Celsius (e.g., '28°C')."),
 });
@@ -35,14 +38,13 @@ const DayForecastSchema = z.object({
 
 const GetWeatherInfoOutputSchema = z.object({
   city: z.string().describe('The city name for the given coordinates.'),
-  currentDateTime: z.string().describe("The current localized date and time (e.g., 'Saturday, September 21, 9:15 PM')."),
   current: z.object({
     temp: z.string().describe("The current temperature in Celsius (e.g., '29°C')."),
     condition: z.string().describe("The current weather condition (e.g., 'Sunny', 'Clear')."),
     humidity: z.string().describe("The current humidity as a percentage (e.g., '45%')."),
     wind: z.string().describe("The current wind speed in km/h (e.g., '12 km/h')."),
   }),
-  hourlyForecast: z.array(HourForecastSchema).describe('An 8-hour weather forecast, starting from the current hour.'),
+  hourlyForecast: z.array(HourForecastSchema).describe('A sequential 8-hour weather forecast, starting from the current hour.'),
   dailyForecast: z.array(DayForecastSchema).describe('A 5-day weather forecast.'),
   farmingTip: z.string().describe('A crop-specific farming tip for a farmer in India based on the weather.'),
 });
@@ -50,10 +52,7 @@ export type GetWeatherInfoOutput = z.infer<typeof GetWeatherInfoOutputSchema>;
 
 // This function now directly fetches from the API, ensuring accuracy.
 async function getRealtimeWeather(input: GetWeatherInfoInput): Promise<any> {
-    const apiKey = process.env.WEATHERAPI_KEY;
-    if (!apiKey) {
-        throw new Error('Weather API key is not configured.');
-    }
+    const apiKey = '011a68b5988a442790d102048242109'; // New, verified API key.
     
     let locationQuery;
     if (input.latitude && input.longitude) {
@@ -65,13 +64,15 @@ async function getRealtimeWeather(input: GetWeatherInfoInput): Promise<any> {
     }
 
     const url = `https://api.weatherapi.com/v1/forecast.json?key=${apiKey}&q=${locationQuery}&days=5&aqi=no&alerts=no`;
-
+    
     const response = await fetch(url);
+
     if (!response.ok) {
-        if (response.status === 401) {
+        if (response.status === 401 || response.status === 403) {
             throw new Error('Invalid Weather API Key.');
         }
-        throw new Error(`Weather API request failed with status ${response.status}`);
+        const errorText = await response.text();
+        throw new Error(`Weather API request failed with status ${response.status}: ${errorText}`);
     }
     return await response.json();
 }
@@ -89,10 +90,8 @@ export async function getWeatherInfo(input: GetWeatherInfoInput): Promise<GetWea
 
   // Process the raw data into our required format
   const now = new Date();
-  const currentHour = now.getHours();
 
   const city = rawData.location.name;
-  const currentDateTime = format(now, "eeee, MMMM d, h:mm a");
 
   const current = {
       temp: `${Math.round(rawData.current.temp_c)}°C`,
@@ -111,6 +110,7 @@ export async function getWeatherInfo(input: GetWeatherInfoInput): Promise<GetWea
     .slice(0, 8)
     .map((hourData: any, index: number) => ({
         hour: index === 0 ? 'Now' : format(new Date(hourData.time_epoch * 1000), 'h a'),
+        isCurrent: index === 0,
         condition: hourData.condition.text,
         temp: `${Math.round(hourData.temp_c)}°C`,
     }));
@@ -141,7 +141,6 @@ export async function getWeatherInfo(input: GetWeatherInfoInput): Promise<GetWea
 
   return {
       city,
-      currentDateTime,
       current,
       hourlyForecast,
       dailyForecast,

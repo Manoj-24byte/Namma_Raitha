@@ -129,7 +129,7 @@ export function WeatherWidget() {
                         <div className="flex w-max space-x-4 pb-4">
                             {hourlyForecast.map((hour, index) => (
                                 <div key={index} className="flex flex-col items-center gap-1.5 p-2 rounded-lg flex-shrink-0 bg-muted/50">
-                                    <p className="font-semibold text-xs">{hour.isCurrent ? 'Now' : hour.hour}</p>
+                                    <p className="font-semibold text-xs">{hour.hour}</p>
                                     <WeatherIcon condition={hour.condition} className="h-6 w-6 text-muted-foreground" />
                                     <p className="text-xs font-medium">{hour.temp}</p>
                                 </div>
