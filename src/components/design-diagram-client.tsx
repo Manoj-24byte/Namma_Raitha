@@ -15,13 +15,13 @@ export function DesignDiagramClient() {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <div className="relative w-full aspect-video border rounded-lg overflow-hidden bg-white p-8">
+          <div className="relative w-full aspect-video border rounded-lg overflow-hidden bg-white p-4">
             <Image
               src="https://storage.googleapis.com/gen-studio-dev-prod-0a8a65b3/78a0a9e7-57ad-4560-a292-62a265ae7a08/documents/assets/agriassist-lld.png"
               alt="A flowchart of the AI Diagnosis Low-Level Design"
-              fill
-              className="object-contain"
-              data-ai-hint="flowchart diagram"
+              layout="fill"
+              objectFit="contain"
+              unoptimized
             />
           </div>
         </CardContent>
