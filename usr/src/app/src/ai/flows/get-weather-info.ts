@@ -118,7 +118,6 @@ export async function getWeatherInfo(input: GetWeatherInfoInput): Promise<GetWea
 
   const dailyForecast = rawData.forecast.forecastday.map((dayData: any, index: number) => {
       const date = new Date(dayData.date_epoch * 1000);
-      // Logic fix: Only override the first two days, use the actual day name for the rest.
       let dayName;
       if (index === 0) {
         dayName = 'Today';
