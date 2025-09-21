@@ -16,6 +16,7 @@ import {
   Bot,
   User,
   MessagesSquare,
+  BarChart3,
 } from 'lucide-react';
 import { useSidebar } from './ui/sidebar';
 import { useState, useEffect } from 'react';
@@ -34,6 +35,7 @@ const navItems: Record<UserRole, { href?: string; label: string; icon: React.Rea
     { href: '/forum', label: 'Community Forum', icon: <MessageSquareText className="h-5 w-5" /> },
     { href: '/marketplace', label: 'Marketplace', icon: <Store className="h-5 w-5" /> },
     { href: '/contracts', label: 'Contracts', icon: <FileText className="h-5 w-5" /> },
+    { href: '/reports', label: 'Reports', icon: <BarChart3 className="h-5 w-5" /> },
     { href: '/fertilizers', label: 'Fertilizers', icon: <Wheat className="h-5 w-5" /> },
     { href: '/pesticides', label: 'Pesticides', icon: <SprayCan className="h-5 w-5" /> },
     { href: '/tools', label: 'Farming Tools', icon: <Wrench className="h-5 w-5" /> },
