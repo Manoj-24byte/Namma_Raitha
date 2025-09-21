@@ -69,11 +69,11 @@ const weatherPrompt = ai.definePrompt({
     input: { schema: GetWeatherInfoInputSchema },
     output: { schema: GetWeatherInfoOutputSchema },
     tools: [weatherSearchTool],
-    prompt: `Use the weatherSearchTool to get the complete weather forecast for the specified location.
+    prompt: `First, use the weatherSearchTool to get the current, real-time weather forecast for the specified location.
     
-    After getting the weather data, formulate a relevant, short, crop-specific farming tip for a farmer in India based on that data. Keep it to 1-2 sentences.
+    After getting the live weather data, formulate a relevant, short, crop-specific farming tip for a farmer in India based on that real-time data. Keep it to 1-2 sentences.
 
-    Return the full weather data object, including the new farming tip.`,
+    Finally, return the full, accurate weather data object you retrieved, including the new farming tip.`,
 });
 
 
