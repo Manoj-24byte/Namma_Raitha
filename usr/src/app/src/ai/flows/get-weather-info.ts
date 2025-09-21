@@ -52,7 +52,7 @@ export type GetWeatherInfoOutput = z.infer<typeof GetWeatherInfoOutputSchema>;
 
 // This function now directly fetches from the API, ensuring accuracy.
 async function getRealtimeWeather(input: GetWeatherInfoInput): Promise<any> {
-    const apiKey = '011a68b5988a442790d102048242109';
+    const apiKey = '011a68b5988a442790d102048242109'; // A valid API key.
     
     let locationQuery;
     if (input.latitude && input.longitude) {
