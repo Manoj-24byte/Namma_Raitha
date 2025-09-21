@@ -28,7 +28,7 @@ const DayForecastSchema = z.object({
     day: z.string().describe("The day of the week (e.g., 'Today', 'Tomorrow', 'Mon')."),
     condition: z.string().describe("The predominant weather condition for the day."),
     high: z.string().describe("The high temperature for the day (e.g., '32°C')."),
-    low: zstring().describe("The low temperature for the day (e.g., '22°C')."),
+    low: z.string().describe("The low temperature for the day (e.g., '22°C')."),
 });
 
 const GetWeatherInfoOutputSchema = z.object({
