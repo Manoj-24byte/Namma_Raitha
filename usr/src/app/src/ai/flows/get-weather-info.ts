@@ -52,7 +52,7 @@ export type GetWeatherInfoOutput = z.infer<typeof GetWeatherInfoOutputSchema>;
 
 // This function now directly fetches from the API, ensuring accuracy.
 async function getRealtimeWeather(input: GetWeatherInfoInput): Promise<any> {
-    const apiKey = '011a68b5988a442790d102048242109'; // A valid API key.
+    const apiKey = '011a68b5988a442790d102048242109';
     
     let locationQuery;
     if (input.latitude && input.longitude) {
@@ -65,7 +65,7 @@ async function getRealtimeWeather(input: GetWeatherInfoInput): Promise<any> {
 
     const url = `https://api.weatherapi.com/v1/forecast.json?key=${apiKey}&q=${locationQuery}&days=5&aqi=no&alerts=no`;
     
-    const response = await fetch(url);
+    const response = await fetch(url, { cache: 'no-store' }); // Disable caching
 
     if (!response.ok) {
         if (response.status === 401 || response.status === 403) {
@@ -118,6 +118,9 @@ export async function getWeatherInfo(input: GetWeatherInfoInput): Promise<GetWea
 
   const dailyForecast = rawData.forecast.forecastday.map((dayData: any, index: number) => {
       const date = new Date(dayData.date_epoch * 1000);
+      // We must add the timezone offset to prevent the date from being off by one day
+      date.setMinutes(date.getMinutes() + date.getTimezoneOffset());
+      
       let dayName;
       if (index === 0) {
         dayName = 'Today';
