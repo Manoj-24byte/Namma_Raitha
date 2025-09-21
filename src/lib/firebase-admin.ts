@@ -15,27 +15,27 @@ const initializeAdminApp = () => {
   // Application Default Credentials (ADC) would work automatically.
   try {
     const serviceAccountKey = process.env.FIREBASE_SERVICE_ACCOUNT_KEY;
-    if (!serviceAccountKey) {
-        throw new Error('FIREBASE_SERVICE_ACCOUNT_KEY environment variable is not set. The application will not be able to authenticate with Firebase services on the server.');
+    if (serviceAccountKey) {
+      const serviceAccount = JSON.parse(serviceAccountKey);
+      
+      console.log("Initializing Firebase Admin SDK with Service Account...");
+      return admin.initializeApp({
+        credential: admin.credential.cert(serviceAccount),
+        storageBucket: firebaseConfig.storageBucket,
+      });
     }
-    const serviceAccount = JSON.parse(serviceAccountKey);
-    
-    console.log("Initializing Firebase Admin SDK with Service Account...");
-    return admin.initializeApp({
-      credential: admin.credential.cert(serviceAccount),
-      storageBucket: firebaseConfig.storageBucket,
-    });
   } catch (e: any) {
     console.error(
       'Failed to initialize Firebase Admin SDK with Service Account Key:', e.message
     );
-     // Fallback to ADC for deployed environments if key parsing fails
-     console.log("Falling back to Application Default Credentials for Firebase Admin SDK...");
-    return admin.initializeApp({
-        credential: admin.credential.applicationDefault(),
-        storageBucket: firebaseConfig.storageBucket,
-    });
   }
+
+  // Fallback to ADC for deployed environments or if the key is not set/invalid
+  console.log("Initializing Firebase Admin SDK with Application Default Credentials...");
+  return admin.initializeApp({
+      credential: admin.credential.applicationDefault(),
+      storageBucket: firebaseConfig.storageBucket,
+  });
 };
 
 const adminApp = initializeAdminApp();
