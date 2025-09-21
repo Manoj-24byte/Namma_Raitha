@@ -3,7 +3,7 @@
 
 /**
  * @fileOverview This file defines a Genkit flow for fetching weather information and farming tips.
- * This has been completely rewritten to ensure date and timezone accuracy and to fix persistent API call failures.
+ * This has been completely rewritten to use the correct WeatherAPI.com endpoints and to ensure date and timezone accuracy.
  * - getWeatherInfo - A function that fetches weather data and a farming tip based on geolocation or city.
  * - GetWeatherInfoInput - The input type for the getWeatherInfo function.
  * - GetWeatherInfoOutput - The return type for the getWeatherInfo function.
@@ -64,122 +64,88 @@ const getCurrentWeather = ai.defineTool(
         const options = {
             method: 'GET',
             headers: {
-                'x-rapidapi-host': 'open-weather13.p.rapidapi.com',
+                'x-rapidapi-host': 'weatherapi-com.p.rapidapi.com',
                 'x-rapidapi-key': apiKey,
             },
         };
         
-        let weatherUrl: string;
-        let forecastUrl: string;
+        let queryParam: string;
 
         if (latitude && longitude) {
-            weatherUrl = `https://open-weather13.p.rapidapi.com/weather?latlon=${latitude}%2C${longitude}&lang=EN`;
-            forecastUrl = `https://open-weather13.p.rapidapi.com/forecast?latlon=${latitude}%2C${longitude}&lang=EN`;
+            queryParam = `${latitude},${longitude}`;
         } else if (city) {
-            const encodedCity = encodeURIComponent(city);
-            weatherUrl = `https://open-weather13.p.rapidapi.com/weather?city=${encodedCity}&lang=EN`;
-            forecastUrl = `https://open-weather13.p.rapidapi.com/forecast?city=${encodedCity}&lang=EN`;
+            queryParam = city;
         } else {
             throw new Error('Either latitude/longitude or a city must be provided.');
         }
-        
-        const [currentWeatherResponse, forecastResponse] = await Promise.all([
-             fetch(weatherUrl, options),
-             fetch(forecastUrl, options)
-        ]);
 
-        if (currentWeatherResponse.status === 403 || forecastResponse.status === 403) {
+        const encodedQueryParam = encodeURIComponent(queryParam);
+        const forecastUrl = `https://weatherapi-com.p.rapidapi.com/forecast.json?q=${encodedQueryParam}&days=5`;
+        
+        const forecastResponse = await fetch(forecastUrl, options);
+
+        if (forecastResponse.status === 403) {
             throw new Error("Invalid RapidAPI Weather Key. Please check your .env file.");
         }
-        if (!currentWeatherResponse.ok) {
-            console.error("Raw current weather response error:", await currentWeatherResponse.text());
-            throw new Error(`Current weather API request failed with status ${currentWeatherResponse.status}`);
-        }
-         if (!forecastResponse.ok) {
+
+        if (!forecastResponse.ok) {
             console.error("Raw forecast response error:", await forecastResponse.text());
-            throw new Error(`Forecast API request failed with status ${forecastResponse.status}`);
+            throw new Error(`Weather API request failed with status ${forecastResponse.status}`);
         }
         
-        const currentData = await currentWeatherResponse.json();
-        const forecastData = await forecastResponse.json();
+        const data = await forecastResponse.json();
         
-        // This logic is now robust and relies on a valid API response.
-        const timeZone = forecastData.city?.timezone || 'UTC';
+        const location = data.location;
+        const current = data.current;
+        const forecast = data.forecast.forecastday[0];
+
+        const timeZone = location.tz_id || 'UTC';
         
         const currentDateTime = new Intl.DateTimeFormat('en-US', {
-            dateStyle: 'long',
+            dateStyle: 'full',
             timeStyle: 'short',
             timeZone,
-        }).format(new Date());
-
-        const hourlyForecast: z.infer<typeof HourForecastSchema>[] = forecastData.list.slice(0, 8).map((item: any) => {
-             const localDate = new Date(item.dt * 1000);
-             return {
-                hour: localDate.toLocaleTimeString('en-US', { hour: 'numeric', hour12: true, timeZone }),
-                condition: item.weather[0]?.main || 'Cloudy',
-                temp: `${Math.round(item.main.temp)}°C`,
-            };
-        });
-
-        const dailyData = forecastData.list.reduce((acc: any, item: any) => {
-            const localDate = new Date(item.dt * 1000);
-            const dayKey = new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(localDate);
-            
-            if (!acc[dayKey]) {
-                acc[dayKey] = {
-                    temps: [],
-                    conditions: {},
-                    dateObj: localDate, 
-                };
-            }
-            acc[dayKey].temps.push(item.main.temp);
-            const condition = item.weather[0].main;
-            acc[dayKey].conditions[condition] = (acc[dayKey].conditions[condition] || 0) + 1;
-            return acc;
-        }, {});
-
-        const today = new Date();
-        const todayKey = new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(today);
+        }).format(new Date(location.localtime_epoch * 1000));
         
-        const tomorrow = new Date(today);
-        tomorrow.setDate(tomorrow.getDate() + 1);
-        const tomorrowKey = new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(tomorrow);
+        const currentHour = new Date(location.localtime_epoch * 1000).getHours();
 
-        const dailyForecast = Object.keys(dailyData).sort().slice(0, 5).map(dayKey => {
-            const { dateObj, temps, conditions } = dailyData[dayKey];
-            
+        const hourlyForecast: z.infer<typeof HourForecastSchema>[] = forecast.hour
+            .filter((h: any) => new Date(h.time_epoch * 1000).getHours() >= currentHour)
+            .slice(0, 8)
+            .map((h: any, index: number) => {
+                const localDate = new Date(h.time_epoch * 1000);
+                return {
+                    hour: index === 0 ? 'Now' : localDate.toLocaleTimeString('en-US', { hour: 'numeric', hour12: true, timeZone }),
+                    condition: h.condition.text,
+                    temp: `${Math.round(h.temp_c)}°C`,
+                };
+            });
+
+        const dailyForecast: z.infer<typeof DayForecastSchema>[] = data.forecast.forecastday.map((f: any, index: number) => {
+            const date = new Date(f.date_epoch * 1000);
             let dayName: string;
-            if (dayKey === todayKey) {
-                dayName = 'Today';
-            } else if (dayKey === tomorrowKey) {
-                dayName = 'Tomorrow';
-            } else {
-                dayName = dateObj.toLocaleDateString('en-US', { weekday: 'short', timeZone });
-            }
-
-            const mostCommonCondition = Object.keys(conditions).reduce((a, b) => conditions[a] > conditions[b] ? a : b, 'Cloudy');
+            if (index === 0) dayName = 'Today';
+            else if (index === 1) dayName = 'Tomorrow';
+            else dayName = date.toLocaleDateString('en-US', { weekday: 'short', timeZone });
 
             return {
                 day: dayName,
-                condition: mostCommonCondition,
-                high: `${Math.round(Math.max(...temps))}°C`,
-                low: `${Math.round(Math.min(...temps))}°C`,
+                condition: f.day.condition.text,
+                high: `${Math.round(f.day.maxtemp_c)}°C`,
+                low: `${Math.round(f.day.mintemp_c)}°C`,
             };
         });
 
         return {
-            city: forecastData.city?.name || currentData.name || 'Unknown Location',
+            city: location.name,
             currentDateTime,
             current: {
-                temp: `${Math.round(currentData.main.temp)}°C`,
-                condition: currentData.weather[0]?.main || 'Cloudy',
-                humidity: `${currentData.main.humidity}%`,
-                wind: `${Math.round(currentData.wind.speed * 3.6)} km/h`,
+                temp: `${Math.round(current.temp_c)}°C`,
+                condition: current.condition.text,
+                humidity: `${current.humidity}%`,
+                wind: `${Math.round(current.wind_kph)} km/h`,
             },
-            hourlyForecast: [
-                { hour: 'Now', condition: currentData.weather[0]?.main || 'Cloudy', temp: `${Math.round(currentData.main.temp)}°C` },
-                ...hourlyForecast.slice(1,8)
-            ],
+            hourlyForecast,
             dailyForecast,
         };
     }
