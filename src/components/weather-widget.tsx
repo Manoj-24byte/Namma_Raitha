@@ -26,6 +26,8 @@ export const WeatherIcon = ({ condition, className }: { condition: string; class
         case 'drizzle':
             return <CloudRain className={className} />;
         case 'haze':
+        case 'mist':
+        case 'smoke':
             return <CloudFog className={className} />;
         default:
             return <Cloud className={className} />;
