@@ -104,8 +104,9 @@ export async function getWeatherInfo(input: GetWeatherInfoInput): Promise<GetWea
   const todayHours = rawData.forecast.forecastday[0].hour;
   const tomorrowHours = rawData.forecast.forecastday.length > 1 ? rawData.forecast.forecastday[1].hour : [];
 
-  const hourlyForecast = todayHours
-    .concat(tomorrowHours)
+  const allHours = todayHours.concat(tomorrowHours);
+  
+  const hourlyForecast = allHours
     .filter((h: any) => new Date(h.time_epoch * 1000) >= now)
     .slice(0, 8)
     .map((hourData: any, index: number) => ({
