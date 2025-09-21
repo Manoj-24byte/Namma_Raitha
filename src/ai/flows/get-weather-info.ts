@@ -34,7 +34,6 @@ const DayForecastSchema = z.object({
 
 const GetWeatherInfoOutputSchema = z.object({
   city: z.string().describe('The city name for the given coordinates.'),
-  currentDateTime: z.string().describe("The current localized date and time (e.g., 'Saturday, October 26, 9:15 AM')."),
   current: z.object({
     temp: z.string().describe("The current temperature in Celsius (e.g., '29°C')."),
     condition: z.string().describe("The current weather condition (e.g., 'Sunny', 'Clear')."),
@@ -61,7 +60,9 @@ const weatherSearchTool = ai.defineTool(
         // This is a placeholder. In a real scenario, this would call a weather API.
         // The model's built-in search tool will provide the actual data.
         console.log(`Searching for weather at: ${input.location}`);
-        return {} as GetWeatherInfoOutput; // Return shape for type safety
+        // The important part is that the output schema matches what the prompt expects.
+        // The AI will fill this in based on its search results.
+        return {} as GetWeatherInfoOutput; 
     }
 );
 

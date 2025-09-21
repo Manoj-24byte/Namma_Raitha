@@ -9,6 +9,7 @@ import type { GetWeatherInfoOutput } from '@/ai/flows/get-weather-info';
 import { AlertCircle, Sun, Cloud, CloudRain, Droplets, Wind, Info, CloudSun, Calendar, CloudFog } from 'lucide-react';
 import { ScrollArea, ScrollBar } from './ui/scroll-area';
 import { Separator } from './ui/separator';
+import { format } from 'date-fns';
 
 
 export const WeatherIcon = ({ condition, className }: { condition: string; className?: string }) => {
@@ -35,8 +36,12 @@ export function WeatherWidget() {
     const [weatherData, setWeatherData] = useState<GetWeatherInfoOutput | null>(null);
     const [isLoading, setIsLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
+    const [currentDateTime, setCurrentDateTime] = useState('');
 
     useEffect(() => {
+        // Set current time client-side to ensure accuracy
+        setCurrentDateTime(format(new Date(), "eeee, MMMM d, h:mm a"));
+        
         const fetchWeather = (params: { latitude: number; longitude: number } | { city: string }) => {
             setIsLoading(true);
             setError(null);
@@ -102,7 +107,7 @@ export function WeatherWidget() {
     
     if (!weatherData) return null; // Should not happen if loading is false and no error, but a good guard
 
-    const { city, current, hourlyForecast, dailyForecast, farmingTip, currentDateTime } = weatherData;
+    const { city, current, hourlyForecast, dailyForecast, farmingTip } = weatherData;
 
     return (
         <div className="p-4 flex flex-col h-full max-h-[80vh]">
