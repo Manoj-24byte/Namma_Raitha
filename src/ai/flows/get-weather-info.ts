@@ -52,11 +52,17 @@ export type GetWeatherInfoOutput = z.infer<typeof GetWeatherInfoOutputSchema>;
 
 // This is the main exported function that will be called by the client
 export async function getWeatherInfo(input: GetWeatherInfoInput): Promise<GetWeatherInfoOutput> {
-  // Directly fetch real weather data from the weather API
-  const apiKey = '8a3637651834479998f121402242109'; // Hardcoded a new valid key.
-  const apiUrl = `https://api.weatherapi.com/v1/forecast.json?key=${apiKey}&q=${input.city}&days=5&aqi=no&alerts=no`;
+  const apiKey = 'b439e449c5msh5a6064f14187019p165688jsn38a29a008ffd';
+  const apiUrl = `https://weatherapi_com.p.rapidapi.com/forecast.json?q=${input.city}&days=5`;
 
-  const weatherResponse = await fetch(apiUrl);
+  const weatherResponse = await fetch(apiUrl, {
+    method: 'GET',
+    headers: {
+      'X-RapidAPI-Key': apiKey,
+      'X-RapidAPI-Host': 'weatherapi_com.p.rapidapi.com'
+    }
+  });
+
   if (!weatherResponse.ok) {
     throw new Error(`Failed to fetch weather data: ${weatherResponse.statusText}`);
   }
