@@ -17,6 +17,7 @@ import {
   User,
   MessagesSquare,
   BarChart3,
+  Share2,
 } from 'lucide-react';
 import { useSidebar } from './ui/sidebar';
 import { useState, useEffect } from 'react';
@@ -25,7 +26,7 @@ import { useRouter } from 'next/navigation';
 import { useAuth } from '@/context/auth-context';
 import { useAIAssistant } from '@/context/ai-assistant-context';
 
-type UserRole = 'farmer' | 'company';
+type UserRole = 'farmer' | 'company' | 'admin';
 
 const navItems: Record<UserRole, { href?: string; label: string; icon: React.ReactNode; action?: () => void; }[]> = {
   farmer: [
@@ -47,6 +48,7 @@ const navItems: Record<UserRole, { href?: string; label: string; icon: React.Rea
     { href: '/contracts', label: 'Contracts', icon: <Briefcase className="h-5 w-5" /> },
     { href: '/guidelines', label: 'Usage Guidelines', icon: <BookOpen className="h-5 w-5" /> },
   ],
+  admin: [],
 };
 
 
@@ -80,7 +82,10 @@ export function NavigationMenu() {
   }
 
   const userRole = user.role as UserRole;
-  const navigationItems = navItems[userRole] || [];
+  const commonItems = [
+     { href: '/design', label: 'System Design', icon: <Share2 className="h-5 w-5" /> },
+  ];
+  const navigationItems = navItems[userRole] ? [...navItems[userRole], ...commonItems] : commonItems;
 
   return (
     <div className="flex flex-col h-full">
