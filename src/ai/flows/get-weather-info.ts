@@ -74,11 +74,11 @@ const getCurrentWeather = ai.defineTool(
 
         if (latitude && longitude) {
             weatherUrl = `https://open-weather13.p.rapidapi.com/latlon/${latitude}/${longitude}?lang=EN`;
-            forecastUrl = `https://open-weather13.p.rapidapi.com/fivedaysforecast/${latitude}/${longitude}?lang=EN`;
+            forecastUrl = `https://open-weather13.p.rapidapi.com/forecast/${latitude}/${longitude}?lang=EN`;
         } else if (city) {
             const encodedCity = encodeURIComponent(city);
             weatherUrl = `https://open-weather13.p.rapidapi.com/city/${encodedCity}?lang=EN`;
-            forecastUrl = `https://open-weather13.p.rapidapi.com/fivedaysforecast/${encodedCity}?lang=EN`;
+            forecastUrl = `https://open-weather13.p.rapidapi.com/forecast/${encodedCity}?lang=EN`;
         } else {
             throw new Error('Either latitude/longitude or a city must be provided.');
         }
@@ -103,8 +103,6 @@ const getCurrentWeather = ai.defineTool(
         const currentData = await currentWeatherResponse.json();
         const forecastData = await forecastResponse.json();
         
-        // Use the IANA timezone name from the API if available, otherwise default to UTC.
-        // This is the key fix for all date/time issues.
         const timeZone = forecastData.city?.timezone_name || 'UTC';
         
         const currentDateTime = new Intl.DateTimeFormat('en-US', {
@@ -113,7 +111,6 @@ const getCurrentWeather = ai.defineTool(
             timeZone,
         }).format(new Date());
 
-        // HOURLY FORECAST
         const hourlyForecast: z.infer<typeof HourForecastSchema>[] = forecastData.list.slice(0, 8).map((item: any) => {
              const localDate = new Date(item.dt * 1000);
              return {
@@ -123,10 +120,8 @@ const getCurrentWeather = ai.defineTool(
             };
         });
 
-        // DAILY FORECAST
         const dailyData = forecastData.list.reduce((acc: any, item: any) => {
             const localDate = new Date(item.dt * 1000);
-            // Use en-CA format (YYYY-MM-DD) for reliable date keying
             const dayKey = new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(localDate);
             
             if (!acc[dayKey]) {
@@ -203,14 +198,12 @@ const getWeatherInfoFlow = ai.defineFlow(
     outputSchema: GetWeatherInfoOutputSchema,
   },
   async (input) => {
-    // 1. Call the tool directly to get structured weather data.
     const weatherData = await getCurrentWeather(input);
 
     if (!weatherData) {
       throw new Error('Failed to retrieve weather data from the external API.');
     }
 
-    // 2. Use a simple generate call to create the farming tip.
     const { text: farmingTip } = await ai.generate({
       prompt: `Based on the following weather data, provide a relevant, short, crop-specific farming tip for a farmer in India. Keep it to 1-2 sentences.
       
@@ -226,7 +219,6 @@ const getWeatherInfoFlow = ai.defineFlow(
       throw new Error('Failed to generate a farming tip from the AI model.');
     }
 
-    // 3. Combine the data from the tool and the generated tip and return it.
     return {
       ...weatherData,
       farmingTip: farmingTip,
