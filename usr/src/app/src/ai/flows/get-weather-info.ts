@@ -13,7 +13,7 @@
 
 import {ai} from '@/ai/genkit';
 import {z} from 'zod';
-import {format} from 'date-fns';
+import {format, isToday, isTomorrow} from 'date-fns';
 
 const GetWeatherInfoInputSchema = z.object({
   latitude: z.number().describe('The latitude of the user.').optional(),
@@ -116,15 +116,15 @@ export async function getWeatherInfo(input: GetWeatherInfoInput): Promise<GetWea
         temp: `${Math.round(hourData.temp_c)}°C`,
     }));
 
-  const dailyForecast = rawData.forecast.forecastday.map((dayData: any, index: number) => {
-      const date = new Date(dayData.date_epoch * 1000);
-      // We must add the timezone offset to prevent the date from being off by one day
-      date.setMinutes(date.getMinutes() + date.getTimezoneOffset());
-      
+    const dailyForecast = rawData.forecast.forecastday.map((dayData: any) => {
+      // The API provides the date as 'YYYY-MM-DD'. Appending 'T00:00:00' makes it a specific point in time
+      // that avoids timezone ambiguities when parsing.
+      const date = new Date(dayData.date + 'T00:00:00');
+
       let dayName;
-      if (index === 0) {
+      if (isToday(date)) {
         dayName = 'Today';
-      } else if (index === 1) {
+      } else if (isTomorrow(date)) {
         dayName = 'Tomorrow';
       } else {
         dayName = format(date, 'E'); // 'E' gives 'Mon', 'Tue', etc.
