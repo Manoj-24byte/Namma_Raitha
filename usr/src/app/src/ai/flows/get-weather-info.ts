@@ -116,27 +116,25 @@ export async function getWeatherInfo(input: GetWeatherInfoInput): Promise<GetWea
         temp: `${Math.round(hourData.temp_c)}°C`,
     }));
 
-    const dailyForecast = rawData.forecast.forecastday.map((dayData: any) => {
-      // The API provides the date as 'YYYY-MM-DD'. Appending 'T00:00:00' makes it a specific point in time
-      // that avoids timezone ambiguities when parsing.
+    const dailyForecast = rawData.forecast.forecastday.map((dayData: any, index: number) => {
       const date = new Date(dayData.date + 'T00:00:00');
-
+      
       let dayName;
-      if (isToday(date)) {
+      if (index === 0) {
         dayName = 'Today';
-      } else if (isTomorrow(date)) {
+      } else if (index === 1) {
         dayName = 'Tomorrow';
       } else {
         dayName = format(date, 'E'); // 'E' gives 'Mon', 'Tue', etc.
       }
-
+      
       return {
           day: dayName,
           condition: dayData.day.condition.text,
           high: `${Math.round(dayData.day.maxtemp_c)}°C`,
           low: `${Math.round(dayData.day.mintemp_c)}°C`,
       }
-  }).slice(0, 5); // Ensure only 5 days
+    }).slice(0, 5); // Ensure only 5 days
 
 
   const weatherSummaryForTip = `
@@ -156,4 +154,3 @@ export async function getWeatherInfo(input: GetWeatherInfoInput): Promise<GetWea
       farmingTip
   };
 }
-
