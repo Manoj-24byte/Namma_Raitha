@@ -13,7 +13,7 @@
 
 import {ai} from '@/ai/genkit';
 import {z} from 'zod';
-import {weatherSearchTool} from '@genkit-ai/googleai';
+import {weatherSearchTool} from '@genkit-ai/googleai/tools';
 
 const GetWeatherInfoInputSchema = z.object({
   latitude: z.number().describe('The latitude of the user.').optional(),

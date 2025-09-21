@@ -36,12 +36,12 @@ export function WeatherWidget() {
     const [weatherData, setWeatherData] = useState<GetWeatherInfoOutput | null>(null);
     const [isLoading, setIsLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
-    const [currentDateTime, setCurrentDateTime] = useState('');
+    const [currentTime, setCurrentTime] = useState(new Date());
 
     useEffect(() => {
-        // Set current time client-side to ensure accuracy and update it every second
+        // Update the current time every second for the clock display
         const timer = setInterval(() => {
-             setCurrentDateTime(format(new Date(), "eeee, MMMM d, h:mm a"));
+             setCurrentTime(new Date());
         }, 1000);
         
         const fetchWeather = (params: { latitude: number; longitude: number } | { city: string }) => {
@@ -117,7 +117,7 @@ export function WeatherWidget() {
              <CardHeader className="p-0 pb-2">
                 <CardTitle className="text-lg">Weather in {city}</CardTitle>
                 <CardDescription>
-                    {currentDateTime}
+                    {format(currentTime, "eeee, MMMM d, h:mm a")}
                 </CardDescription>
             </CardHeader>
             {error && <p className="text-xs text-amber-600 mb-2">{error}</p>}
