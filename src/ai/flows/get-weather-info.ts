@@ -73,15 +73,12 @@ const getCurrentWeather = ai.defineTool(
         let forecastUrl: string;
 
         if (latitude && longitude) {
-            // CORRECTED: The API uses a 'current/weather' path with a 'latlon' query parameter.
-            weatherUrl = `https://open-weather13.p.rapidapi.com/current/weather?latlon=${latitude}%2C${longitude}&lang=EN`;
-            // CORRECTED: The forecast API uses a 'current/forecast' path with a 'latlon' query parameter.
-            forecastUrl = `https://open-weather13.p.rapidapi.com/current/forecast?latlon=${latitude}%2C${longitude}&lang=EN`;
+            weatherUrl = `https://open-weather13.p.rapidapi.com/weather?latlon=${latitude}%2C${longitude}&lang=EN`;
+            forecastUrl = `https://open-weather13.p.rapidapi.com/forecast?latlon=${latitude}%2C${longitude}&lang=EN`;
         } else if (city) {
             const encodedCity = encodeURIComponent(city);
-            // CORRECTED: Ensure consistency for city-based lookups
-            weatherUrl = `https://open-weather13.p.rapidapi.com/current/weather?city=${encodedCity}&lang=EN`;
-            forecastUrl = `https://open-weather13.p.rapidapi.com/current/forecast?city=${encodedCity}&lang=EN`;
+            weatherUrl = `https://open-weather13.p.rapidapi.com/weather?city=${encodedCity}&lang=EN`;
+            forecastUrl = `https://open-weather13.p.rapidapi.com/forecast?city=${encodedCity}&lang=EN`;
         } else {
             throw new Error('Either latitude/longitude or a city must be provided.');
         }
