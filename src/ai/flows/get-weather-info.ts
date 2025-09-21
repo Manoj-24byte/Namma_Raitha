@@ -44,7 +44,7 @@ const GetWeatherInfoOutputSchema = z.object({
   }),
   hourlyForecast: z.array(HourForecastSchema).describe('An 8-hour weather forecast, starting from the current hour.'),
   dailyForecast: z.array(DayForecastSchema).describe('A 5-day weather forecast.'),
-  farmingTip: z.string().describe('A crop-specific farming tip based on the weather.'),
+  farmingTip: z.string().describe('A crop-specific farming tip for a farmer in India based on the weather.'),
 });
 export type GetWeatherInfoOutput = z.infer<typeof GetWeatherInfoOutputSchema>;
 
@@ -71,9 +71,9 @@ const weatherPrompt = ai.definePrompt({
     tools: [weatherSearchTool],
     prompt: `First, use the weatherSearchTool to get the current, real-time weather forecast for the specified location.
     
-    After getting the live weather data, formulate a relevant, short, crop-specific farming tip for a farmer in India based on that real-time data. Keep it to 1-2 sentences.
+After getting the live weather data, formulate a relevant, short, crop-specific farming tip for a farmer in India based on that real-time data. Keep it to 1-2 sentences.
 
-    Finally, return the full, accurate weather data object you retrieved, including the new farming tip.`,
+Finally, return the full, accurate weather data object you retrieved, including the new farming tip.`,
 });
 
 
