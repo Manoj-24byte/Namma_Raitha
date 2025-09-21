@@ -82,10 +82,7 @@ export function NavigationMenu() {
   }
 
   const userRole = user.role as UserRole;
-  const commonItems = [
-     { href: '/design', label: 'System Design', icon: <Share2 className="h-5 w-5" /> },
-  ];
-  const navigationItems = navItems[userRole] ? [...navItems[userRole], ...commonItems] : commonItems;
+  const navigationItems = navItems[userRole] || [];
 
   return (
     <div className="flex flex-col h-full">
