@@ -28,7 +28,7 @@ const DayForecastSchema = z.object({
     day: z.string().describe("The day of the week (e.g., 'Today', 'Tomorrow', 'Mon')."),
     condition: z.string().describe("The predominant weather condition for the day."),
     high: z.string().describe("The high temperature for the day (e.g., '32°C')."),
-    low: z.string().describe("The low temperature for the day (e.g., '22°C')."),
+    low: zstring().describe("The low temperature for the day (e.g., '22°C')."),
 });
 
 const GetWeatherInfoOutputSchema = z.object({
@@ -91,13 +91,8 @@ const getCurrentWeather = ai.defineTool(
         const timeZone = forecastData.city?.timezone_name || 'UTC';
         
         const currentDateTime = new Intl.DateTimeFormat('en-US', {
-            weekday: 'long',
-            year: 'numeric',
-            month: 'long',
-            day: 'numeric',
-            hour: 'numeric',
-            minute: '2-digit',
-            hour12: true,
+            dateStyle: 'long',
+            timeStyle: 'short',
             timeZone,
         }).format(new Date());
 
@@ -115,7 +110,6 @@ const getCurrentWeather = ai.defineTool(
         // DAILY FORECAST
         const dailyData = forecastData.list.reduce((acc: any, item: any) => {
             const itemDate = new Date(item.dt * 1000);
-            
             const formatter = new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' });
             const dayKey = formatter.format(itemDate);
             
