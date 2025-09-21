@@ -58,7 +58,7 @@ const getCurrentWeather = ai.defineTool(
     async ({ latitude, longitude, city }) => {
         const apiKey = process.env.RAPIDAPI_WEATHER_KEY;
         if (!apiKey) {
-            throw new Error('RapidAPI Weather Key is not configured.');
+            throw new Error('RapidAPI Weather Key is not configured. Please add it to your .env file.');
         }
 
         const options = {
@@ -76,8 +76,9 @@ const getCurrentWeather = ai.defineTool(
             weatherUrl = `https://open-weather13.p.rapidapi.com/latlon/${latitude}/${longitude}?lang=EN`;
             forecastUrl = `https://open-weather13.p.rapidapi.com/fivedaysforecast/${latitude}/${longitude}?lang=EN`;
         } else if (city) {
-            weatherUrl = `https://open-weather13.p.rapidapi.com/city/${city}?lang=EN`;
-            forecastUrl = `https://open-weather13.p.rapidapi.com/fivedaysforecast/${city}?lang=EN`;
+            const encodedCity = encodeURIComponent(city);
+            weatherUrl = `https://open-weather13.p.rapidapi.com/city/${encodedCity}?lang=EN`;
+            forecastUrl = `https://open-weather13.p.rapidapi.com/fivedaysforecast/${encodedCity}?lang=EN`;
         } else {
             throw new Error('Either latitude/longitude or a city must be provided.');
         }
@@ -87,6 +88,9 @@ const getCurrentWeather = ai.defineTool(
              fetch(forecastUrl, options)
         ]);
 
+        if (currentWeatherResponse.status === 403 || forecastResponse.status === 403) {
+            throw new Error("Invalid RapidAPI Weather Key. Please check your .env file.");
+        }
         if (!currentWeatherResponse.ok) {
             console.error("Raw current weather response error:", await currentWeatherResponse.text());
             throw new Error(`Current weather API request failed with status ${currentWeatherResponse.status}`);
@@ -222,5 +226,3 @@ const getWeatherInfoFlow = ai.defineFlow(
     return output;
   }
 );
-
-    

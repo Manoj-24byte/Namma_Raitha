@@ -39,6 +39,7 @@ export function WeatherWidget() {
     useEffect(() => {
         const fetchWeather = (params: { latitude: number; longitude: number } | { city: string }) => {
             setIsLoading(true);
+            setError(null);
             getWeatherInfoAction(params)
                 .then(response => {
                     if (response.success && response.data) {
@@ -57,7 +58,7 @@ export function WeatherWidget() {
         };
 
         if (!navigator.geolocation) {
-            setError('Geolocation is not supported. Showing weather for default location.');
+            setError('Geolocation is not supported. Showing weather for Mysore.');
             fetchWeather({ city: 'Mysore' }); // Fallback to city
             return;
         }
@@ -68,7 +69,7 @@ export function WeatherWidget() {
                 fetchWeather({ latitude, longitude });
             },
             () => {
-                setError('Location access denied. Showing weather for default location.');
+                setError('Location access denied. Showing weather for Mysore.');
                 fetchWeather({ city: 'Mysore' }); // Fallback to city on denial
             }
         );
@@ -173,5 +174,3 @@ export function WeatherWidget() {
         </div>
     );
 }
-
-    
