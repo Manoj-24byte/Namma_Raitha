@@ -39,8 +39,10 @@ export function WeatherWidget() {
     const [currentDateTime, setCurrentDateTime] = useState('');
 
     useEffect(() => {
-        // Set current time client-side to ensure accuracy
-        setCurrentDateTime(format(new Date(), "eeee, MMMM d, h:mm a"));
+        // Set current time client-side to ensure accuracy and update it every second
+        const timer = setInterval(() => {
+             setCurrentDateTime(format(new Date(), "eeee, MMMM d, h:mm a"));
+        }, 1000);
         
         const fetchWeather = (params: { latitude: number; longitude: number } | { city: string }) => {
             setIsLoading(true);
@@ -65,19 +67,20 @@ export function WeatherWidget() {
         if (!navigator.geolocation) {
             setError('Geolocation is not supported. Showing weather for Mysore.');
             fetchWeather({ city: 'Mysore' }); // Fallback to city
-            return;
+        } else {
+            navigator.geolocation.getCurrentPosition(
+                (position) => {
+                    const { latitude, longitude } = position.coords;
+                    fetchWeather({ latitude, longitude });
+                },
+                () => {
+                    setError('Location access denied. Showing weather for Mysore.');
+                    fetchWeather({ city: 'Mysore' }); // Fallback to city on denial
+                }
+            );
         }
-
-        navigator.geolocation.getCurrentPosition(
-            (position) => {
-                const { latitude, longitude } = position.coords;
-                fetchWeather({ latitude, longitude });
-            },
-            () => {
-                setError('Location access denied. Showing weather for Mysore.');
-                fetchWeather({ city: 'Mysore' }); // Fallback to city on denial
-            }
-        );
+        
+        return () => clearInterval(timer);
     }, []);
 
     if (isLoading) {
