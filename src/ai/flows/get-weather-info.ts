@@ -195,20 +195,6 @@ export async function getWeatherInfo(input: GetWeatherInfoInput): Promise<GetWea
     return getWeatherInfoFlow(input);
 }
 
-const prompt = ai.definePrompt({
-  name: 'getWeatherInfoPrompt',
-  tools: [getCurrentWeather],
-  input: {schema: GetWeatherInfoInputSchema},
-  output: {schema: GetWeatherInfoOutputSchema},
-  prompt: `You are a helpful weather and agriculture assistant. 
-  
-  First, get the weather forecast for the user's location by calling the 'getCurrentWeather' tool with the provided latitude/longitude or city.
-  
-  Then, using the weather data returned from the tool, provide a relevant, crop-specific farming tip. For example, if it is going to rain, suggest preparing for drainage. If it is sunny, suggest irrigation schedules.
-  
-  Finally, combine the weather data from the tool with your generated farming tip into a single response. Ensure all fields from the output schema are present.
-  `,
-});
 
 const getWeatherInfoFlow = ai.defineFlow(
   {
@@ -216,13 +202,34 @@ const getWeatherInfoFlow = ai.defineFlow(
     inputSchema: GetWeatherInfoInputSchema,
     outputSchema: GetWeatherInfoOutputSchema,
   },
-  async input => {
-    const {output} = await prompt(input);
-    
-    if (!output) {
-      throw new Error("Failed to get weather information from the AI model.");
+  async (input) => {
+    // 1. Call the tool directly to get structured weather data.
+    const weatherData = await getCurrentWeather(input);
+
+    if (!weatherData) {
+      throw new Error('Failed to retrieve weather data from the external API.');
     }
-    
-    return output;
+
+    // 2. Use a simple generate call to create the farming tip.
+    const { text: farmingTip } = await ai.generate({
+      prompt: `Based on the following weather data, provide a relevant, short, crop-specific farming tip for a farmer in India. Keep it to 1-2 sentences.
+      
+      Weather Data:
+      - Current Condition: ${weatherData.current.condition}
+      - Temperature: ${weatherData.current.temp}
+      - Humidity: ${weatherData.current.humidity}
+      - Forecast: ${weatherData.dailyForecast.map(d => `${d.day}: ${d.condition}`).join(', ')}`,
+      output: { format: 'text' },
+    });
+
+    if (!farmingTip) {
+      throw new Error('Failed to generate a farming tip from the AI model.');
+    }
+
+    // 3. Combine the data from the tool and the generated tip and return it.
+    return {
+      ...weatherData,
+      farmingTip: farmingTip,
+    };
   }
 );
