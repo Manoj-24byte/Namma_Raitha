@@ -130,9 +130,9 @@ export async function getWeatherInfoAction(input: GetWeatherInfoInput) {
     try {
         const result = await getWeatherInfo(input);
         return { success: true, data: result };
-    } catch (error) {
+    } catch (error: any) {
         console.error('Error getting weather info:', error);
-        return { success: false, error: 'Failed to get weather info.' };
+        return { success: false, error: error.message || 'Failed to get weather info.' };
     }
 }
 
