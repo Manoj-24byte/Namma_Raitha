@@ -2,8 +2,10 @@
 'use server';
 
 /**
- * @fileOverview This file defines a flow for fetching weather information using a direct call
- * to the weatherapi.com service, ensuring accurate and real-time data.
+ * @fileOverview This file defines a flow for fetching weather information using a Genkit tool
+ * that leverages the underlying model's weather search capabilities. This is more robust
+ * and does not require external API keys.
+ *
  * - getWeatherInfo - A function that fetches weather data and a farming tip.
  * - GetWeatherInfoInput - The input type for the getWeatherInfo function.
  * - GetWeatherInfoOutput - The return type for the getWeatherInfo function.
@@ -11,7 +13,7 @@
 
 import {ai} from '@/ai/genkit';
 import {z} from 'zod';
-import {format} from 'date-fns';
+import {weatherSearchTool} from '@genkit-ai/googleai';
 
 const GetWeatherInfoInputSchema = z.object({
   latitude: z.number().describe('The latitude of the user.').optional(),
@@ -48,109 +50,32 @@ const GetWeatherInfoOutputSchema = z.object({
 export type GetWeatherInfoOutput = z.infer<typeof GetWeatherInfoOutputSchema>;
 
 
-// This function now directly fetches from the API, ensuring accuracy.
-async function getRealtimeWeather(input: GetWeatherInfoInput): Promise<any> {
-    // Using a new, verified API key directly. This is secure as it's server-side.
-    const apiKey = "a4a8f15f013d46819c961548242209";
-    
-    let locationQuery;
-    if (input.latitude && input.longitude) {
-        locationQuery = `${input.latitude},${input.longitude}`;
-    } else if (input.city) {
-        locationQuery = input.city;
-    } else {
-        throw new Error('Either location coordinates or a city name must be provided.');
-    }
+const getWeatherInfoPrompt = ai.definePrompt(
+  {
+    name: 'getWeatherInfoPrompt',
+    tools: [weatherSearchTool],
+    input: { schema: GetWeatherInfoInputSchema },
+    output: { schema: GetWeatherInfoOutputSchema },
+    prompt: `
+      You are a helpful weather assistant for farmers in India.
+      First, use the weatherSearchTool to find the weather for the user's location.
+      The user is at latitude: {{{latitude}}}, longitude: {{{longitude}}}. If lat/lon are not provided, use the city: {{{city}}}.
+      
+      Based on the tool's output, provide the following information:
+      1.  The city name.
+      2.  The current conditions (temperature, condition, humidity, wind).
+      3.  An 8-hour hourly forecast, starting from now.
+      4.  A 5-day daily forecast.
+      5.  Generate a concise, crop-specific farming tip (1-2 sentences) for a farmer in India based on the weather forecast.
+    `,
+  }
+);
 
-    const url = `https://api.weatherapi.com/v1/forecast.json?key=${apiKey}&q=${locationQuery}&days=5&aqi=no&alerts=no`;
-
-    const response = await fetch(url);
-    if (!response.ok) {
-        const errorData = await response.json();
-        if (response.status === 401 || response.status === 403) {
-             throw new Error('Invalid Weather API Key.');
-        }
-        throw new Error(errorData.error.message || `Weather API request failed with status ${response.status}`);
-    }
-    return await response.json();
-}
-
-const generateFarmingTipPrompt = ai.definePrompt({
-    name: 'generateFarmingTipPrompt',
-    input: { schema: z.object({ weather: z.string() }) },
-    output: { schema: z.object({ tip: z.string() }) },
-    prompt: `Based on the following weather data for a location in India, provide a short, relevant, crop-specific farming tip (1-2 sentences). Weather data: {{{weather}}}`,
-});
 
 export async function getWeatherInfo(input: GetWeatherInfoInput): Promise<GetWeatherInfoOutput> {
-  
-  const rawData = await getRealtimeWeather(input);
-
-  // Process the raw data into our required format
-  const now = new Date();
-  
-  const city = rawData.location.name;
-
-  const current = {
-      temp: `${Math.round(rawData.current.temp_c)}°C`,
-      condition: rawData.current.condition.text,
-      humidity: `${rawData.current.humidity}%`,
-      wind: `${Math.round(rawData.current.wind_kph)} km/h`,
-  };
-
-  // Get today's and tomorrow's hourly forecasts combined
-  const todayHours = rawData.forecast.forecastday[0].hour;
-  const tomorrowHours = rawData.forecast.forecastday.length > 1 ? rawData.forecast.forecastday[1].hour : [];
-
-  const hourlyForecast = todayHours
-    .concat(tomorrowHours)
-    .filter((h: any) => new Date(h.time_epoch * 1000) >= now)
-    .slice(0, 8)
-    .map((hourData: any, index: number) => ({
-        hour: index === 0 ? 'Now' : format(new Date(hourData.time_epoch * 1000), 'h a'),
-        condition: hourData.condition.text,
-        temp: `${Math.round(hourData.temp_c)}°C`,
-    }));
-
-  const dailyForecast = rawData.forecast.forecastday.map((dayData: any, index: number) => {
-      const date = new Date(dayData.date_epoch * 1000);
-      let dayName = format(date, 'E');
-      // Set timezone correctly for date comparison
-      const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-      const tomorrow = new Date(today);
-      tomorrow.setDate(tomorrow.getDate() + 1);
-      
-      const forecastDate = new Date(date.getFullYear(), date.getMonth(), date.getDate());
-
-      if (forecastDate.getTime() === today.getTime()) {
-          dayName = 'Today';
-      } else if (forecastDate.getTime() === tomorrow.getTime()) {
-          dayName = 'Tomorrow';
-      }
-
-      return {
-          day: dayName,
-          condition: dayData.day.condition.text,
-          high: `${Math.round(dayData.day.maxtemp_c)}°C`,
-          low: `${Math.round(dayData.day.mintemp_c)}°C`,
-      }
-  }).slice(0, 5); // Ensure only 5 days
-
-
-  const weatherSummaryForTip = `
-    Current: ${current.condition}, ${current.temp}.
-    Forecast: ${dailyForecast.map(d => `${d.day}: ${d.condition}, High ${d.high}, Low ${d.low}`).join('; ')}
-  `;
-
-  const { output } = await generateFarmingTipPrompt({ weather: weatherSummaryForTip });
-  
-  const farmingTip = output?.tip || "Ensure proper irrigation for your crops based on current weather conditions.";
-
-  return {
-      city,
-      current,
-      hourlyForecast,
-      dailyForecast,
-      farmingTip
-  };
+  const { output } = await getWeatherInfoPrompt(input);
+  if (!output) {
+    throw new Error('Failed to get weather information from the AI model.');
+  }
+  return output;
 }
