@@ -54,6 +54,7 @@ export function WeatherWidget() {
 
                     if (response.success && response.data) {
                         setWeatherData(response.data);
+                        setError(null);
                     } else {
                         setError(response.error || 'Failed to fetch weather data.');
                     }
@@ -168,5 +169,3 @@ export function WeatherWidget() {
         </div>
     );
 }
-
-    

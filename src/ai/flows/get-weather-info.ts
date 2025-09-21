@@ -77,23 +77,19 @@ const getCurrentWeather = ai.defineTool(
         ]);
 
         if (!currentWeatherResponse.ok) {
-            console.log("Raw current weather response error:", await currentWeatherResponse.text());
+            console.error("Raw current weather response error:", await currentWeatherResponse.text());
             throw new Error(`Current weather API request failed with status ${currentWeatherResponse.status}`);
         }
          if (!forecastResponse.ok) {
-            console.log("Raw forecast response error:", await forecastResponse.text());
+            console.error("Raw forecast response error:", await forecastResponse.text());
             throw new Error(`Forecast API request failed with status ${forecastResponse.status}`);
         }
         
         const currentData = await currentWeatherResponse.json();
         const forecastData = await forecastResponse.json();
         
-        // The API returns timezone as a string like "Asia/Kolkata" or just an offset in seconds.
-        // Prefer the name for Intl.DateTimeFormat
         const timeZone = forecastData.city?.timezone_name || 'UTC';
         
-        const currentLocalDate = new Date();
-
         const currentDateTime = new Intl.DateTimeFormat('en-US', {
             weekday: 'long',
             year: 'numeric',
@@ -103,7 +99,7 @@ const getCurrentWeather = ai.defineTool(
             minute: '2-digit',
             hour12: true,
             timeZone,
-        }).format(currentLocalDate);
+        }).format(new Date());
 
         
         // HOURLY FORECAST
@@ -116,11 +112,10 @@ const getCurrentWeather = ai.defineTool(
             };
         });
 
-        // DAILY FORECAST - DEFINITIVE FIX
+        // DAILY FORECAST
         const dailyData = forecastData.list.reduce((acc: any, item: any) => {
             const itemDate = new Date(item.dt * 1000);
             
-            // Generate a 'YYYY-MM-DD' key for the local timezone of the forecast
             const formatter = new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' });
             const dayKey = formatter.format(itemDate);
             
@@ -128,7 +123,7 @@ const getCurrentWeather = ai.defineTool(
                 acc[dayKey] = {
                     temps: [],
                     conditions: {},
-                    dateObj: itemDate, // Store the first date object for this day
+                    dateObj: itemDate, 
                 };
             }
             acc[dayKey].temps.push(item.main.temp);
@@ -144,8 +139,7 @@ const getCurrentWeather = ai.defineTool(
         tomorrow.setDate(tomorrow.getDate() + 1);
         const tomorrowKey = new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(tomorrow);
 
-
-        const dailyForecast = Object.keys(dailyData).slice(0, 5).map(dayKey => {
+        const dailyForecast = Object.keys(dailyData).sort().slice(0, 5).map(dayKey => {
             const { dateObj, temps, conditions } = dailyData[dayKey];
             
             let dayName: string;
@@ -179,7 +173,7 @@ const getCurrentWeather = ai.defineTool(
             },
             hourlyForecast: [
                 { hour: 'Now', condition: currentData.weather[0]?.main || 'Cloudy', temp: `${Math.round(currentData.main.temp)}°C` },
-                ...hourlyForecast.slice(1,8) // Use slice(1,8) to get next 7 hours
+                ...hourlyForecast.slice(1,8)
             ],
             dailyForecast,
         };
