@@ -107,7 +107,7 @@ export function WeatherWidget() {
         <div className="p-4 flex flex-col h-full max-h-[80vh]">
              <CardHeader className="p-0 pb-2">
                 <CardTitle className="text-lg">Weather in {city}</CardTitle>
-                <p className="text-sm text-muted-foreground">{format(new Date(), "eeee, MMMM d, h:mm a")}</p>
+                <p className="text-sm text-muted-foreground">{format(new Date(), "eeee, MMMM d, yyyy")}</p>
             </CardHeader>
             {error && <p className="text-xs text-amber-600 mb-2">{error}</p>}
             <div className="flex-1 overflow-auto pr-2">

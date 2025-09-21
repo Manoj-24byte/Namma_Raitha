@@ -156,3 +156,4 @@ export async function getWeatherInfo(input: GetWeatherInfoInput): Promise<GetWea
       farmingTip
   };
 }
+
