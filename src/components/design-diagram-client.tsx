@@ -9,63 +9,68 @@ export function DesignDiagramClient() {
     <div className="space-y-6">
       <Card>
         <CardHeader>
-          <CardTitle className="text-2xl font-headline">Low-Level System Design</CardTitle>
+          <CardTitle className="text-2xl font-headline">Low-Level Design (LLD): AI Diagnosis Flow</CardTitle>
           <CardDescription>
-            A visual overview of the Namma Raitha application architecture, showing the interaction between the frontend, backend, and AI layers.
+            This diagram illustrates the step-by-step process the system follows when a user submits an image for plant disease diagnosis.
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <div className="relative w-full aspect-video border rounded-lg overflow-hidden bg-muted">
+          <div className="relative w-full aspect-video border rounded-lg overflow-hidden bg-white p-8">
             <Image
-              src="https://picsum.photos/seed/archdiagram/1280/720"
-              alt="A diagram showing the low-level system design of the Namma Raitha application."
+              src="https://storage.googleapis.com/gen-studio-dev-prod-0a8a65b3/78a0a9e7-57ad-4560-a292-62a265ae7a08/documents/assets/agriassist-lld.png"
+              alt="A flowchart of the AI Diagnosis Low-Level Design"
               fill
-              className="object-contain p-4"
-              data-ai-hint="system architecture diagram"
+              className="object-contain"
+              data-ai-hint="flowchart diagram"
             />
           </div>
         </CardContent>
       </Card>
       
-      <div className="grid md:grid-cols-3 gap-6 text-sm">
-          <Card>
-            <CardHeader>
-                <CardTitle>1. Frontend Layer</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-2">
-                <p>Built with <strong>Next.js and React</strong> using the App Router.</p>
-                <ul className="list-disc pl-5 text-muted-foreground">
-                    <li>Primarily uses Server Components for fast initial loads.</li>
-                    <li>UI built with <strong>ShadCN components</strong> and styled with <strong>Tailwind CSS</strong>.</li>
-                    <li>Global state is managed via React Context (Auth, Language, etc.).</li>
+      <div className="space-y-4">
+          <h3 className="text-xl font-semibold">Process Breakdown</h3>
+          <ol className="list-decimal list-inside space-y-4 text-muted-foreground">
+            <li>
+                <strong>Image Validator:</strong>
+                <ul className="list-disc pl-8 mt-1 text-sm">
+                    <li>Ensures the user's input image is in a valid format (e.g., PNG, JPG) and not corrupted.</li>
+                    <li>Converts the image file into a Base64-encoded Data URI. This standardizes the input for the AI model.</li>
+                    <li>Prevents invalid or empty data from entering the AI pipeline.</li>
                 </ul>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader>
-                <CardTitle>2. Backend & Data Layer</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-2">
-                <p>A serverless backend powered by <strong>Firebase</strong>.</p>
-                <ul className="list-disc pl-5 text-muted-foreground">
-                    <li><strong>Firestore:</strong> NoSQL database for all dynamic data (users, contracts, posts).</li>
-                    <li><strong>Server Actions:</strong> Secure server-side functions in Next.js that handle all business logic, eliminating the need for separate API endpoints.</li>
+            </li>
+            <li>
+                <strong>Feature Extractor & AI Model:</strong>
+                <ul className="list-disc pl-8 mt-1 text-sm">
+                    <li>A multi-modal Genkit flow receives the image data.</li>
+                    <li>The underlying AI model (e.g., Gemini) processes the image, extracting visual features like leaf spots, discoloration, and wilting patterns.</li>
+                    <li>The model is prompted to act as an expert botanist and references its knowledge of the PlantVillage dataset to identify the most likely disease.</li>
                 </ul>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader>
-                <CardTitle>3. Generative AI Layer</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-2">
-                <p>Orchestrated with <strong>Genkit</strong> to call Google's AI models.</p>
-                 <ul className="list-disc pl-5 text-muted-foreground">
-                    <li><strong>AI Flows:</strong> Self-contained, server-side functions for specific tasks (e.g., diagnosis, remedy generation).</li>
-                    <li><strong>Structured I/O:</strong> Uses Zod schemas to ensure predictable JSON data from the AI.</li>
-                    <li><strong>Flow Chaining:</strong> Automatically links flows, like passing a diagnosis result to the remedy generator.</li>
+            </li>
+             <li>
+                <strong>Prediction Analyzer:</strong>
+                <ul className="list-disc pl-8 mt-1 text-sm">
+                    <li>The AI model's raw output is analyzed and structured into a clean JSON object.</li>
+                    <li>This step extracts key information: the disease name, a summary of observed symptoms, and a confidence score for the prediction.</li>
+                    <li>This structured data is then passed to the next stage in the chain.</li>
                 </ul>
-            </CardContent>
-          </Card>
+            </li>
+             <li>
+                <strong>Remedy Generator:</strong>
+                <ul className="list-disc pl-8 mt-1 text-sm">
+                    <li>A second AI flow is automatically triggered, receiving the diagnosis data from the previous step.</li>
+                    <li>This model is prompted to act as an agronomist, using the disease name to generate a comprehensive action plan.</li>
+                    <li>It outputs another structured JSON object containing remedies, prevention tips, and fertilizer recommendations.</li>
+                </ul>
+            </li>
+             <li>
+                <strong>Result Visualization:</strong>
+                <ul className="list-disc pl-8 mt-1 text-sm">
+                    <li>The final structured data from both AI flows is sent to the frontend.</li>
+                    <li>The data is rendered in a user-friendly, interactive UI card (`RemedyDisplay` component).</li>
+                    <li>The accordion-style layout clearly separates the diagnosis, remedies, prevention, and other recommendations, making the information easy for the farmer to understand and act upon.</li>
+                </ul>
+            </li>
+          </ol>
       </div>
 
     </div>
