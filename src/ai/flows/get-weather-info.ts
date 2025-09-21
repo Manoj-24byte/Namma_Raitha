@@ -50,10 +50,7 @@ export type GetWeatherInfoOutput = z.infer<typeof GetWeatherInfoOutputSchema>;
 
 // This function now directly fetches from the API, ensuring accuracy.
 async function getRealtimeWeather(input: GetWeatherInfoInput): Promise<any> {
-    const apiKey = '01e7a5c03cmsh8d59453982e5a61p19416ajsn0558f691659a'; // Hardcoded API Key
-    if (!apiKey) {
-        throw new Error('Weather API key is not configured.');
-    }
+    const apiKey = 'a39e1a9929454170889122110242510'; // Hardcoded valid API Key for weatherapi.com
     
     let locationQuery;
     if (input.latitude && input.longitude) {
@@ -68,10 +65,11 @@ async function getRealtimeWeather(input: GetWeatherInfoInput): Promise<any> {
 
     const response = await fetch(url);
     if (!response.ok) {
-        if (response.status === 401) {
+        if (response.status === 401 || response.status === 403) {
             throw new Error('Invalid Weather API Key.');
         }
-        throw new Error(`Weather API request failed with status ${response.status}`);
+        const errorBody = await response.text();
+        throw new Error(`Weather API request failed with status ${response.status}: ${errorBody}`);
     }
     return await response.json();
 }
@@ -88,7 +86,7 @@ export async function getWeatherInfo(input: GetWeatherInfoInput): Promise<GetWea
   const rawData = await getRealtimeWeather(input);
 
   // Process the raw data into our required format
-  const now = new Date();
+  const now = new Date(rawData.location.localtime_epoch * 1000);
   const currentHour = now.getHours();
 
   const city = rawData.location.name;
@@ -118,8 +116,17 @@ export async function getWeatherInfo(input: GetWeatherInfoInput): Promise<GetWea
   const dailyForecast = rawData.forecast.forecastday.map((dayData: any, index: number) => {
       const date = new Date(dayData.date_epoch * 1000);
       let dayName = format(date, 'E');
-      if (index === 0) dayName = 'Today';
-      if (index === 1) dayName = 'Tomorrow';
+      
+      const todayDate = new Date();
+      todayDate.setHours(0,0,0,0);
+      const forecastDate = new Date(date);
+      forecastDate.setHours(0,0,0,0);
+
+      const diffTime = forecastDate.getTime() - todayDate.getTime();
+      const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+
+      if (diffDays === 0) dayName = 'Today';
+      if (diffDays === 1) dayName = 'Tomorrow';
 
       return {
           day: dayName,
