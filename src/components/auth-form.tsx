@@ -17,6 +17,8 @@ import { Skeleton } from './ui/skeleton';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/context/auth-context';
 import { addUser, findUserByAadhaar, findUserByEmail, findUserByPhone } from '@/lib/users-db';
+import { auth } from '@/lib/firebase';
+import { createUserWithEmailAndPassword, sendPasswordResetEmail, signInWithEmailAndPassword } from 'firebase/auth';
 
 
 const farmerRegisterSchema = z.object({
@@ -81,7 +83,7 @@ const CompanyLoginForm = ({ onSubmit, isSubmitting, T }) => {
         defaultValues: { email: '', password: '' },
     });
     
-    const handleForgotPassword = () => {
+    const handleForgotPassword = async () => {
         const email = form.getValues("email");
         if (!email) {
             toast({
@@ -91,11 +93,19 @@ const CompanyLoginForm = ({ onSubmit, isSubmitting, T }) => {
             });
             return;
         }
-        // Here you would typically trigger a Firebase password reset email
-        toast({
-            title: "Password Reset",
-            description: `If an account exists for ${email}, a password reset link has been sent.`,
-        });
+        try {
+            await sendPasswordResetEmail(auth, email);
+            toast({
+                title: "Password Reset Email Sent",
+                description: `If an account exists for ${email}, a password reset link has been sent. Please check your inbox.`,
+            });
+        } catch (error: any) {
+             toast({
+                variant: 'destructive',
+                title: "Password Reset Failed",
+                description: "Could not send password reset email. Please try again.",
+            });
+        }
     }
 
     return (
@@ -261,16 +271,25 @@ export function AuthForm() {
             return;
         }
         
-        // Don't store confirmPassword
-        const { confirmPassword, ...companyData } = data;
+        // 1. Create user in Firebase Auth
+        const userCredential = await createUserWithEmailAndPassword(auth, data.email, data.password);
+        const authUser = userCredential.user;
 
-        await addUser({ ...companyData, role: 'company', name: data.companyName });
+        // 2. Create user document in Firestore, linking to the auth UID
+        const { confirmPassword, password, ...companyData } = data;
+        await addUser({ 
+            id: authUser.uid,
+            ...companyData, 
+            role: 'company', 
+            name: data.companyName 
+        });
+
         toast({ title: T.regSuccess, description: T.regSuccessDesc });
         setAuthMode('login');
 
-    } catch (error) {
+    } catch (error: any) {
         console.error("Error adding document: ", error);
-        toast({ variant: 'destructive', title: T.error, description: T.errorCouldNotRegister });
+        toast({ variant: 'destructive', title: T.error, description: error.message || T.errorCouldNotRegister });
     } finally {
         setIsSubmitting(false);
     }
@@ -279,21 +298,26 @@ export function AuthForm() {
   const handleCompanyLogin = async (data: CompanyLoginData) => {
      setIsSubmitting(true);
     try {
-        const user = await findUserByEmail(data.email);
+        // 1. Sign in with Firebase Auth
+        const userCredential = await signInWithEmailAndPassword(auth, data.email, data.password);
+        const authUser = userCredential.user;
 
-        if (!user || user.role !== 'company' || user.password !== data.password) {
+        // 2. Fetch user profile from Firestore
+        const userProfile = await findUserByEmail(data.email);
+        
+        if (!userProfile || userProfile.role !== 'company') {
             toast({ variant: 'destructive', title: T.login, description: T.errorInvalidCreds });
             setIsSubmitting(false);
             return;
         }
         
-        login(user as any);
+        login(userProfile as any);
         toast({ title: T.loginSuccess, description: T.loginSuccessDesc });
         router.push('/home');
 
-    } catch (error) {
+    } catch (error: any) {
         console.error("Error logging in: ", error);
-        toast({ variant: 'destructive', title: T.error, description: T.errorUnexpected });
+        toast({ variant: 'destructive', title: T.error, description: error.message || T.errorInvalidCreds });
     } finally {
         setIsSubmitting(false);
     }

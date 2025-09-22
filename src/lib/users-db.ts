@@ -63,7 +63,8 @@ export const findUserByAadhaar = async (aadhaarNumber: string): Promise<User | n
 }
 
 export const findUserByEmail = async (email: string): Promise<User | null> => {
-    const q = query(usersCollection, where('email', '==', email));
+    // Firebase queries are case-sensitive. It's good practice to store and query emails in a consistent case.
+    const q = query(usersCollection, where('email', '==', email.toLowerCase()));
     const snapshot = await getDocs(q);
     if (snapshot.empty) {
         return null;
@@ -72,16 +73,32 @@ export const findUserByEmail = async (email: string): Promise<User | null> => {
     return { id: userDoc.id, ...userDoc.data() } as User;
 }
 
-export const addUser = async (userData: Omit<User, 'id'>): Promise<User> => {
-    const docRef = await addDoc(usersCollection, userData);
-    return { id: docRef.id, ...userData } as User;
+export const addUser = async (userData: Omit<User, 'id'> & { id?: string }): Promise<User> => {
+    if (userData.id) {
+        // If an ID is provided (from Firebase Auth), use it to set the document ID
+        const userRef = doc(firestore, 'users', userData.id);
+        const { id, ...dataToSet } = userData;
+        if (dataToSet.email) {
+            (dataToSet as any).email = (dataToSet.email as string).toLowerCase();
+        }
+        await setDoc(userRef, dataToSet);
+        return { id: userData.id, ...dataToSet } as User;
+    } else {
+        // Otherwise, let Firestore generate the ID
+        const docRef = await addDoc(usersCollection, userData);
+        return { id: docRef.id, ...userData } as User;
+    }
 }
 
 export const updateUserInDb = async (userId: string, userData: Partial<User>): Promise<User> => {
     const userRef = doc(firestore, 'users', userId);
     await updateDoc(userRef, userData);
     const updatedDoc = await getDoc(userRef);
-    return { id: updatedDoc.id, ...updatedDoc.data() } as User;
+    const data = updatedDoc.data();
+    if (!data) {
+        throw new Error("User not found after update.");
+    }
+    return { id: updatedDoc.id, ...data } as User;
 };
 
 export const deleteUserFromDb = async (userId: string): Promise<void> => {
