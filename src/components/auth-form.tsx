@@ -33,6 +33,11 @@ const farmerRegisterSchema = z.object({
 const companyRegisterSchema = z.object({
   companyName: z.string().min(2, "Company name is required."),
   email: z.string().email("Please enter a valid email."),
+  password: z.string().min(6, "Password must be at least 6 characters."),
+  confirmPassword: z.string(),
+}).refine(data => data.password === data.confirmPassword, {
+    message: "Passwords don't match",
+    path: ["confirmPassword"],
 });
 
 const farmerLoginSchema = z.object({
@@ -41,6 +46,7 @@ const farmerLoginSchema = z.object({
 
 const companyLoginSchema = z.object({
   email: z.string().email("Please enter a valid email."),
+  password: z.string().min(1, "Password is required."),
 });
 
 type FarmerLoginData = z.infer<typeof farmerLoginSchema>;
@@ -71,13 +77,16 @@ const FarmerLoginForm = ({ onSubmit, isSubmitting, T }) => {
 const CompanyLoginForm = ({ onSubmit, isSubmitting, T }) => {
     const form = useForm<CompanyLoginData>({
         resolver: zodResolver(companyLoginSchema),
-        defaultValues: { email: '' },
+        defaultValues: { email: '', password: '' },
     });
     return (
         <Form {...form}>
             <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4 pt-4">
                 <FormField control={form.control} name="email" render={({ field }) => (
                     <FormItem><FormLabel>{T.email}</FormLabel><FormControl><Input type="email" {...field} /></FormControl><FormMessage /></FormItem>
+                )} />
+                <FormField control={form.control} name="password" render={({ field }) => (
+                    <FormItem><FormLabel>Password</FormLabel><FormControl><Input type="password" {...field} /></FormControl><FormMessage /></FormItem>
                 )} />
                 <Button type="submit" className="w-full mt-4" disabled={isSubmitting}>
                     {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
@@ -91,7 +100,7 @@ const CompanyLoginForm = ({ onSubmit, isSubmitting, T }) => {
 const CompanyRegisterForm = ({ onSubmit, isSubmitting, T }) => {
     const form = useForm<CompanyRegisterData>({
         resolver: zodResolver(companyRegisterSchema),
-        defaultValues: { companyName: '', email: '' },
+        defaultValues: { companyName: '', email: '', password: '', confirmPassword: '' },
     });
     return (
         <Form {...form}>
@@ -101,6 +110,12 @@ const CompanyRegisterForm = ({ onSubmit, isSubmitting, T }) => {
                 )} />
                 <FormField control={form.control} name="email" render={({ field }) => (
                     <FormItem><FormLabel>{T.email}</FormLabel><FormControl><Input type="email" {...field} /></FormControl><FormMessage /></FormItem>
+                )} />
+                <FormField control={form.control} name="password" render={({ field }) => (
+                    <FormItem><FormLabel>Password</FormLabel><FormControl><Input type="password" {...field} /></FormControl><FormMessage /></FormItem>
+                )} />
+                <FormField control={form.control} name="confirmPassword" render={({ field }) => (
+                    <FormItem><FormLabel>Confirm Password</FormLabel><FormControl><Input type="password" {...field} /></FormControl><FormMessage /></FormItem>
                 )} />
                 <Button type="submit" className="w-full mt-4" disabled={isSubmitting}>
                     {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
@@ -214,10 +229,14 @@ export function AuthForm() {
         const emailExists = await findUserByEmail(data.email);
         if (emailExists) {
             toast({ variant: 'destructive', title: T.error, description: T.errorEmailExists });
+            setIsSubmitting(false);
             return;
         }
+        
+        // Don't store confirmPassword
+        const { confirmPassword, ...companyData } = data;
 
-        await addUser({ ...data, role: 'company', name: data.companyName });
+        await addUser({ ...companyData, role: 'company', name: data.companyName });
         toast({ title: T.regSuccess, description: T.regSuccessDesc });
         setAuthMode('login');
 
@@ -234,8 +253,9 @@ export function AuthForm() {
     try {
         const user = await findUserByEmail(data.email);
 
-        if (!user || user.role !== 'company') {
+        if (!user || user.role !== 'company' || user.password !== data.password) {
             toast({ variant: 'destructive', title: T.login, description: T.errorInvalidCreds });
+            setIsSubmitting(false);
             return;
         }
         
@@ -257,6 +277,7 @@ export function AuthForm() {
         const user = await findUserByPhone(data.phoneNumber);
         if (!user || user.role !== 'farmer') {
              toast({ variant: 'destructive', title: T.login, description: T.errorNotRegistered });
+             setIsSubmitting(false);
              return;
         }
 
