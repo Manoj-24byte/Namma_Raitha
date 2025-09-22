@@ -23,6 +23,7 @@ import { useAuth } from '@/context/auth-context';
 import { Popover, PopoverContent, PopoverTrigger } from './ui/popover';
 import { WeatherWidget } from './weather-widget';
 import { Notifications } from './notifications';
+import { Skeleton } from './ui/skeleton';
 
 
 export function Header() {
@@ -86,34 +87,35 @@ export function Header() {
             )}
             <span className="sr-only">{currentUiText.openCart}</span>
           </Button>
-           <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="outline" size="icon" className="rounded-full">
-                <Avatar>
-                  <AvatarImage src={user?.avatarUrl} alt="User avatar" />
-                  {!loading && user && (
+
+          {loading ? (
+             <Skeleton className="h-10 w-10 rounded-full" />
+          ) : user ? (
+            <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                <Button variant="outline" size="icon" className="rounded-full">
+                    <Avatar>
+                    <AvatarImage src={user?.avatarUrl} alt="User avatar" />
                     <AvatarFallback>{(user.name || user.companyName)?.charAt(0)}</AvatarFallback>
-                  )}
-                </Avatar>
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuLabel>My Account</DropdownMenuLabel>
-              <DropdownMenuSeparator />
-               <DropdownMenuItem onClick={() => router.push(`/profile`)}>
-                <User className="mr-2 h-4 w-4" />
-                <span>My Profile</span>
-              </DropdownMenuItem>
-               <DropdownMenuItem onClick={handleLogout}>
-                <LogOut className="mr-2 h-4 w-4" />
-                <span>Log out</span>
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+                    </Avatar>
+                </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                <DropdownMenuLabel>My Account</DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onClick={() => router.push(`/profile`)}>
+                    <User className="mr-2 h-4 w-4" />
+                    <span>My Profile</span>
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={handleLogout}>
+                    <LogOut className="mr-2 h-4 w-4" />
+                    <span>Log out</span>
+                </DropdownMenuItem>
+                </DropdownMenuContent>
+            </DropdownMenu>
+          ) : null}
         </nav>
       </div>
     </header>
   );
 }
-
-
