@@ -52,16 +52,10 @@ export type GetWeatherInfoOutput = z.infer<typeof GetWeatherInfoOutputSchema>;
 
 // This is the main exported function that will be called by the client
 export async function getWeatherInfo(input: GetWeatherInfoInput): Promise<GetWeatherInfoOutput> {
-  const apiKey = '5a034b9d03msh2f3b92759e5192bp136453jsn0b8b51d45089';
-  const apiUrl = `https://weatherapi_com.p.rapidapi.com/forecast.json?q=${input.city}&days=5`;
+  const apiKey = process.env.WEATHER_API_KEY || '8a3637651834479998f121402242109';
+  const apiUrl = `https://api.weatherapi.com/v1/forecast.json?key=${apiKey}&q=${input.city}&days=5&aqi=no&alerts=no`;
 
-  const weatherResponse = await fetch(apiUrl, {
-    method: 'GET',
-    headers: {
-      'X-RapidAPI-Key': apiKey,
-      'X-RapidAPI-Host': 'weatherapi_com.p.rapidapi.com'
-    }
-  });
+  const weatherResponse = await fetch(apiUrl);
 
   if (!weatherResponse.ok) {
     throw new Error(`Failed to fetch weather data: ${weatherResponse.statusText}`);
@@ -70,8 +64,6 @@ export async function getWeatherInfo(input: GetWeatherInfoInput): Promise<GetWea
 
   // Process the raw API data into the required format
   const { location, current, forecast } = weatherData;
-
-  const currentHour = new Date().getHours();
 
   // Combine today's and tomorrow's hours, then filter for the next 8 sequential hours
   const allHours = [

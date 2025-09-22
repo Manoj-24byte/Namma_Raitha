@@ -37,7 +37,7 @@ export function WeatherWidget() {
     const [error, setError] = useState<string | null>(null);
 
     useEffect(() => {
-        const fetchWeather = (params: { latitude: number; longitude: number } | { city: string }) => {
+        const fetchWeather = (params: { city: string }) => {
             setIsLoading(true);
             setError(null);
             getWeatherInfoAction(params)
@@ -56,21 +56,32 @@ export function WeatherWidget() {
                     setIsLoading(false);
                 });
         };
+        
+        const getCityFromCoords = async (lat: number, lon: number) => {
+            // This uses a free, no-key-required API for reverse geocoding
+            try {
+                const response = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lon}`);
+                const data = await response.json();
+                return data.address.city || data.address.town || data.address.village;
+            } catch {
+                return 'Mysore'; // Fallback
+            }
+        }
 
-        if (typeof navigator !== 'undefined' && !navigator.geolocation) {
-            setError('Geolocation is not supported. Showing weather for Mysore.');
-            fetchWeather({ city: 'Mysore' }); // Fallback to city
-        } else if (typeof navigator !== 'undefined') {
+        if (typeof navigator !== 'undefined' && navigator.geolocation) {
             navigator.geolocation.getCurrentPosition(
-                (position) => {
-                    const { latitude, longitude } = position.coords;
-                    fetchWeather({ latitude, longitude });
+                async (position) => {
+                    const city = await getCityFromCoords(position.coords.latitude, position.coords.longitude);
+                    fetchWeather({ city });
                 },
-                () => {
+                () => { // Geolocation failed or was denied
                     setError('Location access denied. Showing weather for Mysore.');
                     fetchWeather({ city: 'Mysore' }); // Fallback to city on denial
                 }
             );
+        } else { // Geolocation not supported
+            setError('Geolocation is not supported. Showing weather for Mysore.');
+            fetchWeather({ city: 'Mysore' }); // Fallback to city
         }
     }, []);
 
