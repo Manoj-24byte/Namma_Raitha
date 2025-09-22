@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import { Leaf, ShoppingCart, Languages, Menu, LogOut, User, Sun } from 'lucide-react';
@@ -89,8 +90,8 @@ export function Header() {
             <DropdownMenuTrigger asChild>
               <Button variant="outline" size="icon" className="rounded-full">
                 <Avatar>
-                  <AvatarImage src="https://github.com/shadcn.png" alt="User avatar" />
-                  <AvatarFallback>U</AvatarFallback>
+                  <AvatarImage src={user?.avatarUrl} alt="User avatar" />
+                  <AvatarFallback>{(user?.name || user?.companyName)?.charAt(0)}</AvatarFallback>
                 </Avatar>
               </Button>
             </DropdownMenuTrigger>
@@ -112,3 +113,4 @@ export function Header() {
     </header>
   );
 }
+

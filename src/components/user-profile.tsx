@@ -2,7 +2,7 @@
 
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -10,7 +10,7 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Separator } from '@/components/ui/separator';
-import { Fingerprint, Languages, Lock, Moon, Palette, Pencil, Sun, User, Building, MapPin, Loader2 } from 'lucide-react';
+import { Fingerprint, Languages, Lock, Moon, Palette, Pencil, Sun, User, Building, MapPin, Loader2, Camera } from 'lucide-react';
 import { Switch } from './ui/switch';
 import { Label } from './ui/label';
 import { Skeleton } from './ui/skeleton';
@@ -45,6 +45,8 @@ export function UserProfile() {
     const { theme, setTheme } = useTheme();
     const { language, toggleLanguage, getUiText } = useLanguage();
     const T = getUiText();
+    const avatarInputRef = useRef<HTMLInputElement>(null);
+    const [isUploading, setIsUploading] = useState(false);
 
     const formSchema = user?.role === 'farmer' ? farmerEditSchema : companyEditSchema;
 
@@ -88,6 +90,38 @@ export function UserProfile() {
             });
         }
     }
+
+    const handleAvatarChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
+        const file = event.target.files?.[0];
+        if (!file || !user) return;
+
+        setIsUploading(true);
+
+        const reader = new FileReader();
+        reader.readAsDataURL(file);
+        reader.onload = async () => {
+            const avatarDataUri = reader.result as string;
+            const result = await updateUserAction(user.id, { avatarUrl: avatarDataUri });
+            if (result.success && result.data) {
+                updateUser(result.data);
+                toast({
+                    title: 'Avatar Updated',
+                    description: 'Your profile photo has been changed.',
+                });
+            } else {
+                 toast({
+                    variant: 'destructive',
+                    title: 'Upload Failed',
+                    description: result.error || 'Could not update your avatar.',
+                });
+            }
+            setIsUploading(false);
+        };
+         reader.onerror = () => {
+            toast({ variant: 'destructive', title: 'Error', description: 'Failed to read file.'});
+            setIsUploading(false);
+        }
+    };
 
     if (loading || !user) {
         return (
@@ -152,10 +186,29 @@ export function UserProfile() {
     <div className="space-y-8">
       {/* Profile Header */}
       <div className="flex flex-col sm:flex-row items-center gap-6">
-        <Avatar className="h-24 w-24">
-          <AvatarImage src={user.avatar} alt={user.name} />
-          <AvatarFallback>{(user.name || user.companyName)?.charAt(0)}</AvatarFallback>
-        </Avatar>
+        <div className="relative group">
+            <Avatar className="h-24 w-24">
+                <AvatarImage src={user.avatarUrl} alt={user.name} />
+                <AvatarFallback>{(user.name || user.companyName)?.charAt(0)}</AvatarFallback>
+            </Avatar>
+            <Button 
+                variant="outline"
+                size="icon"
+                className="absolute bottom-0 right-0 rounded-full opacity-0 group-hover:opacity-100 transition-opacity"
+                onClick={() => avatarInputRef.current?.click()}
+                disabled={isUploading}
+            >
+                {isUploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Camera className="h-4 w-4" />}
+            </Button>
+            <Input 
+                type="file" 
+                ref={avatarInputRef} 
+                className="hidden" 
+                accept="image/*" 
+                onChange={handleAvatarChange}
+                disabled={isUploading}
+            />
+        </div>
         <div className="text-center sm:text-left">
           <h1 className="text-3xl font-bold">{user.name || user.companyName}</h1>
           <p className="text-muted-foreground capitalize flex items-center gap-2">
