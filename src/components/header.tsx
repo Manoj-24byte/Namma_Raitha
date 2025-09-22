@@ -24,6 +24,7 @@ import { Popover, PopoverContent, PopoverTrigger } from './ui/popover';
 import { WeatherWidget } from './weather-widget';
 import { Notifications } from './notifications';
 import { Skeleton } from './ui/skeleton';
+import { useEffect, useState } from 'react';
 
 
 export function Header() {
@@ -32,6 +33,11 @@ export function Header() {
   const { user, logout, loading } = useAuth();
   const itemCount = cart.reduce((total, item) => total + item.quantity, 0);
   const router = useRouter();
+  const [isMounted, setIsMounted] = useState(false);
+
+  useEffect(() => {
+    setIsMounted(true);
+  }, []);
 
   const currentUiText = getUiText();
   
@@ -87,9 +93,9 @@ export function Header() {
             )}
             <span className="sr-only">{currentUiText.openCart}</span>
           </Button>
-
-          {loading ? (
-             <Skeleton className="h-10 w-10 rounded-full" />
+          
+          {!isMounted ? (
+            <Skeleton className="h-10 w-10 rounded-full" />
           ) : user ? (
             <DropdownMenu>
                 <DropdownMenuTrigger asChild>
