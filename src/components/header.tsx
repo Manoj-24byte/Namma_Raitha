@@ -28,7 +28,7 @@ import { Notifications } from './notifications';
 export function Header() {
   const { cart, setOpen } = useCart();
   const { toggleLanguage, isTranslating, getUiText } = useLanguage();
-  const { user, logout } = useAuth();
+  const { user, logout, loading } = useAuth();
   const itemCount = cart.reduce((total, item) => total + item.quantity, 0);
   const router = useRouter();
 
@@ -91,7 +91,9 @@ export function Header() {
               <Button variant="outline" size="icon" className="rounded-full">
                 <Avatar>
                   <AvatarImage src={user?.avatarUrl} alt="User avatar" />
-                  <AvatarFallback>{(user?.name || user?.companyName)?.charAt(0)}</AvatarFallback>
+                  {!loading && user && (
+                    <AvatarFallback>{(user.name || user.companyName)?.charAt(0)}</AvatarFallback>
+                  )}
                 </Avatar>
               </Button>
             </DropdownMenuTrigger>
@@ -113,4 +115,5 @@ export function Header() {
     </header>
   );
 }
+
 
