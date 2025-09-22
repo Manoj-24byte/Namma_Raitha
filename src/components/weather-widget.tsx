@@ -72,7 +72,7 @@ export function WeatherWidget() {
             navigator.geolocation.getCurrentPosition(
                 async (position) => {
                     const city = await getCityFromCoords(position.coords.latitude, position.coords.longitude);
-                    fetchWeather({ city });
+                    fetchWeather({ city: city || 'Mysore' }); // Ensure fallback if city is undefined
                 },
                 () => { // Geolocation failed or was denied
                     setError('Location access denied. Showing weather for Mysore.');
