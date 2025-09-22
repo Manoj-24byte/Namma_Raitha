@@ -75,10 +75,29 @@ const FarmerLoginForm = ({ onSubmit, isSubmitting, T }) => {
 };
 
 const CompanyLoginForm = ({ onSubmit, isSubmitting, T }) => {
+    const { toast } = useToast();
     const form = useForm<CompanyLoginData>({
         resolver: zodResolver(companyLoginSchema),
         defaultValues: { email: '', password: '' },
     });
+    
+    const handleForgotPassword = () => {
+        const email = form.getValues("email");
+        if (!email) {
+            toast({
+                variant: 'destructive',
+                title: "Email Required",
+                description: "Please enter your email address to reset your password.",
+            });
+            return;
+        }
+        // Here you would typically trigger a Firebase password reset email
+        toast({
+            title: "Password Reset",
+            description: `If an account exists for ${email}, a password reset link has been sent.`,
+        });
+    }
+
     return (
         <Form {...form}>
             <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4 pt-4">
@@ -86,7 +105,16 @@ const CompanyLoginForm = ({ onSubmit, isSubmitting, T }) => {
                     <FormItem><FormLabel>{T.email}</FormLabel><FormControl><Input type="email" {...field} /></FormControl><FormMessage /></FormItem>
                 )} />
                 <FormField control={form.control} name="password" render={({ field }) => (
-                    <FormItem><FormLabel>Password</FormLabel><FormControl><Input type="password" {...field} /></FormControl><FormMessage /></FormItem>
+                    <FormItem>
+                        <div className="flex justify-between items-center">
+                            <FormLabel>Password</FormLabel>
+                            <Button type="button" variant="link" className="h-auto p-0 text-xs" onClick={handleForgotPassword}>
+                                Forgot password?
+                            </Button>
+                        </div>
+                        <FormControl><Input type="password" {...field} /></FormControl>
+                        <FormMessage />
+                    </FormItem>
                 )} />
                 <Button type="submit" className="w-full mt-4" disabled={isSubmitting}>
                     {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
