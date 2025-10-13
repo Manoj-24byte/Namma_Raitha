@@ -1,5 +1,4 @@
 
-
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
@@ -16,7 +15,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { useToast } from '@/hooks/use-toast';
-import { PlusCircle, Loader2, Phone, MessageSquare, MoreVertical, Pencil, Trash2, Camera } from 'lucide-react';
+import { PlusCircle, Loader2, Phone, MessageSquare, MoreVertical, Pencil, Trash2, Camera, MapPin } from 'lucide-react';
 import { Textarea } from './ui/textarea';
 import { useAuth } from '@/context/auth-context';
 import { addListingToDb, getListings, type Listing } from '@/lib/listings-db';
@@ -331,6 +330,12 @@ export function MarketplaceClient() {
                   className="object-cover rounded-t-lg"
                   data-ai-hint={listing.dataAiHint}
                   />
+                  {listing.location && (
+                    <div className="absolute bottom-0 left-0 right-0 p-2 bg-black/50 text-white text-xs flex items-center gap-1">
+                        <MapPin className="h-3 w-3" />
+                        <span className="truncate">{listing.location}</span>
+                    </div>
+                  )}
                   {user?.id === listing.sellerId && (
                       <div className="absolute top-2 right-2">
                           <DropdownMenu>
@@ -360,11 +365,6 @@ export function MarketplaceClient() {
           </CardHeader>
           <CardContent className="flex-grow p-4 pt-0">
           <p className="text-sm text-muted-foreground line-clamp-2">{listing.description}</p>
-          {listing.location && (
-            <p className="text-xs text-muted-foreground mt-2 line-clamp-1">
-                <strong>Location:</strong> {listing.location}
-            </p>
-          )}
           <div className="mt-2 text-sm">
               <strong>{T.available}:</strong> {listing.quantityAvailable}
           </div>
@@ -519,8 +519,10 @@ export function MarketplaceClient() {
                                 Fill out the form below to sell your product in the marketplace.
                             </DialogDescription>
                         </DialogHeader>
-                        <ScrollArea className="max-h-[70vh] p-4">
-                            {renderListingForm(form, handleAddListing, 'create')}
+                        <ScrollArea className="max-h-[70vh] p-4 -mx-4">
+                            <div className="px-4">
+                              {renderListingForm(form, handleAddListing, 'create')}
+                            </div>
                         </ScrollArea>
                     </DialogContent>
                 </Dialog>
@@ -654,8 +656,10 @@ export function MarketplaceClient() {
                         Update the details for your product listing.
                     </DialogDescription>
                 </DialogHeader>
-                <ScrollArea className="max-h-[70vh] p-4">
-                  {renderListingForm(editForm, handleEditListing, 'edit')}
+                <ScrollArea className="max-h-[70vh] p-4 -mx-4">
+                   <div className="px-4">
+                     {renderListingForm(editForm, handleEditListing, 'edit')}
+                   </div>
                 </ScrollArea>
             </DialogContent>
         </Dialog>
@@ -689,3 +693,5 @@ export function MarketplaceClient() {
     </div>
   );
 }
+
+    
