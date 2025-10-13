@@ -26,6 +26,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from './ui/alert-dialog';
 import { Separator } from './ui/separator';
 import { Alert, AlertDescription, AlertTitle } from './ui/alert';
+import { ScrollArea } from './ui/scroll-area';
 
 
 const listingSchema = z.object({
@@ -426,7 +427,7 @@ export function MarketplaceClient() {
 
   const renderListingForm = (aForm: typeof form | typeof editForm, onSubmit: (data: ListingFormData) => void, formType: 'create' | 'edit') => (
      <Form {...aForm}>
-        <form onSubmit={aForm.handleSubmit(onSubmit)} className="space-y-4 py-4">
+        <form onSubmit={aForm.handleSubmit(onSubmit)} className="space-y-4">
             <FormField control={aForm.control} name="productName" render={({ field }) => (
                 <FormItem><FormLabel>Product Name</FormLabel><FormControl><Input {...field} placeholder="e.g., Fresh Tomatoes" /></FormControl><FormMessage /></FormItem>
             )} />
@@ -518,7 +519,9 @@ export function MarketplaceClient() {
                                 Fill out the form below to sell your product in the marketplace.
                             </DialogDescription>
                         </DialogHeader>
-                        {renderListingForm(form, handleAddListing, 'create')}
+                        <ScrollArea className="max-h-[70vh] p-4">
+                            {renderListingForm(form, handleAddListing, 'create')}
+                        </ScrollArea>
                     </DialogContent>
                 </Dialog>
             </div>
@@ -651,7 +654,9 @@ export function MarketplaceClient() {
                         Update the details for your product listing.
                     </DialogDescription>
                 </DialogHeader>
-                {renderListingForm(editForm, handleEditListing, 'edit')}
+                <ScrollArea className="max-h-[70vh] p-4">
+                  {renderListingForm(editForm, handleEditListing, 'edit')}
+                </ScrollArea>
             </DialogContent>
         </Dialog>
         
