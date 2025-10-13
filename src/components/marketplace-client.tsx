@@ -2,7 +2,7 @@
 
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import Image from 'next/image';
 import { Button } from './ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from './ui/card';
@@ -16,7 +16,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { useToast } from '@/hooks/use-toast';
-import { PlusCircle, Loader2, Phone, MessageSquare, MoreVertical, Pencil, Trash2 } from 'lucide-react';
+import { PlusCircle, Loader2, Phone, MessageSquare, MoreVertical, Pencil, Trash2, Camera } from 'lucide-react';
 import { Textarea } from './ui/textarea';
 import { useAuth } from '@/context/auth-context';
 import { addListingToDb, getListings, type Listing } from '@/lib/listings-db';
@@ -25,6 +25,7 @@ import { deleteListingAction, updateListingAction } from '@/app/actions';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from './ui/dropdown-menu';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from './ui/alert-dialog';
 import { Separator } from './ui/separator';
+import { Alert, AlertDescription, AlertTitle } from './ui/alert';
 
 
 const listingSchema = z.object({
@@ -34,10 +35,122 @@ const listingSchema = z.object({
     unitPrice: z.string().min(1, "Price is required"),
     description: z.string().min(10, "Description must be at least 10 characters"),
     imageURL: z.string().optional(),
+    location: z.string().optional(),
 });
 
 type ListingFormData = z.infer<typeof listingSchema>;
 
+
+const CameraCaptureDialog = ({ open, onOpenChange, onCapture, T }) => {
+    const videoRef = useRef<HTMLVideoElement>(null);
+    const [hasCameraPermission, setHasCameraPermission] = useState<boolean | null>(null);
+    const { toast } = useToast();
+
+    useEffect(() => {
+        let stream: MediaStream | null = null;
+        
+        const getCameraPermission = async () => {
+            if (!open) return;
+            
+            try {
+                stream = await navigator.mediaDevices.getUserMedia({ video: true });
+                setHasCameraPermission(true);
+                if (videoRef.current) {
+                    videoRef.current.srcObject = stream;
+                }
+            } catch (error) {
+                console.error('Error accessing camera:', error);
+                setHasCameraPermission(false);
+                toast({
+                    variant: 'destructive',
+                    title: 'Camera Access Denied',
+                    description: 'Please enable camera permissions in your browser settings to use this feature.',
+                });
+            }
+        };
+
+        getCameraPermission();
+        
+        return () => {
+            if (stream) {
+                stream.getTracks().forEach(track => track.stop());
+            }
+        }
+    }, [open, toast]);
+
+    const handleCapture = async () => {
+        if (!videoRef.current) return;
+        
+        const canvas = document.createElement('canvas');
+        canvas.width = videoRef.current.videoWidth;
+        canvas.height = videoRef.current.videoHeight;
+        const context = canvas.getContext('2d');
+        if (!context) return;
+        
+        context.drawImage(videoRef.current, 0, 0, canvas.width, canvas.height);
+        const imageDataUri = canvas.toDataURL('image/jpeg');
+
+        try {
+            const position = await new Promise<GeolocationPosition>((resolve, reject) => {
+                navigator.geolocation.getCurrentPosition(resolve, reject);
+            });
+            const { latitude, longitude } = position.coords;
+            
+            const geoResponse = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${latitude}&lon=${longitude}`);
+            const geoData = await geoResponse.json();
+            const address = geoData.address;
+            const locationString = [
+                address.village || address.suburb,
+                address.city_district || address.county,
+                address.state_district,
+                address.state,
+                address.postcode,
+                address.country
+            ].filter(Boolean).join(', ');
+            
+            onCapture(imageDataUri, locationString);
+            onOpenChange(false);
+        } catch (error) {
+             console.error("Error getting location or address:", error);
+             toast({ variant: 'destructive', title: 'Location Error', description: 'Could not retrieve location. Please ensure location services are enabled.' });
+             // Fallback to just capturing the image
+             onCapture(imageDataUri, 'Location not available');
+             onOpenChange(false);
+        }
+    };
+
+    return (
+        <Dialog open={open} onOpenChange={onOpenChange}>
+            <DialogContent className="max-w-2xl">
+                 <DialogHeader>
+                    <DialogTitle>Live Camera Capture</DialogTitle>
+                    <DialogDescription>
+                        Position the product in the frame and click capture. Location will be automatically tagged.
+                    </DialogDescription>
+                </DialogHeader>
+                <div className="relative">
+                    <video ref={videoRef} className="w-full aspect-video rounded-md bg-muted" autoPlay muted />
+                    {hasCameraPermission === false && (
+                         <Alert variant="destructive" className="mt-4">
+                            <Camera className="h-4 w-4" />
+                            <AlertTitle>Camera Access Required</AlertTitle>
+                            <AlertDescription>Please allow camera access in your browser settings to use this feature.</AlertDescription>
+                        </Alert>
+                    )}
+                </div>
+                 <DialogFooter>
+                    <DialogClose asChild>
+                        <Button type="button" variant="ghost">Close</Button>
+                    </DialogClose>
+                    <Button onClick={handleCapture} disabled={!hasCameraPermission}>
+                        <Camera className="mr-2 h-4 w-4" />
+                        Capture & Use Image
+                    </Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
+    )
+}
 
 export function MarketplaceClient() {
   const [listings, setListings] = useState<Listing[]>([]);
@@ -51,6 +164,8 @@ export function MarketplaceClient() {
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [isCameraDialogOpen, setIsCameraDialogOpen] = useState(false);
+  const [activeForm, setActiveForm] = useState<'create' | 'edit' | null>(null);
 
   // Data for dialogs
   const [selectedListing, setSelectedListing] = useState<Listing | null>(null);
@@ -71,6 +186,7 @@ export function MarketplaceClient() {
         unitPrice: '',
         description: '',
         imageURL: '',
+        location: '',
     }
   });
   
@@ -117,6 +233,7 @@ export function MarketplaceClient() {
         description: data.description,
         imageURL: data.imageURL || `https://picsum.photos/seed/${data.productName.replace(/\s+/g, '')}/600/400`,
         dataAiHint: data.productName.toLowerCase(),
+        location: data.location,
     };
 
     try {
@@ -176,6 +293,21 @@ export function MarketplaceClient() {
     }
   }
 
+  const openCameraDialog = (formType: 'create' | 'edit') => {
+      setActiveForm(formType);
+      setIsCameraDialogOpen(true);
+  }
+
+  const handleCapture = (imageDataUri: string, locationString: string) => {
+      if (activeForm === 'create') {
+          form.setValue('imageURL', imageDataUri);
+          form.setValue('location', locationString);
+      } else if (activeForm === 'edit') {
+          editForm.setValue('imageURL', imageDataUri);
+          editForm.setValue('location', locationString);
+      }
+  }
+
   const openEditDialog = (listing: Listing) => {
     setListingToEdit(listing);
     editForm.reset(listing);
@@ -226,7 +358,12 @@ export function MarketplaceClient() {
               </div>
           </CardHeader>
           <CardContent className="flex-grow p-4 pt-0">
-          <p className="text-sm text-muted-foreground">{listing.description}</p>
+          <p className="text-sm text-muted-foreground line-clamp-2">{listing.description}</p>
+          {listing.location && (
+            <p className="text-xs text-muted-foreground mt-2 line-clamp-1">
+                <strong>Location:</strong> {listing.location}
+            </p>
+          )}
           <div className="mt-2 text-sm">
               <strong>{T.available}:</strong> {listing.quantityAvailable}
           </div>
@@ -287,6 +424,75 @@ export function MarketplaceClient() {
     </div>
   )
 
+  const renderListingForm = (aForm: typeof form | typeof editForm, onSubmit: (data: ListingFormData) => void, formType: 'create' | 'edit') => (
+     <Form {...aForm}>
+        <form onSubmit={aForm.handleSubmit(onSubmit)} className="space-y-4 py-4">
+            <FormField control={aForm.control} name="productName" render={({ field }) => (
+                <FormItem><FormLabel>Product Name</FormLabel><FormControl><Input {...field} placeholder="e.g., Fresh Tomatoes" /></FormControl><FormMessage /></FormItem>
+            )} />
+            
+            <FormField control={aForm.control} name="productType" render={({ field }) => (
+                <FormItem>
+                    <FormLabel>Product Type</FormLabel>
+                    <Select onValueChange={field.onChange} defaultValue={field.value}>
+                        <FormControl><SelectTrigger><SelectValue placeholder="Select a product type" /></SelectTrigger></FormControl>
+                        <SelectContent>
+                            <SelectItem value="Crops">Crops</SelectItem>
+                            <SelectItem value="Seeds">Seeds</SelectItem>
+                            <SelectItem value="Fertilizers">Fertilizers</SelectItem>
+                            <SelectItem value="Equipment">Equipment</SelectItem>
+                        </SelectContent>
+                    </Select>
+                    <FormMessage />
+                </FormItem>
+            )} />
+
+            <div className="grid grid-cols-2 gap-4">
+                <FormField control={aForm.control} name="quantityAvailable" render={({ field }) => (
+                    <FormItem><FormLabel>Quantity</FormLabel><FormControl><Input {...field} placeholder="e.g., 50 kg" /></FormControl><FormMessage /></FormItem>
+                )} />
+                <FormField control={aForm.control} name="unitPrice" render={({ field }) => (
+                    <FormItem><FormLabel>Price</FormLabel><FormControl><Input {...field} placeholder="e.g., ₹30/kg" /></FormControl><FormMessage /></FormItem>
+                )} />
+            </div>
+            
+            <FormField control={aForm.control} name="description" render={({ field }) => (
+                <FormItem><FormLabel>Description</FormLabel><FormControl><Textarea {...field} placeholder="Describe your product..." /></FormControl><FormMessage /></FormItem>
+            )} />
+
+            <FormField control={aForm.control} name="location" render={({ field }) => (
+                <FormItem><FormLabel>Location</FormLabel><FormControl><Input {...field} placeholder="Location will be auto-filled by camera" /></FormControl><FormMessage /></FormItem>
+            )} />
+            
+            <FormItem>
+                <FormLabel>Product Image</FormLabel>
+                 <div className="flex gap-2">
+                    <FormControl className="flex-grow">
+                        <Input type="file" accept="image/*" onChange={(e) => handleImageChange(e, aForm)} />
+                    </FormControl>
+                    <Button type="button" variant="outline" onClick={() => openCameraDialog(formType)}>
+                        <Camera className="mr-2 h-4 w-4" /> Use Camera
+                    </Button>
+                 </div>
+                 {aForm.watch('imageURL') && (
+                    <div className="relative h-24 w-24 mt-2">
+                        <Image src={aForm.watch('imageURL')!} alt="Product preview" fill className="object-cover rounded-md" />
+                    </div>
+                )}
+                <FormMessage />
+            </FormItem>
+            
+            <DialogFooter>
+                <DialogClose asChild><Button type="button" variant="ghost">Cancel</Button></DialogClose>
+                <Button type="submit" disabled={aForm.formState.isSubmitting}>
+                    {aForm.formState.isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                    {formType === 'create' ? 'Create Listing' : 'Save Changes'}
+                </Button>
+            </DialogFooter>
+        </form>
+    </Form>
+  )
+
   const renderFarmerView = () => (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 items-start">
         {/* My Listings */}
@@ -312,56 +518,7 @@ export function MarketplaceClient() {
                                 Fill out the form below to sell your product in the marketplace.
                             </DialogDescription>
                         </DialogHeader>
-                        <Form {...form}>
-                            <form onSubmit={form.handleSubmit(handleAddListing)} className="space-y-4 py-4">
-                                <FormField control={form.control} name="productName" render={({ field }) => (
-                                    <FormItem><FormLabel>Product Name</FormLabel><FormControl><Input {...field} placeholder="e.g., Fresh Tomatoes" /></FormControl><FormMessage /></FormItem>
-                                )} />
-                                
-                                <FormField control={form.control} name="productType" render={({ field }) => (
-                                    <FormItem>
-                                        <FormLabel>Product Type</FormLabel>
-                                        <Select onValueChange={field.onChange} defaultValue={field.value}>
-                                            <FormControl><SelectTrigger><SelectValue placeholder="Select a product type" /></SelectTrigger></FormControl>
-                                            <SelectContent>
-                                                <SelectItem value="Crops">Crops</SelectItem>
-                                                <SelectItem value="Seeds">Seeds</SelectItem>
-                                                <SelectItem value="Fertilizers">Fertilizers</SelectItem>
-                                                <SelectItem value="Equipment">Equipment</SelectItem>
-                                            </SelectContent>
-                                        </Select>
-                                        <FormMessage />
-                                    </FormItem>
-                                )} />
-
-                                <div className="grid grid-cols-2 gap-4">
-                                    <FormField control={form.control} name="quantityAvailable" render={({ field }) => (
-                                        <FormItem><FormLabel>Quantity</FormLabel><FormControl><Input {...field} placeholder="e.g., 50 kg" /></FormControl><FormMessage /></FormItem>
-                                    )} />
-                                    <FormField control={form.control} name="unitPrice" render={({ field }) => (
-                                        <FormItem><FormLabel>Price</FormLabel><FormControl><Input {...field} placeholder="e.g., ₹30/kg" /></FormControl><FormMessage /></FormItem>
-                                    )} />
-                                </div>
-                                
-                                <FormField control={form.control} name="description" render={({ field }) => (
-                                    <FormItem><FormLabel>Description</FormLabel><FormControl><Textarea {...field} placeholder="Describe your product..." /></FormControl><FormMessage /></FormItem>
-                                )} />
-                                
-                                <FormItem>
-                                    <FormLabel>Product Image</FormLabel>
-                                    <FormControl><Input type="file" accept="image/*" onChange={(e) => handleImageChange(e, form)} /></FormControl>
-                                    <FormMessage />
-                                </FormItem>
-                                
-                                <DialogFooter>
-                                    <DialogClose asChild><Button type="button" variant="ghost">Cancel</Button></DialogClose>
-                                    <Button type="submit" disabled={form.formState.isSubmitting}>
-                                        {form.formState.isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                                        Create Listing
-                                    </Button>
-                                </DialogFooter>
-                            </form>
-                        </Form>
+                        {renderListingForm(form, handleAddListing, 'create')}
                     </DialogContent>
                 </Dialog>
             </div>
@@ -457,6 +614,12 @@ export function MarketplaceClient() {
                             <p className="font-semibold">Listing Date</p>
                             <p className="text-muted-foreground">{new Date(selectedListing.dateAdded).toLocaleDateString()}</p>
                         </div>
+                         {selectedListing.location && (
+                             <div>
+                                <p className="font-semibold">Location</p>
+                                <p className="text-muted-foreground">{selectedListing.location}</p>
+                            </div>
+                        )}
                         <div className="flex gap-4 pt-4">
                              <Button asChild className="w-full" disabled={!/^\d+$/.test(selectedListing.contactNumber)}>
                                 <a href={`tel:${selectedListing.contactNumber}`}>
@@ -488,56 +651,7 @@ export function MarketplaceClient() {
                         Update the details for your product listing.
                     </DialogDescription>
                 </DialogHeader>
-                <Form {...editForm}>
-                    <form onSubmit={editForm.handleSubmit(handleEditListing)} className="space-y-4 py-4">
-                       <FormField control={editForm.control} name="productName" render={({ field }) => (
-                            <FormItem><FormLabel>Product Name</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
-                        )} />
-                        <FormField control={editForm.control} name="productType" render={({ field }) => (
-                            <FormItem>
-                                <FormLabel>Product Type</FormLabel>
-                                <Select onValueChange={field.onChange} defaultValue={field.value}>
-                                    <FormControl><SelectTrigger><SelectValue /></SelectTrigger></FormControl>
-                                    <SelectContent>
-                                        <SelectItem value="Crops">Crops</SelectItem>
-                                        <SelectItem value="Seeds">Seeds</SelectItem>
-                                        <SelectItem value="Fertilizers">Fertilizers</SelectItem>
-                                        <SelectItem value="Equipment">Equipment</SelectItem>
-                                    </SelectContent>
-                                </Select>
-                                <FormMessage />
-                            </FormItem>
-                        )} />
-                        <div className="grid grid-cols-2 gap-4">
-                             <FormField control={editForm.control} name="quantityAvailable" render={({ field }) => (
-                                <FormItem><FormLabel>Quantity</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
-                            )} />
-                            <FormField control={editForm.control} name="unitPrice" render={({ field }) => (
-                                <FormItem><FormLabel>Price</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
-                            )} />
-                        </div>
-                        <FormField control={editForm.control} name="description" render={({ field }) => (
-                            <FormItem><FormLabel>Description</FormLabel><FormControl><Textarea {...field} /></FormControl><FormMessage /></FormItem>
-                        )} />
-                         <FormItem>
-                            <FormLabel>Product Image</FormLabel>
-                            <FormControl><Input type="file" accept="image/*" onChange={(e) => handleImageChange(e, editForm)} /></FormControl>
-                             {editForm.getValues('imageURL') && (
-                                <div className="relative h-24 w-24 mt-2">
-                                <Image src={editForm.getValues('imageURL')!} alt="Current image" fill className="object-cover rounded-md" />
-                                </div>
-                            )}
-                            <FormMessage />
-                        </FormItem>
-                        <DialogFooter>
-                            <Button type="button" variant="ghost" onClick={() => setIsEditDialogOpen(false)}>Cancel</Button>
-                            <Button type="submit" disabled={editForm.formState.isSubmitting}>
-                                {editForm.formState.isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                                Save Changes
-                            </Button>
-                        </DialogFooter>
-                    </form>
-                </Form>
+                {renderListingForm(editForm, handleEditListing, 'edit')}
             </DialogContent>
         </Dialog>
         
@@ -559,6 +673,13 @@ export function MarketplaceClient() {
                 </AlertDialogFooter>
             </AlertDialogContent>
         </AlertDialog>
+
+        <CameraCaptureDialog 
+            open={isCameraDialogOpen}
+            onOpenChange={setIsCameraDialogOpen}
+            onCapture={handleCapture}
+            T={T}
+        />
 
     </div>
   );

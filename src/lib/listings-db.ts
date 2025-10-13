@@ -1,4 +1,5 @@
 
+
 'use server';
 
 import { collection, addDoc, getDocs, query, orderBy, serverTimestamp, doc, updateDoc, deleteDoc, getDoc } from 'firebase/firestore';
@@ -17,6 +18,7 @@ export type Listing = {
     description: string;
     imageURL: string;
     dataAiHint: string;
+    location?: string;
 };
 
 const listingsCollection = collection(firestore, 'listings');
