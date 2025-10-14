@@ -22,7 +22,7 @@ export type CartItem = {
 
 interface CartContextType {
   cart: CartItem[];
-  addToCart: (item: CartItem) => void;
+  addToCart: (item: Omit<CartItem, 'quantity'>) => void;
   removeFromCart: (id: string) => void;
   updateQuantity: (id: string, quantity: number) => void;
   clearCart: () => void;
@@ -54,7 +54,7 @@ export function CartSheet({ children }: { children: React.ReactNode }) {
     const { getUiText } = useLanguage();
     const T = getUiText();
 
-    const addToCart = (newItem: CartItem) => {
+    const addToCart = (newItem: Omit<CartItem, 'quantity'>) => {
         setCart(prevCart => {
             const existingItem = prevCart.find(item => item.id === newItem.id);
             if (existingItem) {
@@ -62,7 +62,7 @@ export function CartSheet({ children }: { children: React.ReactNode }) {
                     item.id === newItem.id ? { ...item, quantity: item.quantity + 1 } : item
                 );
             }
-            return [...prevCart, newItem];
+            return [...prevCart, { ...newItem, quantity: 1 }];
         });
     };
 

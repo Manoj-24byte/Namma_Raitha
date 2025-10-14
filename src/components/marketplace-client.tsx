@@ -16,7 +16,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { useToast } from '@/hooks/use-toast';
-import { PlusCircle, Loader2, Phone, MessageSquare, MoreVertical, Pencil, Trash2, Camera, MapPin } from 'lucide-react';
+import { PlusCircle, Loader2, Phone, MessageSquare, MoreVertical, Pencil, Trash2, Camera, MapPin, ShoppingCart } from 'lucide-react';
 import { Textarea } from './ui/textarea';
 import { useAuth } from '@/context/auth-context';
 import { addListingToDb, getListings, type Listing } from '@/lib/listings-db';
@@ -27,6 +27,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { Separator } from './ui/separator';
 import { Alert, AlertDescription, AlertTitle } from './ui/alert';
 import { ScrollArea } from './ui/scroll-area';
+import { useCart } from './cart-sheet';
 
 
 const listingSchema = z.object({
@@ -158,6 +159,7 @@ export function MarketplaceClient() {
   const { getUiText } = useLanguage();
   const { toast } = useToast();
   const { user } = useAuth();
+  const { addToCart } = useCart();
   const T = getUiText().marketplace;
 
   const form = useForm<ListingFormData>({
@@ -291,58 +293,74 @@ export function MarketplaceClient() {
       setSelectedImageUrl(imageUrl);
       setIsImageViewerOpen(true);
   }
+  
+  const handleAddToCart = (listing: Listing) => {
+    addToCart({
+      id: listing.listingId,
+      name: listing.productName,
+      price: parseFloat(listing.unitPrice.replace(/[^0-9.-]+/g,"")), // Extract number from price string
+      image: listing.imageURL,
+    });
+    toast({
+        title: getUiText().addedToCart,
+        description: getUiText().addedToCartDesc(listing.productName),
+    });
+  }
 
   const renderListingCard = (listing: Listing) => (
-      <Card key={listing.listingId} className="flex flex-col">
-          <CardHeader className="p-0">
-              <div className="relative w-full h-48">
-                  <Image
-                      src={listing.imageURL}
-                      alt={listing.productName}
-                      fill
-                      className="object-cover rounded-t-lg cursor-pointer"
-                      data-ai-hint={listing.dataAiHint}
-                      onClick={() => handleViewImage(listing.imageURL)}
-                  />
-                  {user?.id === listing.sellerId && (
-                      <div className="absolute top-2 right-2">
-                          <DropdownMenu>
-                              <DropdownMenuTrigger asChild>
-                                  <Button variant="secondary" size="icon" className="rounded-full h-8 w-8">
-                                      <MoreVertical className="h-4 w-4" />
-                                  </Button>
-                              </DropdownMenuTrigger>
-                              <DropdownMenuContent align="end">
-                                  <DropdownMenuItem onClick={() => openEditDialog(listing)}>
-                                      <Pencil className="mr-2 h-4 w-4" />
-                                      Edit
-                                  </DropdownMenuItem>
-                                  <DropdownMenuItem onClick={() => openDeleteDialog(listing)} className="text-destructive">
-                                      <Trash2 className="mr-2 h-4 w-4" />
-                                      Delete
-                                  </DropdownMenuItem>
-                              </DropdownMenuContent>
-                          </DropdownMenu>
-                      </div>
-                  )}
-              </div>
-              <div className="p-4">
-                  <CardTitle className="text-lg">{listing.productName}</CardTitle>
-                  <Badge variant="secondary">{listing.productType}</Badge>
-              </div>
-          </CardHeader>
-          <CardContent className="flex-grow p-4 pt-0">
-          <p className="text-sm text-muted-foreground line-clamp-2">{listing.description}</p>
-          <div className="mt-2 text-sm">
-              <strong>{T.available}:</strong> {listing.quantityAvailable}
-          </div>
-          </CardContent>
-          <CardFooter className="p-4 pt-0 flex justify-between items-center mt-auto">
-              <p className="text-xl font-bold text-primary">{listing.unitPrice}</p>
-              {user?.id !== listing.sellerId && (
-                  <Button onClick={() => handleContactSellerClick(listing)}>{T.contactSeller}</Button>
+      <Card key={listing.listingId} className="flex flex-col overflow-hidden">
+          <div className="relative w-full h-48 cursor-pointer" onClick={() => handleViewImage(listing.imageURL)}>
+              <Image
+                  src={listing.imageURL}
+                  alt={listing.productName}
+                  fill
+                  className="object-cover"
+                  data-ai-hint={listing.dataAiHint}
+              />
+              {user?.id === listing.sellerId && (
+                  <div className="absolute top-2 right-2">
+                      <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                              <Button variant="secondary" size="icon" className="rounded-full h-8 w-8">
+                                  <MoreVertical className="h-4 w-4" />
+                              </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end">
+                              <DropdownMenuItem onClick={() => openEditDialog(listing)}>
+                                  <Pencil className="mr-2 h-4 w-4" />
+                                  Edit
+                              </DropdownMenuItem>
+                              <DropdownMenuItem onClick={() => openDeleteDialog(listing)} className="text-destructive">
+                                  <Trash2 className="mr-2 h-4 w-4" />
+                                  Delete
+                              </DropdownMenuItem>
+                          </DropdownMenuContent>
+                      </DropdownMenu>
+                  </div>
               )}
-          </CardFooter>
+          </div>
+          <CardContent className="p-4 flex-grow flex flex-col">
+            <h3 className="font-semibold text-lg truncate">{listing.productName}</h3>
+            <p className="text-xl font-bold text-primary my-1">{listing.unitPrice}</p>
+            <div className="text-sm text-muted-foreground">
+                <p>by {listing.sellerName}</p>
+                <p className="line-clamp-2 mt-2">{listing.description}</p>
+            </div>
+            <div className="flex gap-2 mt-auto pt-4">
+               {user?.id !== listing.sellerId && (
+                 <>
+                    <Button variant="outline" className="flex-1" onClick={() => handleContactSellerClick(listing)}>
+                        <Phone className="mr-2 h-4 w-4" />
+                        Contact
+                    </Button>
+                    <Button className="flex-1" onClick={() => handleAddToCart(listing)}>
+                        <ShoppingCart className="mr-2 h-4 w-4" />
+                        Add to Cart
+                    </Button>
+                 </>
+               )}
+            </div>
+          </CardContent>
       </Card>
   )
 
