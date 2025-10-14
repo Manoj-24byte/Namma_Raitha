@@ -16,7 +16,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { useToast } from '@/hooks/use-toast';
-import { PlusCircle, Loader2, Phone, MessageSquare, MoreVertical, Pencil, Trash2, Camera, MapPin } from 'lucide-react';
+import { PlusCircle, Loader2, Phone, MessageSquare, MoreVertical, Pencil, Trash2, Camera, MapPin, XIcon } from 'lucide-react';
 import { Textarea } from './ui/textarea';
 import { useAuth } from '@/context/auth-context';
 import { addListingToDb, getListings, type Listing } from '@/lib/listings-db';
@@ -44,150 +44,6 @@ const listingSchema = z.object({
 
 type ListingFormData = z.infer<typeof listingSchema>;
 
-
-const CameraCaptureDialog = ({ open, onOpenChange, onCapture, T }) => {
-    const videoRef = useRef<HTMLVideoElement>(null);
-    const [hasCameraPermission, setHasCameraPermission] = useState<boolean | null>(null);
-    const [isCapturing, setIsCapturing] = useState(false);
-    const { toast } = useToast();
-
-    useEffect(() => {
-        let stream: MediaStream | null = null;
-        
-        const getCameraPermission = async () => {
-            if (!open || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-                setHasCameraPermission(false);
-                return;
-            }
-            
-            try {
-                stream = await navigator.mediaDevices.getUserMedia({ video: true });
-                setHasCameraPermission(true);
-                if (videoRef.current) {
-                    videoRef.current.srcObject = stream;
-                }
-            } catch (error) {
-                console.error('Error accessing camera:', error);
-                setHasCameraPermission(false);
-                toast({
-                    variant: 'destructive',
-                    title: 'Camera Access Denied',
-                    description: 'Please enable camera permissions in your browser settings to use this feature.',
-                });
-            }
-        };
-
-        if (open) {
-            getCameraPermission();
-        }
-        
-        return () => {
-            if (stream) {
-                stream.getTracks().forEach(track => track.stop());
-            }
-        }
-    }, [open, toast]);
-    
-    const getAddressFromCoords = async (lat: number, lon: number): Promise<string> => {
-        try {
-            const response = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lon}`);
-            const data = await response.json();
-            const { village, town, city, county, state, postcode, country } = data.address;
-            const locationParts = [village, town, city, county, state, postcode, country].filter(Boolean);
-            return locationParts.join(', ');
-        } catch (error) {
-            console.error("Reverse geocoding failed:", error);
-            return "Not available";
-        }
-    };
-
-
-    const handleCapture = async () => {
-        if (!videoRef.current) return;
-        setIsCapturing(true);
-
-        const canvas = document.createElement('canvas');
-        const video = videoRef.current;
-        canvas.width = video.videoWidth;
-        canvas.height = video.videoHeight;
-        const context = canvas.getContext('2d');
-        if (!context) {
-            setIsCapturing(false);
-            return;
-        }
-        
-        context.drawImage(video, 0, 0, canvas.width, canvas.height);
-
-        const timestamp = new Date();
-        const timestampString = timestamp.toLocaleString();
-        
-        navigator.geolocation.getCurrentPosition(async (position) => {
-            const { latitude, longitude } = position.coords;
-            const location = await getAddressFromCoords(latitude, longitude);
-            drawOverlay(context, canvas.width, canvas.height, timestampString, `GPS: ${location}`);
-            const finalDataUri = canvas.toDataURL('image/jpeg');
-            onCapture(finalDataUri, location, timestampString);
-            onOpenChange(false);
-            setIsCapturing(false);
-        }, (error) => {
-            console.error("Geolocation error:", error);
-            toast({ variant: 'destructive', title: 'Location Error', description: 'Could not get location. Please enable location services.' });
-            const location = "Not available";
-            drawOverlay(context, canvas.width, canvas.height, timestampString, `GPS: ${location}`);
-            const finalDataUri = canvas.toDataURL('image/jpeg');
-            onCapture(finalDataUri, location, timestampString);
-            onOpenChange(false);
-            setIsCapturing(false);
-        });
-    };
-
-    const drawOverlay = (ctx: CanvasRenderingContext2D, width: number, height: number, timestamp: string, gps: string) => {
-        const overlayHeight = 60;
-        const textY = height - 15;
-        
-        ctx.fillStyle = "rgba(0, 0, 0, 0.5)";
-        ctx.fillRect(0, height - overlayHeight, width, overlayHeight);
-        
-        ctx.fillStyle = "white";
-        ctx.font = "20px Arial";
-        ctx.textAlign = "left";
-        ctx.fillText(timestamp, 10, textY - 20);
-        ctx.fillText(gps, 10, textY);
-    };
-
-    return (
-        <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className="max-w-2xl">
-                 <DialogHeader>
-                    <DialogTitle>Live Camera Capture</DialogTitle>
-                    <DialogDescription>
-                        Position the product in the frame and click capture. Location will be tagged automatically.
-                    </DialogDescription>
-                </DialogHeader>
-                <div className="relative">
-                    <video ref={videoRef} className="w-full aspect-video rounded-md bg-muted" autoPlay muted playsInline />
-                    {hasCameraPermission === false && (
-                         <Alert variant="destructive" className="mt-4">
-                            <Camera className="h-4 w-4" />
-                            <AlertTitle>Camera Access Required</AlertTitle>
-                            <AlertDescription>Please allow camera access in your browser settings to use this feature.</AlertDescription>
-                        </Alert>
-                    )}
-                </div>
-                 <DialogFooter>
-                    <DialogClose asChild>
-                        <Button type="button" variant="ghost">Close</Button>
-                    </DialogClose>
-                    <Button onClick={handleCapture} disabled={!hasCameraPermission || isCapturing}>
-                        {isCapturing ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Camera className="mr-2 h-4 w-4" />}
-                        Capture Image
-                    </Button>
-                </DialogFooter>
-            </DialogContent>
-        </Dialog>
-    )
-}
-
 export function MarketplaceClient() {
   const [listings, setListings] = useState<Listing[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -210,6 +66,7 @@ export function MarketplaceClient() {
   const [listingToDelete, setListingToDelete] = useState<Listing | null>(null);
   const [selectedImageUrl, setSelectedImageUrl] = useState<string | null>(null);
   const [selectedImageLocation, setSelectedImageLocation] = useState<string | null>(null);
+  const [selectedImageTimestamp, setSelectedImageTimestamp] = useState<string | null>(null);
 
 
   const { getUiText } = useLanguage();
@@ -217,6 +74,15 @@ export function MarketplaceClient() {
   const { user } = useAuth();
   const { addToCart } = useCart();
   const T = getUiText().marketplace;
+
+  // Camera and GPS state
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [hasCameraPermission, setHasCameraPermission] = useState<boolean | null>(null);
+  const [gpsPosition, setGpsPosition] = useState<GeolocationPosition | null>(null);
+  const [gpsError, setGpsError] = useState<string | null>(null);
+  const [locationName, setLocationName] = useState<string | null>(null);
+
 
   const form = useForm<ListingFormData>({
     resolver: zodResolver(listingSchema),
@@ -246,6 +112,82 @@ export function MarketplaceClient() {
   useEffect(() => {
     fetchListings();
   }, []);
+  
+    const reverseGeocode = async (lat: number, lon: number) => {
+    try {
+      const response = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lon}&accept-language=en`);
+      const data = await response.json();
+      if (data && data.address) {
+        const { village, town, city, county, state_district, state, postcode, country } = data.address;
+        const locationParts = [
+            village,
+            town,
+            city,
+            county,
+            state_district,
+            state,
+            country,
+            postcode
+        ].filter(Boolean);
+        setLocationName(locationParts.join(', '));
+      } else {
+        setLocationName('Location not found');
+      }
+    } catch (e) {
+      console.error('Reverse geocoding failed', e);
+      setLocationName('Location lookup failed');
+    }
+  };
+
+  useEffect(() => {
+    if (isCameraDialogOpen) {
+      const getCameraPermission = async () => {
+        try {
+          const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+          setHasCameraPermission(true);
+          if (videoRef.current) {
+            videoRef.current.srcObject = stream;
+          }
+        } catch (error) {
+          console.error('Error accessing camera:', error);
+          setHasCameraPermission(false);
+          toast({
+            variant: 'destructive',
+            title: 'Camera Access Denied',
+            description: 'Please enable camera permissions in your browser settings to use this feature.',
+          });
+        }
+      };
+      getCameraPermission();
+
+      const getGpsPosition = () => {
+        if (navigator.geolocation) {
+          navigator.geolocation.getCurrentPosition(
+            (position) => {
+              setGpsPosition(position);
+              reverseGeocode(position.coords.latitude, position.coords.longitude);
+              setGpsError(null);
+            },
+            (error) => {
+              setGpsError(error.message || "GPS not available");
+              setLocationName(null);
+            },
+            { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+          );
+        } else {
+          setGpsError('Geolocation is not supported by this browser.');
+        }
+      };
+      getGpsPosition();
+    } else {
+      if (videoRef.current && videoRef.current.srcObject) {
+        const stream = videoRef.current.srcObject as MediaStream;
+        stream.getTracks().forEach(track => track.stop());
+        videoRef.current.srcObject = null;
+      }
+    }
+  }, [isCameraDialogOpen, toast]);
+
 
   const otherListings = listings
     .filter(listing => listing.sellerId !== user?.id)
@@ -330,17 +272,52 @@ export function MarketplaceClient() {
       setIsCameraDialogOpen(true);
   }
 
-  const handleCapture = (imageDataUri: string, location: string, timestamp: string) => {
-      if (activeForm === 'create') {
-          form.setValue('imageURL', imageDataUri);
-          form.setValue('location', location);
-          form.setValue('captureTimestamp', timestamp);
-      } else if (activeForm === 'edit') {
-          editForm.setValue('imageURL', imageDataUri);
-          editForm.setValue('location', location);
-          editForm.setValue('captureTimestamp', timestamp);
-      }
-  }
+  const handleCapturePhoto = () => {
+    if (videoRef.current && canvasRef.current && hasCameraPermission) {
+        const video = videoRef.current;
+        const canvas = canvasRef.current;
+        const timestamp = new Date();
+
+        canvas.width = video.videoWidth;
+        canvas.height = video.videoHeight;
+        const context = canvas.getContext('2d');
+        
+        if (context) {
+            context.drawImage(video, 0, 0, canvas.width, canvas.height);
+            
+            context.fillStyle = 'rgba(0, 0, 0, 0.5)';
+            context.fillRect(0, canvas.height - 40, canvas.width, 40);
+            context.fillStyle = 'white';
+            context.font = '14px Arial';
+            
+            const timestampString = timestamp.toLocaleString();
+            context.fillText(timestampString, 10, canvas.height - 22);
+
+            let locationString = "GPS: Not available";
+            if (locationName) {
+                const { latitude, longitude } = gpsPosition!.coords;
+                locationString = `📍 ${locationName} (${latitude.toFixed(5)}, ${longitude.toFixed(5)})`;
+                context.fillText(locationString, 10, canvas.height - 8);
+            } else if (gpsPosition) {
+                const { latitude, longitude } = gpsPosition!.coords;
+                locationString = `GPS: ${latitude.toFixed(5)}, ${longitude.toFixed(5)}`;
+                context.fillText(locationString, 10, canvas.height - 8);
+            } else {
+                 context.fillText(locationString, 10, canvas.height - 8);
+            }
+
+            const dataUri = canvas.toDataURL('image/jpeg');
+            const targetForm = activeForm === 'create' ? form : editForm;
+            targetForm.setValue('imageURL', dataUri);
+            targetForm.setValue('captureTimestamp', timestampString);
+            targetForm.setValue('location', locationString);
+
+            toast({ title: "Image Captured", description: "Geotagged image is ready." });
+            setIsCameraDialogOpen(false);
+        }
+    }
+  };
+
 
   const openEditDialog = (listing: Listing) => {
     setListingToEdit(listing);
@@ -356,6 +333,7 @@ export function MarketplaceClient() {
   const handleViewImage = (listing: Listing) => {
       setSelectedImageUrl(listing.imageURL);
       setSelectedImageLocation(listing.location || null);
+      setSelectedImageTimestamp(listing.captureTimestamp || null);
       setIsImageViewerOpen(true);
   }
   
@@ -521,12 +499,20 @@ export function MarketplaceClient() {
                 <FormLabel>Product Image</FormLabel>
                 <div>
                     <Button type="button" variant="outline" onClick={() => openCameraDialog(formType)} className="w-full">
-                        <Camera className="mr-2 h-4 w-4" /> Capture Product Image
+                        <Camera className="mr-2 h-4 w-4" /> Capture Product Image with GPS
                     </Button>
                 </div>
                 {aForm.watch('imageURL') && (
-                    <div className="relative h-24 w-24 mt-2">
+                    <div className="relative h-24 w-24 mt-2 border p-1 rounded-md">
                         <Image src={aForm.watch('imageURL')!} alt="Product preview" fill className="object-cover rounded-md" />
+                         <Button
+                            variant="destructive"
+                            size="icon"
+                            className="absolute -top-2 -right-2 h-6 w-6 rounded-full"
+                            onClick={() => aForm.setValue('imageURL', '')}
+                        >
+                            <XIcon className="h-4 w-4" />
+                        </Button>
                     </div>
                 )}
                 <FormMessage />
@@ -726,29 +712,64 @@ export function MarketplaceClient() {
             </AlertDialogContent>
         </AlertDialog>
 
-        <CameraCaptureDialog 
-            open={isCameraDialogOpen}
-            onOpenChange={setIsCameraDialogOpen}
-            onCapture={handleCapture}
-            T={T}
-        />
-
-        <Dialog open={isImageViewerOpen} onOpenChange={setIsImageViewerOpen}>
+         <Dialog open={isImageViewerOpen} onOpenChange={setIsImageViewerOpen}>
             <DialogContent className="max-w-4xl h-auto p-2">
-                <DialogHeader>
+                 <DialogHeader>
                     <DialogTitle className="sr-only">Full-size product image</DialogTitle>
                 </DialogHeader>
                 {selectedImageUrl && (
                     <div className="relative w-full aspect-video">
                         <Image src={selectedImageUrl} alt="Full screen product view" layout="fill" objectFit="contain" unoptimized />
-                         {selectedImageLocation && (
-                            <div className="absolute bottom-0 left-0 right-0 p-2 bg-black/50 text-white text-xs flex items-center gap-2">
-                                <MapPin className="h-4 w-4" />
-                                <span>{selectedImageLocation}</span>
+                         {(selectedImageLocation || selectedImageTimestamp) && (
+                            <div className="absolute bottom-0 left-0 right-0 p-2 bg-black/60 text-white text-xs flex items-center justify-between gap-4">
+                               {selectedImageLocation && <span className="flex items-center gap-2"><MapPin className="h-4 w-4" /> {selectedImageLocation}</span>}
+                               {selectedImageTimestamp && <span>{selectedImageTimestamp}</span>}
                             </div>
                         )}
                     </div>
                 )}
+            </DialogContent>
+        </Dialog>
+        
+        {/* Live Camera Dialog for Marketplace Listings */}
+        <Dialog open={isCameraDialogOpen} onOpenChange={setIsCameraDialogOpen}>
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle>Capture Live Photo</DialogTitle>
+                    <DialogDescription>
+                        Point your camera at the subject and press capture. The image will be stamped with GPS data.
+                    </DialogDescription>
+                </DialogHeader>
+                <div className="relative my-4">
+                    <video ref={videoRef} className="w-full aspect-video rounded-md bg-muted" autoPlay muted playsInline />
+                    <canvas ref={canvasRef} className="hidden" />
+                    {hasCameraPermission === false && (
+                        <div className="absolute inset-0 flex items-center justify-center bg-black/50 rounded-md">
+                        <Alert variant="destructive" className="max-w-sm">
+                            <AlertTitle>Camera Access Denied</AlertTitle>
+                            <AlertDescription>
+                                Please allow camera access in your browser settings to use this feature.
+                            </AlertDescription>
+                        </Alert>
+                        </div>
+                    )}
+                    {gpsError && (
+                    <div className="absolute bottom-2 left-2 right-2">
+                        <Alert variant="destructive">
+                            <MapPin className="h-4 w-4" />
+                            <AlertTitle>GPS Error</AlertTitle>
+                            <AlertDescription>{gpsError}. Location data is required to capture a photo.</AlertDescription>
+                        </Alert>
+                    </div>
+                    )}
+                </div>
+                <DialogFooter>
+                    <Button variant="ghost" onClick={() => setIsCameraDialogOpen(false)}>Cancel</Button>
+                    <Button onClick={handleCapturePhoto} disabled={!hasCameraPermission || !!gpsError}>
+                        <Camera className="mr-2 h-4 w-4" />
+                        Capture
+                    </Button>
+                </DialogFooter>
             </DialogContent>
         </Dialog>
     </div>
