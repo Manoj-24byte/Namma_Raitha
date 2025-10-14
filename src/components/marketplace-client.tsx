@@ -735,9 +735,18 @@ export function MarketplaceClient() {
 
         <Dialog open={isImageViewerOpen} onOpenChange={setIsImageViewerOpen}>
             <DialogContent className="max-w-4xl h-auto p-2">
+                <DialogHeader>
+                    <DialogTitle className="sr-only">Full-size product image</DialogTitle>
+                </DialogHeader>
                 {selectedImageUrl && (
                     <div className="relative w-full aspect-video">
                         <Image src={selectedImageUrl} alt="Full screen product view" layout="fill" objectFit="contain" unoptimized />
+                         {selectedImageLocation && (
+                            <div className="absolute bottom-0 left-0 right-0 p-2 bg-black/50 text-white text-xs flex items-center gap-2">
+                                <MapPin className="h-4 w-4" />
+                                <span>{selectedImageLocation}</span>
+                            </div>
+                        )}
                     </div>
                 )}
             </DialogContent>
