@@ -16,7 +16,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { useToast } from '@/hooks/use-toast';
-import { PlusCircle, Loader2, Phone, MessageSquare, MoreVertical, Pencil, Trash2, Camera, MapPin, ShoppingCart } from 'lucide-react';
+import { PlusCircle, Loader2, Phone, MessageSquare, MoreVertical, Pencil, Trash2, Camera, ShoppingCart } from 'lucide-react';
 import { Textarea } from './ui/textarea';
 import { useAuth } from '@/context/auth-context';
 import { addListingToDb, getListings, type Listing } from '@/lib/listings-db';
@@ -570,7 +570,7 @@ export function MarketplaceClient() {
             )}
         </div>
     </div>
-  )
+  );
 
   return (
     <div className="space-y-6">
@@ -672,7 +672,6 @@ export function MarketplaceClient() {
                 )}
             </DialogContent>
         </Dialog>
-
     </div>
   );
 }
