@@ -19,6 +19,7 @@ export type Listing = {
     imageURL: string;
     dataAiHint: string;
     location?: string;
+    captureTimestamp?: string;
 };
 
 const listingsCollection = collection(firestore, 'listings');

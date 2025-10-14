@@ -39,6 +39,7 @@ const listingSchema = z.object({
     description: z.string().min(10, "Description must be at least 10 characters"),
     imageURL: z.string().optional(),
     location: z.string().optional(),
+    captureTimestamp: z.string().optional(),
 });
 
 type ListingFormData = z.infer<typeof listingSchema>;
@@ -96,7 +97,7 @@ const CameraCaptureDialog = ({ open, onOpenChange, onCapture, T }) => {
             return locationParts.join(', ');
         } catch (error) {
             console.error("Reverse geocoding failed:", error);
-            return "Location not available";
+            return "Not available";
         }
     };
 
@@ -106,31 +107,52 @@ const CameraCaptureDialog = ({ open, onOpenChange, onCapture, T }) => {
         setIsCapturing(true);
 
         const canvas = document.createElement('canvas');
-        canvas.width = videoRef.current.videoWidth;
-        canvas.height = videoRef.current.videoHeight;
+        const video = videoRef.current;
+        canvas.width = video.videoWidth;
+        canvas.height = video.videoHeight;
         const context = canvas.getContext('2d');
         if (!context) {
             setIsCapturing(false);
             return;
-        };
+        }
         
-        context.drawImage(videoRef.current, 0, 0, canvas.width, canvas.height);
-        const imageDataUri = canvas.toDataURL('image/jpeg');
+        context.drawImage(video, 0, 0, canvas.width, canvas.height);
 
+        const timestamp = new Date();
+        const timestampString = timestamp.toLocaleString();
+        
         navigator.geolocation.getCurrentPosition(async (position) => {
             const { latitude, longitude } = position.coords;
             const location = await getAddressFromCoords(latitude, longitude);
-            onCapture(imageDataUri, location);
+            drawOverlay(context, canvas.width, canvas.height, timestampString, `GPS: ${location}`);
+            const finalDataUri = canvas.toDataURL('image/jpeg');
+            onCapture(finalDataUri, location, timestampString);
             onOpenChange(false);
             setIsCapturing(false);
         }, (error) => {
             console.error("Geolocation error:", error);
             toast({ variant: 'destructive', title: 'Location Error', description: 'Could not get location. Please enable location services.' });
-            // Still provide image, but with no location
-            onCapture(imageDataUri, 'Location not available');
+            const location = "Not available";
+            drawOverlay(context, canvas.width, canvas.height, timestampString, `GPS: ${location}`);
+            const finalDataUri = canvas.toDataURL('image/jpeg');
+            onCapture(finalDataUri, location, timestampString);
             onOpenChange(false);
             setIsCapturing(false);
         });
+    };
+
+    const drawOverlay = (ctx: CanvasRenderingContext2D, width: number, height: number, timestamp: string, gps: string) => {
+        const overlayHeight = 60;
+        const textY = height - 15;
+        
+        ctx.fillStyle = "rgba(0, 0, 0, 0.5)";
+        ctx.fillRect(0, height - overlayHeight, width, overlayHeight);
+        
+        ctx.fillStyle = "white";
+        ctx.font = "20px Arial";
+        ctx.textAlign = "left";
+        ctx.fillText(timestamp, 10, textY - 20);
+        ctx.fillText(gps, 10, textY);
     };
 
     return (
@@ -206,6 +228,7 @@ export function MarketplaceClient() {
         description: '',
         imageURL: '',
         location: '',
+        captureTimestamp: '',
     }
   });
   
@@ -253,6 +276,7 @@ export function MarketplaceClient() {
         imageURL: data.imageURL || `https://picsum.photos/seed/${data.productName.replace(/\s+/g, '')}/600/400`,
         dataAiHint: data.productName.toLowerCase(),
         location: data.location,
+        captureTimestamp: data.captureTimestamp,
     };
 
     try {
@@ -306,13 +330,15 @@ export function MarketplaceClient() {
       setIsCameraDialogOpen(true);
   }
 
-  const handleCapture = (imageDataUri: string, location: string) => {
+  const handleCapture = (imageDataUri: string, location: string, timestamp: string) => {
       if (activeForm === 'create') {
           form.setValue('imageURL', imageDataUri);
           form.setValue('location', location);
+          form.setValue('captureTimestamp', timestamp);
       } else if (activeForm === 'edit') {
           editForm.setValue('imageURL', imageDataUri);
           editForm.setValue('location', location);
+          editForm.setValue('captureTimestamp', timestamp);
       }
   }
 
@@ -495,7 +521,7 @@ export function MarketplaceClient() {
                 <FormLabel>Product Image</FormLabel>
                 <div>
                     <Button type="button" variant="outline" onClick={() => openCameraDialog(formType)} className="w-full">
-                        <Camera className="mr-2 h-4 w-4" /> Capture Product Image with Location
+                        <Camera className="mr-2 h-4 w-4" /> Capture Product Image
                     </Button>
                 </div>
                 {aForm.watch('imageURL') && (
@@ -505,10 +531,6 @@ export function MarketplaceClient() {
                 )}
                 <FormMessage />
             </FormItem>
-
-             <FormField control={aForm.control} name="location" render={({ field }) => (
-                <FormItem><FormLabel>Location</FormLabel><FormControl><Input {...field} disabled placeholder="Will be auto-filled" /></FormControl><FormMessage /></FormItem>
-            )} />
             
             <DialogFooter>
                 <DialogClose asChild><Button type="button" variant="ghost">Cancel</Button></DialogClose>
@@ -716,12 +738,6 @@ export function MarketplaceClient() {
                 {selectedImageUrl && (
                     <div className="relative w-full aspect-video">
                         <Image src={selectedImageUrl} alt="Full screen product view" layout="fill" objectFit="contain" unoptimized />
-                        {selectedImageLocation && (
-                            <div className="absolute bottom-2 left-2 right-2 bg-black/50 text-white p-2 rounded-md text-xs flex items-center gap-1">
-                                <MapPin className="h-3 w-3" />
-                                <span>{selectedImageLocation}</span>
-                            </div>
-                        )}
                     </div>
                 )}
             </DialogContent>
