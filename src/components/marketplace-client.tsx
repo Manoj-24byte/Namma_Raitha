@@ -118,7 +118,7 @@ const CameraCaptureDialog = ({ open, onOpenChange, onCapture, T }) => {
                     </DialogClose>
                     <Button onClick={handleCapture} disabled={!hasCameraPermission}>
                         <Camera className="mr-2 h-4 w-4" />
-                        Capture & Use Image
+                        Capture Image
                     </Button>
                 </DialogFooter>
             </DialogContent>
@@ -639,3 +639,5 @@ export function MarketplaceClient() {
     </div>
   );
 }
+
+    

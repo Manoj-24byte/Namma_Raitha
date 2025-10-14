@@ -18,6 +18,7 @@ export type Listing = {
     description: string;
     imageURL: string;
     dataAiHint: string;
+    location?: string;
 };
 
 const listingsCollection = collection(firestore, 'listings');
@@ -57,3 +58,5 @@ export const deleteListingFromDb = async (listingId: string): Promise<void> => {
     const listingRef = doc(firestore, 'listings', listingId);
     await deleteDoc(listingRef);
 };
+
+    
