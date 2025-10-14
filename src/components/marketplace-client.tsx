@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
@@ -35,6 +36,7 @@ const listingSchema = z.object({
     unitPrice: z.string().min(1, "Price is required"),
     description: z.string().min(10, "Description must be at least 10 characters"),
     imageURL: z.string().optional(),
+    location: z.string().optional(),
 });
 
 type ListingFormData = z.infer<typeof listingSchema>;
@@ -49,7 +51,10 @@ const CameraCaptureDialog = ({ open, onOpenChange, onCapture, T }) => {
         let stream: MediaStream | null = null;
         
         const getCameraPermission = async () => {
-            if (!open) return;
+            if (!open || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                setHasCameraPermission(false);
+                return;
+            }
             
             try {
                 stream = await navigator.mediaDevices.getUserMedia({ video: true });
@@ -89,8 +94,38 @@ const CameraCaptureDialog = ({ open, onOpenChange, onCapture, T }) => {
         context.drawImage(videoRef.current, 0, 0, canvas.width, canvas.height);
         const imageDataUri = canvas.toDataURL('image/jpeg');
         
-        onCapture(imageDataUri);
-        onOpenChange(false);
+        try {
+            const position = await new Promise<GeolocationPosition>((resolve, reject) => {
+                navigator.geolocation.getCurrentPosition(resolve, reject);
+            });
+            const { latitude, longitude } = position.coords;
+            const response = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${latitude}&lon=${longitude}`);
+            const data = await response.json();
+            
+            const address = data.address;
+            const locationString = [
+                address.village || address.town || address.city_district,
+                address.county,
+                address.state_district,
+                address.state,
+                address.postcode,
+                address.country
+            ].filter(Boolean).join(', ');
+
+            onCapture(imageDataUri, locationString);
+
+        } catch (error) {
+            console.error("Error getting location or capturing image:", error);
+            toast({
+                variant: 'destructive',
+                title: 'Location Error',
+                description: 'Could not get your location. Please ensure location services are enabled.'
+            });
+            // Still capture image without location
+            onCapture(imageDataUri, '');
+        } finally {
+            onOpenChange(false);
+        }
     };
 
     return (
@@ -103,7 +138,7 @@ const CameraCaptureDialog = ({ open, onOpenChange, onCapture, T }) => {
                     </DialogDescription>
                 </DialogHeader>
                 <div className="relative">
-                    <video ref={videoRef} className="w-full aspect-video rounded-md bg-muted" autoPlay muted />
+                    <video ref={videoRef} className="w-full aspect-video rounded-md bg-muted" autoPlay muted playsInline />
                     {hasCameraPermission === false && (
                          <Alert variant="destructive" className="mt-4">
                             <Camera className="h-4 w-4" />
@@ -139,12 +174,15 @@ export function MarketplaceClient() {
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [isCameraDialogOpen, setIsCameraDialogOpen] = useState(false);
+  const [isImageViewerOpen, setIsImageViewerOpen] = useState(false);
   const [activeForm, setActiveForm] = useState<'create' | 'edit' | null>(null);
 
   // Data for dialogs
   const [selectedListing, setSelectedListing] = useState<Listing | null>(null);
   const [listingToEdit, setListingToEdit] = useState<Listing | null>(null);
   const [listingToDelete, setListingToDelete] = useState<Listing | null>(null);
+  const [selectedImageUrl, setSelectedImageUrl] = useState<string | null>(null);
+
 
   const { getUiText } = useLanguage();
   const { toast } = useToast();
@@ -160,6 +198,7 @@ export function MarketplaceClient() {
         unitPrice: '',
         description: '',
         imageURL: '',
+        location: '',
     }
   });
   
@@ -206,6 +245,7 @@ export function MarketplaceClient() {
         description: data.description,
         imageURL: data.imageURL || `https://picsum.photos/seed/${data.productName.replace(/\s+/g, '')}/600/400`,
         dataAiHint: data.productName.toLowerCase(),
+        location: data.location,
     };
 
     try {
@@ -259,11 +299,13 @@ export function MarketplaceClient() {
       setIsCameraDialogOpen(true);
   }
 
-  const handleCapture = (imageDataUri: string) => {
+  const handleCapture = (imageDataUri: string, location: string) => {
       if (activeForm === 'create') {
           form.setValue('imageURL', imageDataUri);
+          form.setValue('location', location);
       } else if (activeForm === 'edit') {
           editForm.setValue('imageURL', imageDataUri);
+          editForm.setValue('location', location);
       }
   }
 
@@ -278,6 +320,11 @@ export function MarketplaceClient() {
     setIsDeleteDialogOpen(true);
   }
 
+  const handleViewImage = (imageUrl: string) => {
+      setSelectedImageUrl(imageUrl);
+      setIsImageViewerOpen(true);
+  }
+
   const renderListingCard = (listing: Listing) => (
       <Card key={listing.listingId} className="flex flex-col">
           <CardHeader className="p-0">
@@ -286,9 +333,16 @@ export function MarketplaceClient() {
                   src={listing.imageURL}
                   alt={listing.productName}
                   fill
-                  className="object-cover rounded-t-lg"
+                  className="object-cover rounded-t-lg cursor-pointer"
                   data-ai-hint={listing.dataAiHint}
+                  onClick={() => handleViewImage(listing.imageURL)}
                   />
+                  {listing.location && (
+                      <div className="absolute bottom-0 left-0 right-0 p-2 bg-black/50 text-white text-xs flex items-center gap-1">
+                          <MapPin className="h-3 w-3" />
+                          <span className="truncate">{listing.location}</span>
+                      </div>
+                  )}
                   {user?.id === listing.sellerId && (
                       <div className="absolute top-2 right-2">
                           <DropdownMenu>
@@ -414,14 +468,18 @@ export function MarketplaceClient() {
                 <FormItem><FormLabel>Description</FormLabel><FormControl><Textarea {...field} placeholder="Describe your product..." /></FormControl><FormMessage /></FormItem>
             )} />
             
+            <FormField control={aForm.control} name="location" render={({ field }) => (
+                <FormItem><FormLabel>Location</FormLabel><FormControl><Input {...field} placeholder="Auto-filled from camera" readOnly /></FormControl><FormMessage /></FormItem>
+            )} />
+
             <FormItem>
                 <FormLabel>Product Image</FormLabel>
-                 <div>
+                <div>
                     <Button type="button" variant="outline" onClick={() => openCameraDialog(formType)} className="w-full">
-                        <Camera className="mr-2 h-4 w-4" /> Capture Product Image
+                        <Camera className="mr-2 h-4 w-4" /> Capture Product Image with Location
                     </Button>
-                 </div>
-                 {aForm.watch('imageURL') && (
+                </div>
+                {aForm.watch('imageURL') && (
                     <div className="relative h-24 w-24 mt-2">
                         <Image src={aForm.watch('imageURL')!} alt="Product preview" fill className="object-cover rounded-md" />
                     </div>
@@ -636,8 +694,16 @@ export function MarketplaceClient() {
             T={T}
         />
 
+        <Dialog open={isImageViewerOpen} onOpenChange={setIsImageViewerOpen}>
+            <DialogContent className="max-w-4xl h-auto p-2">
+                {selectedImageUrl && (
+                    <div className="relative w-full aspect-video">
+                        <Image src={selectedImageUrl} alt="Full screen product view" layout="fill" objectFit="contain" />
+                    </div>
+                )}
+            </DialogContent>
+        </Dialog>
+
     </div>
   );
 }
-
-    
