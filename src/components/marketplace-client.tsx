@@ -35,7 +35,6 @@ const listingSchema = z.object({
     unitPrice: z.string().min(1, "Price is required"),
     description: z.string().min(10, "Description must be at least 10 characters"),
     imageURL: z.string().optional(),
-    location: z.string().optional(),
 });
 
 type ListingFormData = z.infer<typeof listingSchema>;
@@ -89,34 +88,9 @@ const CameraCaptureDialog = ({ open, onOpenChange, onCapture, T }) => {
         
         context.drawImage(videoRef.current, 0, 0, canvas.width, canvas.height);
         const imageDataUri = canvas.toDataURL('image/jpeg');
-
-        try {
-            const position = await new Promise<GeolocationPosition>((resolve, reject) => {
-                navigator.geolocation.getCurrentPosition(resolve, reject);
-            });
-            const { latitude, longitude } = position.coords;
-            
-            const geoResponse = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${latitude}&lon=${longitude}`);
-            const geoData = await geoResponse.json();
-            const address = geoData.address;
-            const locationString = [
-                address.village || address.suburb,
-                address.city_district || address.county,
-                address.state_district,
-                address.state,
-                address.postcode,
-                address.country
-            ].filter(Boolean).join(', ');
-            
-            onCapture(imageDataUri, locationString);
-            onOpenChange(false);
-        } catch (error) {
-             console.error("Error getting location or address:", error);
-             toast({ variant: 'destructive', title: 'Location Error', description: 'Could not retrieve location. Please ensure location services are enabled.' });
-             // Fallback to just capturing the image
-             onCapture(imageDataUri, 'Location not available');
-             onOpenChange(false);
-        }
+        
+        onCapture(imageDataUri);
+        onOpenChange(false);
     };
 
     return (
@@ -125,7 +99,7 @@ const CameraCaptureDialog = ({ open, onOpenChange, onCapture, T }) => {
                  <DialogHeader>
                     <DialogTitle>Live Camera Capture</DialogTitle>
                     <DialogDescription>
-                        Position the product in the frame and click capture. Location will be automatically tagged.
+                        Position the product in the frame and click capture.
                     </DialogDescription>
                 </DialogHeader>
                 <div className="relative">
@@ -186,7 +160,6 @@ export function MarketplaceClient() {
         unitPrice: '',
         description: '',
         imageURL: '',
-        location: '',
     }
   });
   
@@ -233,7 +206,6 @@ export function MarketplaceClient() {
         description: data.description,
         imageURL: data.imageURL || `https://picsum.photos/seed/${data.productName.replace(/\s+/g, '')}/600/400`,
         dataAiHint: data.productName.toLowerCase(),
-        location: data.location,
     };
 
     try {
@@ -287,13 +259,11 @@ export function MarketplaceClient() {
       setIsCameraDialogOpen(true);
   }
 
-  const handleCapture = (imageDataUri: string, locationString: string) => {
+  const handleCapture = (imageDataUri: string) => {
       if (activeForm === 'create') {
           form.setValue('imageURL', imageDataUri);
-          form.setValue('location', locationString);
       } else if (activeForm === 'edit') {
           editForm.setValue('imageURL', imageDataUri);
-          editForm.setValue('location', locationString);
       }
   }
 
@@ -319,12 +289,6 @@ export function MarketplaceClient() {
                   className="object-cover rounded-t-lg"
                   data-ai-hint={listing.dataAiHint}
                   />
-                  {listing.location && (
-                    <div className="absolute bottom-0 left-0 right-0 p-2 bg-black/50 text-white text-xs flex items-center gap-1">
-                        <MapPin className="h-3 w-3" />
-                        <span className="truncate">{listing.location}</span>
-                    </div>
-                  )}
                   {user?.id === listing.sellerId && (
                       <div className="absolute top-2 right-2">
                           <DropdownMenu>
@@ -449,16 +413,12 @@ export function MarketplaceClient() {
             <FormField control={aForm.control} name="description" render={({ field }) => (
                 <FormItem><FormLabel>Description</FormLabel><FormControl><Textarea {...field} placeholder="Describe your product..." /></FormControl><FormMessage /></FormItem>
             )} />
-
-            <FormField control={aForm.control} name="location" render={({ field }) => (
-                <FormItem><FormLabel>Location</FormLabel><FormControl><Input {...field} placeholder="Location will be auto-filled by camera" /></FormControl><FormMessage /></FormItem>
-            )} />
             
             <FormItem>
                 <FormLabel>Product Image</FormLabel>
                  <div>
                     <Button type="button" variant="outline" onClick={() => openCameraDialog(formType)} className="w-full">
-                        <Camera className="mr-2 h-4 w-4" /> Capture Product Image with Location
+                        <Camera className="mr-2 h-4 w-4" /> Capture Product Image
                     </Button>
                  </div>
                  {aForm.watch('imageURL') && (
@@ -679,5 +639,3 @@ export function MarketplaceClient() {
     </div>
   );
 }
-
-    
