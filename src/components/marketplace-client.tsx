@@ -72,7 +72,9 @@ const CameraCaptureDialog = ({ open, onOpenChange, onCapture, T }) => {
             }
         };
 
-        getCameraPermission();
+        if (open) {
+            getCameraPermission();
+        }
         
         return () => {
             if (stream) {
@@ -656,5 +658,3 @@ export function MarketplaceClient() {
     </div>
   );
 }
-
-    
