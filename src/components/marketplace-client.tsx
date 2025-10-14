@@ -282,17 +282,6 @@ export function MarketplaceClient() {
     setListingToDelete(null);
   }
 
- const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>, aForm: typeof form | typeof editForm) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        aForm.setValue('imageURL', reader.result as string);
-      };
-      reader.readAsDataURL(file);
-    }
-  }
-
   const openCameraDialog = (formType: 'create' | 'edit') => {
       setActiveForm(formType);
       setIsCameraDialogOpen(true);
@@ -467,12 +456,9 @@ export function MarketplaceClient() {
             
             <FormItem>
                 <FormLabel>Product Image</FormLabel>
-                 <div className="flex gap-2">
-                    <FormControl className="flex-grow">
-                        <Input type="file" accept="image/*" onChange={(e) => handleImageChange(e, aForm)} />
-                    </FormControl>
-                    <Button type="button" variant="outline" onClick={() => openCameraDialog(formType)}>
-                        <Camera className="mr-2 h-4 w-4" /> Use Camera
+                 <div>
+                    <Button type="button" variant="outline" onClick={() => openCameraDialog(formType)} className="w-full">
+                        <Camera className="mr-2 h-4 w-4" /> Capture Product Image with Location
                     </Button>
                  </div>
                  {aForm.watch('imageURL') && (
