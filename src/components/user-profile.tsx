@@ -22,6 +22,8 @@ import { useTheme } from 'next-themes';
 import { useLanguage } from '@/context/language-context';
 import { useAuth } from '@/context/auth-context';
 import { updateUserAction } from '@/app/actions';
+import { auth } from '@/lib/firebase';
+import { sendPasswordResetEmail } from 'firebase/auth';
 
 
 const farmerEditSchema = z.object({
@@ -122,6 +124,24 @@ export function UserProfile() {
             setIsUploading(false);
         }
     };
+    
+    const handleChangePassword = async () => {
+        if (!user || !user.email) return;
+        try {
+            await sendPasswordResetEmail(auth, user.email);
+            toast({
+                title: 'Password Reset Email Sent',
+                description: `A password reset link has been sent to ${user.email}.`,
+            });
+        } catch (error: any) {
+             toast({
+                variant: 'destructive',
+                title: 'Error',
+                description: 'Failed to send password reset email. Please try again later.',
+            });
+        }
+    }
+
 
     if (loading || !user) {
         return (
@@ -344,7 +364,7 @@ export function UserProfile() {
               </div>
                <Separator />
                {user.role === 'company' && (
-                <Button variant="outline">
+                <Button variant="outline" onClick={handleChangePassword}>
                     <Lock className="mr-2 h-4 w-4" />
                     Change Password
                 </Button>
@@ -364,3 +384,5 @@ export function UserProfile() {
     </div>
   );
 }
+
+    
