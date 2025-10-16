@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -48,7 +49,6 @@ const farmerLoginSchema = z.object({
 
 const companyLoginSchema = z.object({
   email: z.string().email("Please enter a valid email."),
-  password: z.string().min(1, "Password is required."),
 });
 
 type FarmerLoginData = z.infer<typeof farmerLoginSchema>;
@@ -80,55 +80,14 @@ const CompanyLoginForm = ({ onSubmit, isSubmitting, T }) => {
     const { toast } = useToast();
     const form = useForm<CompanyLoginData>({
         resolver: zodResolver(companyLoginSchema),
-        defaultValues: { email: '', password: '' },
+        defaultValues: { email: '' },
     });
-    
-    const handleForgotPassword = async () => {
-        const email = form.getValues("email");
-        if (!email) {
-            toast({
-                variant: 'destructive',
-                title: "Email Required",
-                description: "Please enter your email address to reset your password.",
-            });
-            return;
-        }
-        try {
-            await sendPasswordResetEmail(auth, email);
-            toast({
-                title: "Password Reset Email Sent",
-                description: `If an account exists for ${email}, a password reset link has been sent. Please check your inbox and spam folder.`,
-            });
-        } catch (error: any) {
-            let errorMessage = "Could not send password reset email. Please try again.";
-            if (error.code === 'auth/user-not-found') {
-                errorMessage = "No account found with this email address. Please check for typos.";
-            }
-             toast({
-                variant: 'destructive',
-                title: "Password Reset Failed",
-                description: errorMessage,
-            });
-        }
-    }
 
     return (
         <Form {...form}>
             <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4 pt-4">
                 <FormField control={form.control} name="email" render={({ field }) => (
                     <FormItem><FormLabel>{T.email}</FormLabel><FormControl><Input type="email" {...field} /></FormControl><FormMessage /></FormItem>
-                )} />
-                <FormField control={form.control} name="password" render={({ field }) => (
-                    <FormItem>
-                        <div className="flex justify-between items-center">
-                            <FormLabel>Password</FormLabel>
-                            <Button type="button" variant="link" className="h-auto p-0 text-xs" onClick={handleForgotPassword}>
-                                Forgot password?
-                            </Button>
-                        </div>
-                        <FormControl><Input type="password" {...field} /></FormControl>
-                        <FormMessage />
-                    </FormItem>
                 )} />
                 <Button type="submit" className="w-full mt-4" disabled={isSubmitting}>
                     {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
@@ -302,11 +261,6 @@ export function AuthForm() {
   const handleCompanyLogin = async (data: CompanyLoginData) => {
      setIsSubmitting(true);
     try {
-        // 1. Sign in with Firebase Auth
-        const userCredential = await signInWithEmailAndPassword(auth, data.email, data.password);
-        const authUser = userCredential.user;
-
-        // 2. Fetch user profile from Firestore
         const userProfile = await findUserByEmail(data.email);
         
         if (!userProfile || userProfile.role !== 'company') {
@@ -404,3 +358,5 @@ export function AuthForm() {
     </Card>
   );
 }
+
+    
