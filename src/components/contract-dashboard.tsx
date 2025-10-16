@@ -6,7 +6,7 @@ import Image from 'next/image';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Contract, fetchContractsForUser, Company, fetchCompanies, Farmer, fetchFarmers, FarmerUpdate, fetchFarmerUpdates, CompanyGuideline, fetchCompanyGuidelines } from '@/lib/contracts-db';
-import { Loader2, Send, Upload, Check, XIcon, PlusCircle, Trash2, MessageSquare, Briefcase, Reply, Building, User } from 'lucide-react';
+import { Loader2, Send, Upload, Check, XIcon, PlusCircle, Trash2, MessageSquare, Briefcase, Reply, Building, User, Camera, MapPin } from 'lucide-react';
 import { Badge } from './ui/badge';
 import { Separator } from './ui/separator';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogClose } from '@/components/ui/dialog';
@@ -28,6 +28,7 @@ import { Skeleton } from './ui/skeleton';
 import { Avatar, AvatarFallback, AvatarImage } from './ui/avatar';
 import { ScrollArea } from './ui/scroll-area';
 import { cn } from '@/lib/utils';
+import { Alert, AlertDescription, AlertTitle } from './ui/alert';
 
 const contractSchema = z.object({
     companyId: z.string(),
@@ -47,6 +48,8 @@ const farmerUpdateSchema = z.object({
   pesticideUsed: z.string().min(1, 'Please enter pesticide details'),
   notes: z.string().optional(),
   photoDataUri: z.string().optional(),
+  location: z.string().optional(),
+  captureTimestamp: z.string().optional(),
 });
 type FarmerUpdateFormData = z.infer<typeof farmerUpdateSchema>;
 
@@ -75,11 +78,17 @@ export function ContractDashboard({ userType }: ContractDashboardProps) {
   const [companyGuidelines, setCompanyGuidelines] = useState<CompanyGuideline[]>([]);
   const [isDetailsLoading, setIsDetailsLoading] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
-  const [isUploading, setIsUploading] = useState(false);
-  const [uploadProgress, setUploadProgress] = useState(0);
+  const [isCameraDialogOpen, setIsCameraDialogOpen] = useState(false);
+
+  const [hasCameraPermission, setHasCameraPermission] = useState<boolean | null>(null);
+  const [gpsPosition, setGpsPosition] = useState<GeolocationPosition | null>(null);
+  const [gpsError, setGpsError] = useState<string | null>(null);
+  const [locationName, setLocationName] = useState<string | null>(null);
+
   const { getUiText } = useLanguage();
   const T = getUiText().contracts;
-  const fileInputRef = useRef<HTMLInputElement>(null);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
   const companyGuidelineMessageRef = useRef<HTMLTextAreaElement>(null);
 
 
@@ -91,7 +100,7 @@ export function ContractDashboard({ userType }: ContractDashboardProps) {
 
   const farmerUpdateForm = useForm<FarmerUpdateFormData>({
     resolver: zodResolver(farmerUpdateSchema),
-    defaultValues: { fertilizerUsed: '', pesticideUsed: '', notes: '', photoDataUri: '' }
+    defaultValues: { fertilizerUsed: '', pesticideUsed: '', notes: '', photoDataUri: '', location: '', captureTimestamp: '' }
   });
   
   const companyGuidelineForm = useForm<CompanyGuidelineFormData>({
@@ -135,6 +144,74 @@ export function ContractDashboard({ userType }: ContractDashboardProps) {
   useEffect(() => {
     loadDashboardData();
   }, [loadDashboardData]);
+
+  const reverseGeocode = async (lat: number, lon: number) => {
+    try {
+      const response = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lon}&accept-language=en`);
+      const data = await response.json();
+      if (data && data.address) {
+        const { village, town, city, county, state_district, state, postcode, country } = data.address;
+        const locationParts = [
+            village, town, city, county, state_district, state, country, postcode
+        ].filter(Boolean);
+        setLocationName(locationParts.join(', '));
+      } else {
+        setLocationName('Location not found');
+      }
+    } catch (e) {
+      console.error('Reverse geocoding failed', e);
+      setLocationName('Location lookup failed');
+    }
+  };
+
+  useEffect(() => {
+    if (isCameraDialogOpen) {
+      const getCameraPermission = async () => {
+        try {
+          const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+          setHasCameraPermission(true);
+          if (videoRef.current) {
+            videoRef.current.srcObject = stream;
+          }
+        } catch (error) {
+          console.error('Error accessing camera:', error);
+          setHasCameraPermission(false);
+          toast({
+            variant: 'destructive',
+            title: 'Camera Access Denied',
+            description: 'Please enable camera permissions in your browser settings to use this feature.',
+          });
+        }
+      };
+      getCameraPermission();
+
+      const getGpsPosition = () => {
+        if (navigator.geolocation) {
+          navigator.geolocation.getCurrentPosition(
+            (position) => {
+              setGpsPosition(position);
+              reverseGeocode(position.coords.latitude, position.coords.longitude);
+              setGpsError(null);
+            },
+            (error) => {
+              setGpsError(error.message || "GPS not available");
+              setLocationName(null);
+            },
+            { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+          );
+        } else {
+          setGpsError('Geolocation is not supported by this browser.');
+        }
+      };
+      getGpsPosition();
+    } else {
+      if (videoRef.current && videoRef.current.srcObject) {
+        const stream = videoRef.current.srcObject as MediaStream;
+        stream.getTracks().forEach(track => track.stop());
+        videoRef.current.srcObject = null;
+      }
+    }
+  }, [isCameraDialogOpen, toast]);
 
   const handlePostContract = async () => {
     if (!user || user.role !== 'company') return;
@@ -207,15 +284,11 @@ export function ContractDashboard({ userType }: ContractDashboardProps) {
   const handleAddFarmerUpdate = async (data: FarmerUpdateFormData) => {
     if (!selectedContract || !user) return;
 
-    const result = await addFarmerUpdateAction(selectedContract.id, {
-        fertilizerUsed: data.fertilizerUsed,
-        pesticideUsed: data.pesticideUsed,
-        notes: data.notes,
-    }, data.photoDataUri);
+    const result = await addFarmerUpdateAction(selectedContract.id, data);
 
     if (result.success) {
       toast({ title: "Update Added", description: "Your update has been logged." });
-      farmerUpdateForm.reset({ fertilizerUsed: '', pesticideUsed: '', notes: '', photoDataUri: '' });
+      farmerUpdateForm.reset({ fertilizerUsed: '', pesticideUsed: '', notes: '', photoDataUri: '', location: '', captureTimestamp: '' });
       await loadDetailsData(selectedContract.id);
     } else {
       toast({ variant: "destructive", title: "Error", description: result.error });
@@ -234,29 +307,48 @@ export function ContractDashboard({ userType }: ContractDashboardProps) {
     }
   }
 
-  const handleFileChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    if (!file) return;
+  const handleCapturePhoto = () => {
+    if (videoRef.current && canvasRef.current && hasCameraPermission) {
+        const video = videoRef.current;
+        const canvas = canvasRef.current;
+        const timestamp = new Date();
 
-    setIsUploading(true);
-    setUploadProgress(30);
+        canvas.width = video.videoWidth;
+        canvas.height = video.videoHeight;
+        const context = canvas.getContext('2d');
+        
+        if (context) {
+            context.drawImage(video, 0, 0, canvas.width, canvas.height);
+            
+            context.fillStyle = 'rgba(0, 0, 0, 0.5)';
+            context.fillRect(0, canvas.height - 40, canvas.width, 40);
+            context.fillStyle = 'white';
+            context.font = '14px Arial';
+            
+            const timestampString = timestamp.toLocaleString();
+            context.fillText(timestampString, 10, canvas.height - 22);
 
-    const reader = new FileReader();
-    reader.readAsDataURL(file);
-    reader.onload = () => {
-        setUploadProgress(100);
-        farmerUpdateForm.setValue('photoDataUri', reader.result as string);
-        toast({ title: "Image Ready", description: "Image is ready to be submitted with your update." });
-        setIsUploading(false);
-    };
-    reader.onerror = (error) => {
-        console.error("Error reading file:", error);
-        toast({ variant: 'destructive', title: "Read Failed", description: "Could not read the image file." });
-        setIsUploading(false);
-    };
+            let locationString = "GPS: Not available";
+            if (locationName) {
+                locationString = `📍 ${locationName}`;
+                context.fillText(locationString, 10, canvas.height - 8);
+            } else if (gpsPosition) {
+                const { latitude, longitude } = gpsPosition.coords;
+                locationString = `GPS: ${latitude.toFixed(5)}, ${longitude.toFixed(5)}`;
+                context.fillText(locationString, 10, canvas.height - 8);
+            } else {
+                 context.fillText(locationString, 10, canvas.height - 8);
+            }
 
-    if (fileInputRef.current) {
-        fileInputRef.current.value = '';
+            const dataUri = canvas.toDataURL('image/jpeg');
+
+            farmerUpdateForm.setValue('photoDataUri', dataUri);
+            farmerUpdateForm.setValue('captureTimestamp', timestampString);
+            farmerUpdateForm.setValue('location', locationString);
+
+            toast({ title: "Image Captured", description: "Geotagged image is ready." });
+            setIsCameraDialogOpen(false);
+        }
     }
   };
   
@@ -482,7 +574,7 @@ export function ContractDashboard({ userType }: ContractDashboardProps) {
                         ) : (
                         <div className="grid md:grid-cols-2 gap-x-8 gap-y-6">
                             {/* Left Pane */}
-                            <div className="space-y-6">
+                            <div className="flex flex-col space-y-4">
                                 <Card>
                                     <CardHeader>
                                         <CardTitle className="text-base">{T.detailsDialog.terms}</CardTitle>
@@ -507,21 +599,21 @@ export function ContractDashboard({ userType }: ContractDashboardProps) {
                                         <CardContent>
                                             <Form {...farmerUpdateForm}>
                                                 <form onSubmit={farmerUpdateForm.handleSubmit(handleAddFarmerUpdate)} className="space-y-4">
-                                                    <FormField control={farmerUpdateForm.control} name="fertilizerUsed" render={({ field }) => (
+                                                     <FormField control={farmerUpdateForm.control} name="fertilizerUsed" render={({ field }) => (
                                                         <FormItem>
                                                             <FormLabel>Fertilizer Used</FormLabel>
                                                             <FormControl><Input {...field} placeholder={T.detailsDialog.fertilizerPlaceholder} /></FormControl>
                                                             <FormMessage/>
                                                         </FormItem>
                                                     )} />
-                                                    <FormField control={farmerUpdateForm.control} name="pesticideUsed" render={({ field }) => (
+                                                     <FormField control={farmerUpdateForm.control} name="pesticideUsed" render={({ field }) => (
                                                         <FormItem>
                                                             <FormLabel>Pesticide Used</FormLabel>
                                                             <FormControl><Input {...field} placeholder={T.detailsDialog.pesticidePlaceholder} /></FormControl>
                                                             <FormMessage/>
                                                         </FormItem>
                                                     )} />
-                                                    <FormField control={farmerUpdateForm.control} name="notes" render={({ field }) => (
+                                                     <FormField control={farmerUpdateForm.control} name="notes" render={({ field }) => (
                                                         <FormItem>
                                                             <FormLabel>Notes</FormLabel>
                                                             <FormControl><Textarea {...field} placeholder={T.detailsDialog.notesPlaceholder} /></FormControl>
@@ -529,25 +621,19 @@ export function ContractDashboard({ userType }: ContractDashboardProps) {
                                                         </FormItem>
                                                     )} />
                                                     
-                                                    {isUploading && (
-                                                        <div className="space-y-1">
-                                                            <Progress value={uploadProgress} />
-                                                            <p className="text-xs text-muted-foreground text-center">Uploading... {Math.round(uploadProgress)}%</p>
-                                                        </div>
-                                                    )}
-
-                                                    {farmerUpdateForm.watch('photoDataUri') && !isUploading && (
-                                                        <div className="relative h-24 w-24">
+                                                    {farmerUpdateForm.watch('photoDataUri') && (
+                                                        <div className="relative h-24 w-24 border p-1 rounded-md">
                                                             <Image src={farmerUpdateForm.watch('photoDataUri')!} alt="Uploaded preview" fill className="rounded-md object-cover" />
+                                                            <Button variant="destructive" size="icon" className="absolute -top-2 -right-2 h-6 w-6 rounded-full" onClick={() => farmerUpdateForm.setValue('photoDataUri', '')}>
+                                                                <XIcon className="h-4 w-4" />
+                                                            </Button>
                                                         </div>
                                                     )}
                                                     <div className="flex justify-between gap-2">
-                                                        <Input type="file" accept="image/*" className="hidden" ref={fileInputRef} onChange={handleFileChange} disabled={isUploading} />
-                                                        <Button type="button" variant="outline" onClick={() => fileInputRef.current?.click()} disabled={isUploading}>
-                                                            <Upload className="mr-2 h-4 w-4" />
-                                                            {T.detailsDialog.uploadPhoto}
+                                                        <Button type="button" variant="outline" onClick={() => setIsCameraDialogOpen(true)}>
+                                                            <Camera className="mr-2 h-4 w-4" /> Capture Live Photo
                                                         </Button>
-                                                        <Button type="submit" disabled={farmerUpdateForm.formState.isSubmitting || isUploading}>
+                                                        <Button type="submit" disabled={farmerUpdateForm.formState.isSubmitting}>
                                                             {farmerUpdateForm.formState.isSubmitting && <Loader2 className="h-4 w-4 mr-2 animate-spin"/>}
                                                             {T.detailsDialog.submitUpdate}
                                                         </Button>
@@ -668,6 +754,50 @@ export function ContractDashboard({ userType }: ContractDashboardProps) {
                 )}
             </DialogContent>
         </Dialog>
+
+        {/* Live Camera Dialog for Contract Updates */}
+        <Dialog open={isCameraDialogOpen} onOpenChange={setIsCameraDialogOpen}>
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle>Capture Live Photo</DialogTitle>
+                    <DialogDescription>
+                        Point your camera at the subject and press capture. The image will be stamped with GPS data.
+                    </DialogDescription>
+                </DialogHeader>
+                <div className="relative my-4">
+                    <video ref={videoRef} className="w-full aspect-video rounded-md bg-muted" autoPlay muted playsInline />
+                    <canvas ref={canvasRef} className="hidden" />
+                    {hasCameraPermission === false && (
+                        <div className="absolute inset-0 flex items-center justify-center bg-black/50 rounded-md">
+                        <Alert variant="destructive" className="max-w-sm">
+                            <AlertTitle>Camera Access Denied</AlertTitle>
+                            <AlertDescription>
+                                Please allow camera access in your browser settings to use this feature.
+                            </AlertDescription>
+                        </Alert>
+                        </div>
+                    )}
+                    {gpsError && (
+                    <div className="absolute bottom-2 left-2 right-2">
+                        <Alert variant="destructive">
+                            <MapPin className="h-4 w-4" />
+                            <AlertTitle>GPS Error</AlertTitle>
+                            <AlertDescription>{gpsError}. Location data is required to capture a photo.</AlertDescription>
+                        </Alert>
+                    </div>
+                    )}
+                </div>
+                <DialogFooter>
+                    <Button variant="ghost" onClick={() => setIsCameraDialogOpen(false)}>Cancel</Button>
+                    <Button onClick={handleCapturePhoto} disabled={!hasCameraPermission || !!gpsError}>
+                        <Camera className="mr-2 h-4 w-4" />
+                        Capture
+                    </Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
     </div>
   );
 }
+
+    

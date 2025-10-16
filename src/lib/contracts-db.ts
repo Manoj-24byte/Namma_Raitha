@@ -36,7 +36,9 @@ export interface FarmerUpdate {
   fertilizerUsed: string;
   pesticideUsed: string;
   notes?: string;
-  photoUrl?: string; // This will now store the data URI
+  photoUrl?: string;
+  location?: string;
+  captureTimestamp?: string;
 }
 
 export interface CompanyGuideline {
@@ -179,19 +181,18 @@ export const fetchCompanyGuidelines = async (contractId: string): Promise<Compan
 
 export const addFarmerUpdate = async (
   contractId: string,
-  updateData: Omit<FarmerUpdate, 'id' | 'timestamp' | 'contractId' | 'photoUrl'>,
-  photoDataUri?: string
+  updateData: Omit<FarmerUpdate, 'id' | 'timestamp' | 'contractId'>,
 ): Promise<FarmerUpdate> => {
     
     const newUpdate: any = {
         ...updateData,
         contractId,
         timestamp: serverTimestamp(),
+        photoUrl: updateData.photoDataUri, // Use the passed data URI
     };
 
-    if (photoDataUri) {
-        newUpdate.photoUrl = photoDataUri;
-    }
+    // No need to re-upload to storage, just save the data URI directly.
+    delete newUpdate.photoDataUri;
 
     const updatesCollection = collection(firestore, 'contracts', contractId, 'farmerUpdates');
     const docRef = await addDoc(updatesCollection, newUpdate);
@@ -263,5 +264,7 @@ export const deleteContract = async (contractId: string): Promise<void> => {
     const contractRef = doc(firestore, 'contracts', contractId);
     await deleteDoc(contractRef);
 };
+
+    
 
     

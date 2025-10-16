@@ -262,11 +262,10 @@ export async function updateContractStatusAction(contractId: string, status: Con
 
 export async function addFarmerUpdateAction(
   contractId: string,
-  updateData: Omit<FarmerUpdate, 'id' | 'timestamp' | 'contractId' | 'photoUrl'>,
-  photoDataUri?: string
+  updateData: Omit<FarmerUpdate, 'id' | 'timestamp' | 'contractId' | 'photoUrl'>
 ): Promise<{ success: boolean; data?: FarmerUpdate; error?: string }> {
   try {
-    const result = await addFarmerUpdate(contractId, updateData, photoDataUri);
+    const result = await addFarmerUpdate(contractId, updateData);
 
     // After successfully adding an update, notify the company
     const contract = await getContract(contractId);
@@ -497,3 +496,5 @@ export async function markNotificationsReadAction(userId: string): Promise<{ suc
         return { success: false, error: 'Failed to mark notifications as read.' };
     }
 }
+
+    
