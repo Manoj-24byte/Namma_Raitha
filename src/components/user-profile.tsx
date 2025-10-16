@@ -343,10 +343,12 @@ export function UserProfile() {
                 <Switch id="biometric-switch" />
               </div>
                <Separator />
-               <Button variant="outline">
+               {user.role === 'company' && (
+                <Button variant="outline">
                     <Lock className="mr-2 h-4 w-4" />
                     Change Password
                 </Button>
+               )}
             </CardContent>
           </Card>
            <Card>
@@ -362,4 +364,3 @@ export function UserProfile() {
     </div>
   );
 }
-
