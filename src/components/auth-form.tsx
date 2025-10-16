@@ -317,7 +317,13 @@ export function AuthForm() {
 
     } catch (error: any) {
         console.error("Error logging in: ", error);
-        toast({ variant: 'destructive', title: T.error, description: error.message || T.errorInvalidCreds });
+        let errorMessage = T.errorInvalidCreds;
+        if (error.code === 'auth/invalid-credential' || error.code === 'auth/user-not-found' || error.code === 'auth/wrong-password') {
+            errorMessage = "Invalid credentials. Please check your email and password.";
+        } else if (error.message) {
+            errorMessage = error.message;
+        }
+        toast({ variant: 'destructive', title: T.error, description: errorMessage });
     } finally {
         setIsSubmitting(false);
     }
