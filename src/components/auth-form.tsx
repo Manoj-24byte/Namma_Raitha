@@ -97,13 +97,17 @@ const CompanyLoginForm = ({ onSubmit, isSubmitting, T }) => {
             await sendPasswordResetEmail(auth, email);
             toast({
                 title: "Password Reset Email Sent",
-                description: `If an account exists for ${email}, a password reset link has been sent. Please check your inbox.`,
+                description: `If an account exists for ${email}, a password reset link has been sent. Please check your inbox and spam folder.`,
             });
         } catch (error: any) {
+            let errorMessage = "Could not send password reset email. Please try again.";
+            if (error.code === 'auth/user-not-found') {
+                errorMessage = "No account found with this email address. Please check for typos.";
+            }
              toast({
                 variant: 'destructive',
                 title: "Password Reset Failed",
-                description: "Could not send password reset email. Please try again.",
+                description: errorMessage,
             });
         }
     }
