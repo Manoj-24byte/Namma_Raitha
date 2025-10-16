@@ -1,5 +1,4 @@
 
-
 'use client';
 
 import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
@@ -27,6 +26,7 @@ import { useRouter } from 'next/navigation';
 import { Progress } from './ui/progress';
 import { Skeleton } from './ui/skeleton';
 import { Avatar, AvatarFallback, AvatarImage } from './ui/avatar';
+import { ScrollArea } from './ui/scroll-area';
 import { cn } from '@/lib/utils';
 
 const contractSchema = z.object({
@@ -477,171 +477,172 @@ export function ContractDashboard({ userType }: ContractDashboardProps) {
                     {isDetailsLoading ? (
                         <div className="flex-1 flex items-center justify-center"><Loader2 className="h-8 w-8 animate-spin" /></div>
                     ) : (
-                    <div className="grid md:grid-cols-2 gap-6 flex-1 overflow-hidden">
-                        <div className="flex flex-col space-y-4 overflow-y-auto pr-4">
-                           <div>
-                                <h4 className="font-semibold mb-2">{T.contractTerms}</h4>
-                                <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm p-3 rounded-md bg-muted/50">
-                                    <div>
-                                        <span className="font-semibold">{T.status}:</span> 
-                                        <Badge variant={selectedContract.status === 'Active' ? 'default' : (selectedContract.status === 'Open' ? 'outline' : 'secondary')}>{selectedContract.status}</Badge>
-                                    </div>
-                                    <div><span className="font-semibold">{T.seedType}:</span> {selectedContract.seedType}</div>
-                                    <div><span className="font-semibold">{T.rate}:</span> Rs {selectedContract.agreedRatePerKg}/kg</div>
-                                    <div><span className="font-semibold">{T.expectedYield}:</span> {selectedContract.expectedYieldKg} kg</div>
-                                    <div className="col-span-2"><span className="font-semibold">{T.period}:</span> {new Date(selectedContract.startDate).toLocaleDateString()} - {new Date(selectedContract.endDate).toLocaleDateString()}</div>
-                                </div>
-                            </div>
-                            
-                            {user.role === 'farmer' && selectedContract.status === 'Active' && (
-                                <Card>
-                                     <CardContent className="p-4">
-                                        <h4 className="font-semibold mb-2 text-base">{T.logUpdate}</h4>
-                                        <Form {...farmerUpdateForm}>
-                                            <form onSubmit={farmerUpdateForm.handleSubmit(handleAddFarmerUpdate)} className="space-y-2">
-                                                <FormField control={farmerUpdateForm.control} name="fertilizerUsed" render={({ field }) => (
-                                                    <FormItem><FormControl><Input {...field} placeholder={T.fertilizerPlaceholder} /></FormControl><FormMessage/></FormItem>
-                                                )} />
-                                                <FormField control={farmerUpdateForm.control} name="pesticideUsed" render={({ field }) => (
-                                                    <FormItem><FormControl><Input {...field} placeholder={T.pesticidePlaceholder} /></FormControl><FormMessage/></FormItem>
-                                                )} />
-                                                <FormField control={farmerUpdateForm.control} name="notes" render={({ field }) => (
-                                                    <FormItem><FormControl><Textarea {...field} placeholder={T.notesPlaceholder} /></FormControl><FormMessage/></FormItem>
-                                                )} />
-                                                
-                                                {isUploading && (
-                                                    <div className="space-y-1">
-                                                        <Progress value={uploadProgress} />
-                                                        <p className="text-xs text-muted-foreground text-center">Uploading... {Math.round(uploadProgress)}%</p>
-                                                    </div>
-                                                )}
-
-                                                {farmerUpdateForm.watch('photoDataUri') && !isUploading && (
-                                                    <div className="relative h-24 w-24">
-                                                        <Image src={farmerUpdateForm.watch('photoDataUri')!} alt="Uploaded preview" fill className="rounded-md object-cover" />
-                                                    </div>
-                                                )}
-                                                <div className="flex justify-between gap-2">
-                                                    <Input type="file" accept="image/*" className="hidden" ref={fileInputRef} onChange={handleFileChange} disabled={isUploading} />
-                                                    <Button type="button" variant="outline" onClick={() => fileInputRef.current?.click()} disabled={isUploading}>
-                                                        <Upload className="mr-2 h-4 w-4" />
-                                                        {T.uploadPhoto}
-                                                    </Button>
-                                                    <Button type="submit" disabled={farmerUpdateForm.formState.isSubmitting || isUploading}>
-                                                        {farmerUpdateForm.formState.isSubmitting && <Loader2 className="h-4 w-4 mr-2 animate-spin"/>}
-                                                        {T.submitUpdate}
-                                                    </Button>
-                                                </div>
-                                            </form>
-                                        </Form>
-                                    </CardContent>
-                                </Card>
-                            )}
-
-                             {user.role === 'company' && selectedContract.status === 'Active' && (
-                                <Card>
-                                    <CardContent className="p-4">
-                                         <h4 className="font-semibold mb-2 text-base">{T.sendGuideline}</h4>
-                                        <Form {...companyGuidelineForm}>
-                                            <form onSubmit={companyGuidelineForm.handleSubmit(handleAddCompanyGuideline)} className="space-y-2">
-                                                <FormField control={companyGuidelineForm.control} name="instructionType" render={({ field }) => (
-                                                    <FormItem>
-                                                        <Select onValueChange={field.onChange} value={field.value}>
-                                                            <FormControl><SelectTrigger><SelectValue /></SelectTrigger></FormControl>
-                                                            <SelectContent>
-                                                                <SelectItem value="General">General</SelectItem>
-                                                                <SelectItem value="Fertilizer Reminder">Fertilizer Reminder</SelectItem>
-                                                                <SelectItem value="Pest Control">Pest Control</SelectItem>
-                                                                <SelectItem value="Harvest Notice">Harvest Notice</SelectItem>
-                                                                <SelectItem value="Reply to Update">Reply to Update</SelectItem>
-                                                            </SelectContent>
-                                                        </Select>
-                                                    </FormItem>
-                                                )} />
-                                                <FormField control={companyGuidelineForm.control} name="message" render={({ field }) => (
-                                                    <FormItem>
-                                                        <FormControl><Textarea {...field} ref={companyGuidelineMessageRef} placeholder={T.guidelinePlaceholder} rows={4} /></FormControl>
-                                                        <FormMessage/>
-                                                    </FormItem>
-                                                )} />
-                                                <Button type="submit" disabled={companyGuidelineForm.formState.isSubmitting}>
-                                                  {companyGuidelineForm.formState.isSubmitting && <Loader2 className="h-4 w-4 mr-2 animate-spin"/>}
-                                                  <Send className="h-4 w-4 mr-2" /> Send
-                                                </Button>
-                                            </form>
-                                        </Form>
-                                    </CardContent>
-                                </Card>
-                            )}
-
-                             {generalGuidelines.length > 0 && (
+                    <ScrollArea className="flex-1 -mx-6">
+                        <div className="grid md:grid-cols-2 gap-6 px-6">
+                            <div className="flex flex-col space-y-4">
                                 <div>
-                                    <h4 className="font-semibold mb-2">{T.companyGuidelines}</h4>
-                                    <div className="space-y-2">
-                                        {generalGuidelines.map(g => (
-                                            <div key={g.id} className="text-sm p-3 rounded-md border bg-blue-50 border-blue-200 dark:bg-blue-900/20 dark:border-blue-700/40">
-                                                 <p className="font-bold text-blue-800 dark:text-blue-300">{g.instructionType}</p>
-                                                 <p className="text-sm text-blue-700 dark:text-blue-400 whitespace-pre-wrap">{g.message}</p>
-                                                 <p className="text-xs text-muted-foreground mt-2">{new Date(g.guidelineTimestamp).toLocaleString()}</p>
-                                            </div>
-                                        ))}
+                                    <h4 className="font-semibold mb-2">{T.contractTerms}</h4>
+                                    <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm p-3 rounded-md bg-muted/50">
+                                        <div>
+                                            <span className="font-semibold">{T.status}:</span> 
+                                            <Badge variant={selectedContract.status === 'Active' ? 'default' : (selectedContract.status === 'Open' ? 'outline' : 'secondary')}>{selectedContract.status}</Badge>
+                                        </div>
+                                        <div><span className="font-semibold">{T.seedType}:</span> {selectedContract.seedType}</div>
+                                        <div><span className="font-semibold">{T.rate}:</span> Rs {selectedContract.agreedRatePerKg}/kg</div>
+                                        <div><span className="font-semibold">{T.expectedYield}:</span> {selectedContract.expectedYieldKg} kg</div>
+                                        <div className="col-span-2"><span className="font-semibold">{T.period}:</span> {new Date(selectedContract.startDate).toLocaleDateString()} - {new Date(selectedContract.endDate).toLocaleDateString()}</div>
                                     </div>
                                 </div>
-                             )}
+                                
+                                {user.role === 'farmer' && selectedContract.status === 'Active' && (
+                                    <Card>
+                                        <CardContent className="p-4">
+                                            <h4 className="font-semibold mb-2 text-base">{T.logUpdate}</h4>
+                                            <Form {...farmerUpdateForm}>
+                                                <form onSubmit={farmerUpdateForm.handleSubmit(handleAddFarmerUpdate)} className="space-y-2">
+                                                    <FormField control={farmerUpdateForm.control} name="fertilizerUsed" render={({ field }) => (
+                                                        <FormItem><FormControl><Input {...field} placeholder={T.fertilizerPlaceholder} /></FormControl><FormMessage/></FormItem>
+                                                    )} />
+                                                    <FormField control={farmerUpdateForm.control} name="pesticideUsed" render={({ field }) => (
+                                                        <FormItem><FormControl><Input {...field} placeholder={T.pesticidePlaceholder} /></FormControl><FormMessage/></FormItem>
+                                                    )} />
+                                                    <FormField control={farmerUpdateForm.control} name="notes" render={({ field }) => (
+                                                        <FormItem><FormControl><Textarea {...field} placeholder={T.notesPlaceholder} /></FormControl><FormMessage/></FormItem>
+                                                    )} />
+                                                    
+                                                    {isUploading && (
+                                                        <div className="space-y-1">
+                                                            <Progress value={uploadProgress} />
+                                                            <p className="text-xs text-muted-foreground text-center">Uploading... {Math.round(uploadProgress)}%</p>
+                                                        </div>
+                                                    )}
 
-                        </div>
-
-                        {/* Right Pane: Timeline */}
-                        <div className="flex flex-col space-y-4 overflow-y-auto pr-4">
-                             <h4 className="font-semibold mb-2">Contract Timeline</h4>
-                              <div className="space-y-4">
-                                {timelineEvents.length > 0 ? timelineEvents.map(event => {
-                                    const updateReplies = replies.filter(r => r.message.includes(`[reply_to_update_id:${event.id}]`));
-                                    return (
-                                        <div key={event.id} className="p-3 rounded-lg border bg-green-50 border-green-200 dark:bg-green-900/20 dark:border-green-700/40 space-y-2">
-                                            <div className="flex items-start gap-3">
-                                                <Avatar className="h-8 w-8">
-                                                    <AvatarFallback><User /></AvatarFallback>
-                                                </Avatar>
-                                                <div className="text-sm space-y-1 flex-1">
-                                                    <p><strong>{T.fertilizerUsed}:</strong> {event.fertilizerUsed}</p>
-                                                    <p><strong>{T.pesticideUsed}:</strong> {event.pesticideUsed}</p>
-                                                    {event.notes && <p><strong>{T.notes}:</strong> {event.notes}</p>}
-                                                    {event.photoUrl && <a href={event.photoUrl} target="_blank" className="text-green-600 hover:underline" rel="noopener noreferrer">{T.viewPhoto}</a>}
-                                                </div>
-                                            </div>
-                                            <div className="flex justify-between items-center">
-                                                <p className="text-xs text-muted-foreground">{new Date(event.timestamp).toLocaleString()}</p>
-                                                {user.role === 'company' && (
-                                                    <Button variant="ghost" size="sm" onClick={() => handleReplyToUpdate(event)}>
-                                                        <Reply className="h-3 w-3 mr-1" />
-                                                        Reply
-                                                    </Button>
-                                                )}
-                                            </div>
-                                            
-                                            {/* Nested Replies */}
-                                            {updateReplies.map(reply => (
-                                                <div key={reply.id} className="ml-8 mt-2 p-3 rounded-lg border bg-blue-50 border-blue-200 dark:bg-blue-900/20 dark:border-blue-700/40 flex items-start gap-3">
-                                                    <Avatar className="h-8 w-8">
-                                                        <AvatarFallback><Building /></AvatarFallback>
-                                                    </Avatar>
-                                                    <div className="flex-1">
-                                                        <p className="font-bold text-blue-800 dark:text-blue-300">{reply.instructionType}</p>
-                                                        <p className="text-sm text-blue-700 dark:text-blue-400 whitespace-pre-wrap">{reply.message.split('[reply_to_update_id:')[0].trim()}</p>
-                                                        <p className="text-xs text-muted-foreground mt-2">{new Date(reply.guidelineTimestamp).toLocaleString()}</p>
+                                                    {farmerUpdateForm.watch('photoDataUri') && !isUploading && (
+                                                        <div className="relative h-24 w-24">
+                                                            <Image src={farmerUpdateForm.watch('photoDataUri')!} alt="Uploaded preview" fill className="rounded-md object-cover" />
+                                                        </div>
+                                                    )}
+                                                    <div className="flex justify-between gap-2">
+                                                        <Input type="file" accept="image/*" className="hidden" ref={fileInputRef} onChange={handleFileChange} disabled={isUploading} />
+                                                        <Button type="button" variant="outline" onClick={() => fileInputRef.current?.click()} disabled={isUploading}>
+                                                            <Upload className="mr-2 h-4 w-4" />
+                                                            {T.uploadPhoto}
+                                                        </Button>
+                                                        <Button type="submit" disabled={farmerUpdateForm.formState.isSubmitting || isUploading}>
+                                                            {farmerUpdateForm.formState.isSubmitting && <Loader2 className="h-4 w-4 mr-2 animate-spin"/>}
+                                                            {T.submitUpdate}
+                                                        </Button>
                                                     </div>
+                                                </form>
+                                            </Form>
+                                        </CardContent>
+                                    </Card>
+                                )}
+
+                                {user.role === 'company' && selectedContract.status === 'Active' && (
+                                    <Card>
+                                        <CardContent className="p-4">
+                                            <h4 className="font-semibold mb-2 text-base">{T.sendGuideline}</h4>
+                                            <Form {...companyGuidelineForm}>
+                                                <form onSubmit={companyGuidelineForm.handleSubmit(handleAddCompanyGuideline)} className="space-y-2">
+                                                    <FormField control={companyGuidelineForm.control} name="instructionType" render={({ field }) => (
+                                                        <FormItem>
+                                                            <Select onValueChange={field.onChange} value={field.value}>
+                                                                <FormControl><SelectTrigger><SelectValue /></SelectTrigger></FormControl>
+                                                                <SelectContent>
+                                                                    <SelectItem value="General">General</SelectItem>
+                                                                    <SelectItem value="Fertilizer Reminder">Fertilizer Reminder</SelectItem>
+                                                                    <SelectItem value="Pest Control">Pest Control</SelectItem>
+                                                                    <SelectItem value="Harvest Notice">Harvest Notice</SelectItem>
+                                                                    <SelectItem value="Reply to Update">Reply to Update</SelectItem>
+                                                                </SelectContent>
+                                                            </Select>
+                                                        </FormItem>
+                                                    )} />
+                                                    <FormField control={companyGuidelineForm.control} name="message" render={({ field }) => (
+                                                        <FormItem>
+                                                            <FormControl><Textarea {...field} ref={companyGuidelineMessageRef} placeholder={T.guidelinePlaceholder} rows={4} /></FormControl>
+                                                            <FormMessage/>
+                                                        </FormItem>
+                                                    )} />
+                                                    <Button type="submit" disabled={companyGuidelineForm.formState.isSubmitting}>
+                                                    {companyGuidelineForm.formState.isSubmitting && <Loader2 className="h-4 w-4 mr-2 animate-spin"/>}
+                                                    <Send className="h-4 w-4 mr-2" /> Send
+                                                    </Button>
+                                                </form>
+                                            </Form>
+                                        </CardContent>
+                                    </Card>
+                                )}
+
+                                {generalGuidelines.length > 0 && (
+                                    <div>
+                                        <h4 className="font-semibold mb-2">{T.companyGuidelines}</h4>
+                                        <div className="space-y-2">
+                                            {generalGuidelines.map(g => (
+                                                <div key={g.id} className="text-sm p-3 rounded-md border bg-blue-50 border-blue-200 dark:bg-blue-900/20 dark:border-blue-700/40">
+                                                    <p className="font-bold text-blue-800 dark:text-blue-300">{g.instructionType}</p>
+                                                    <p className="text-sm text-blue-700 dark:text-blue-400 whitespace-pre-wrap">{g.message}</p>
+                                                    <p className="text-xs text-muted-foreground mt-2">{new Date(g.guidelineTimestamp).toLocaleString()}</p>
                                                 </div>
                                             ))}
-
                                         </div>
-                                    )
-                                }) : (
-                                    <p className="text-sm text-muted-foreground">{T.noFarmerUpdates}</p>
+                                    </div>
                                 )}
-                              </div>
+                            </div>
+
+                            {/* Right Pane: Timeline */}
+                            <div className="flex flex-col space-y-4">
+                                <h4 className="font-semibold mb-2">Contract Timeline</h4>
+                                <div className="space-y-4">
+                                    {timelineEvents.length > 0 ? timelineEvents.map(event => {
+                                        const updateReplies = replies.filter(r => r.message.includes(`[reply_to_update_id:${event.id}]`));
+                                        return (
+                                            <div key={event.id} className="p-3 rounded-lg border bg-green-50 border-green-200 dark:bg-green-900/20 dark:border-green-700/40 space-y-2">
+                                                <div className="flex items-start gap-3">
+                                                    <Avatar className="h-8 w-8">
+                                                        <AvatarFallback><User /></AvatarFallback>
+                                                    </Avatar>
+                                                    <div className="text-sm space-y-1 flex-1">
+                                                        <p><strong>{T.fertilizerUsed}:</strong> {event.fertilizerUsed}</p>
+                                                        <p><strong>{T.pesticideUsed}:</strong> {event.pesticideUsed}</p>
+                                                        {event.notes && <p><strong>{T.notes}:</strong> {event.notes}</p>}
+                                                        {event.photoUrl && <a href={event.photoUrl} target="_blank" className="text-green-600 hover:underline" rel="noopener noreferrer">{T.viewPhoto}</a>}
+                                                    </div>
+                                                </div>
+                                                <div className="flex justify-between items-center">
+                                                    <p className="text-xs text-muted-foreground">{new Date(event.timestamp).toLocaleString()}</p>
+                                                    {user.role === 'company' && (
+                                                        <Button variant="ghost" size="sm" onClick={() => handleReplyToUpdate(event)}>
+                                                            <Reply className="h-3 w-3 mr-1" />
+                                                            Reply
+                                                        </Button>
+                                                    )}
+                                                </div>
+                                                
+                                                {/* Nested Replies */}
+                                                {updateReplies.map(reply => (
+                                                    <div key={reply.id} className="ml-8 mt-2 p-3 rounded-lg border bg-blue-50 border-blue-200 dark:bg-blue-900/20 dark:border-blue-700/40 flex items-start gap-3">
+                                                        <Avatar className="h-8 w-8">
+                                                            <AvatarFallback><Building /></AvatarFallback>
+                                                        </Avatar>
+                                                        <div className="flex-1">
+                                                            <p className="font-bold text-blue-800 dark:text-blue-300">{reply.instructionType}</p>
+                                                            <p className="text-sm text-blue-700 dark:text-blue-400 whitespace-pre-wrap">{reply.message.split('[reply_to_update_id:')[0].trim()}</p>
+                                                            <p className="text-xs text-muted-foreground mt-2">{new Date(reply.guidelineTimestamp).toLocaleString()}</p>
+                                                        </div>
+                                                    </div>
+                                                ))}
+
+                                            </div>
+                                        )
+                                    }) : (
+                                        <p className="text-sm text-muted-foreground">{T.noFarmerUpdates}</p>
+                                    )}
+                                </div>
+                            </div>
                         </div>
-                    </div>
+                    </ScrollArea>
                     )}
                     </>
                 )}
@@ -650,3 +651,5 @@ export function ContractDashboard({ userType }: ContractDashboardProps) {
     </div>
   );
 }
+
+    
