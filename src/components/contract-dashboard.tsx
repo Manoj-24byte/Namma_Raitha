@@ -478,8 +478,9 @@ export function ContractDashboard({ userType }: ContractDashboardProps) {
                         <div className="flex-1 flex items-center justify-center"><Loader2 className="h-8 w-8 animate-spin" /></div>
                     ) : (
                     <ScrollArea className="flex-1 -mx-6">
-                        <div className="grid md:grid-cols-2 gap-6 px-6">
-                            <div className="flex flex-col space-y-4">
+                        <div className="grid md:grid-cols-2 gap-x-6 gap-y-4 px-6">
+                            {/* Left Pane */}
+                            <div className="space-y-4">
                                 <div>
                                     <h4 className="font-semibold mb-2">{T.contractTerms}</h4>
                                     <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm p-3 rounded-md bg-muted/50">
@@ -592,54 +593,52 @@ export function ContractDashboard({ userType }: ContractDashboardProps) {
                             </div>
 
                             {/* Right Pane: Timeline */}
-                            <div className="flex flex-col space-y-4">
-                                <h4 className="font-semibold mb-2">Contract Timeline</h4>
-                                <div className="space-y-4">
-                                    {timelineEvents.length > 0 ? timelineEvents.map(event => {
-                                        const updateReplies = replies.filter(r => r.message.includes(`[reply_to_update_id:${event.id}]`));
-                                        return (
-                                            <div key={event.id} className="p-3 rounded-lg border bg-green-50 border-green-200 dark:bg-green-900/20 dark:border-green-700/40 space-y-2">
-                                                <div className="flex items-start gap-3">
-                                                    <Avatar className="h-8 w-8">
-                                                        <AvatarFallback><User /></AvatarFallback>
-                                                    </Avatar>
-                                                    <div className="text-sm space-y-1 flex-1">
-                                                        <p><strong>{T.fertilizerUsed}:</strong> {event.fertilizerUsed}</p>
-                                                        <p><strong>{T.pesticideUsed}:</strong> {event.pesticideUsed}</p>
-                                                        {event.notes && <p><strong>{T.notes}:</strong> {event.notes}</p>}
-                                                        {event.photoUrl && <a href={event.photoUrl} target="_blank" className="text-green-600 hover:underline" rel="noopener noreferrer">{T.viewPhoto}</a>}
-                                                    </div>
+                            <div className="space-y-4">
+                                <h4 className="font-semibold">Contract Timeline</h4>
+                                {timelineEvents.length > 0 ? timelineEvents.map(event => {
+                                    const updateReplies = replies.filter(r => r.message.includes(`[reply_to_update_id:${event.id}]`));
+                                    return (
+                                        <div key={event.id} className="p-3 rounded-lg border bg-green-50 border-green-200 dark:bg-green-900/20 dark:border-green-700/40 space-y-2">
+                                            <div className="flex items-start gap-3">
+                                                <Avatar className="h-8 w-8">
+                                                    <AvatarFallback><User /></AvatarFallback>
+                                                </Avatar>
+                                                <div className="text-sm space-y-1 flex-1">
+                                                    <p><strong>{T.fertilizerUsed}:</strong> {event.fertilizerUsed}</p>
+                                                    <p><strong>{T.pesticideUsed}:</strong> {event.pesticideUsed}</p>
+                                                    {event.notes && <p><strong>{T.notes}:</strong> {event.notes}</p>}
+                                                    {event.photoUrl && <a href={event.photoUrl} target="_blank" className="text-green-600 hover:underline" rel="noopener noreferrer">{T.viewPhoto}</a>}
                                                 </div>
-                                                <div className="flex justify-between items-center">
-                                                    <p className="text-xs text-muted-foreground">{new Date(event.timestamp).toLocaleString()}</p>
-                                                    {user.role === 'company' && (
-                                                        <Button variant="ghost" size="sm" onClick={() => handleReplyToUpdate(event)}>
-                                                            <Reply className="h-3 w-3 mr-1" />
-                                                            Reply
-                                                        </Button>
-                                                    )}
-                                                </div>
-                                                
-                                                {/* Nested Replies */}
-                                                {updateReplies.map(reply => (
-                                                    <div key={reply.id} className="ml-8 mt-2 p-3 rounded-lg border bg-blue-50 border-blue-200 dark:bg-blue-900/20 dark:border-blue-700/40 flex items-start gap-3">
-                                                        <Avatar className="h-8 w-8">
-                                                            <AvatarFallback><Building /></AvatarFallback>
-                                                        </Avatar>
-                                                        <div className="flex-1">
-                                                            <p className="font-bold text-blue-800 dark:text-blue-300">{reply.instructionType}</p>
-                                                            <p className="text-sm text-blue-700 dark:text-blue-400 whitespace-pre-wrap">{reply.message.split('[reply_to_update_id:')[0].trim()}</p>
-                                                            <p className="text-xs text-muted-foreground mt-2">{new Date(reply.guidelineTimestamp).toLocaleString()}</p>
-                                                        </div>
-                                                    </div>
-                                                ))}
-
                                             </div>
-                                        )
-                                    }) : (
-                                        <p className="text-sm text-muted-foreground">{T.noFarmerUpdates}</p>
-                                    )}
-                                </div>
+                                            <div className="flex justify-between items-center">
+                                                <p className="text-xs text-muted-foreground">{new Date(event.timestamp).toLocaleString()}</p>
+                                                {user.role === 'company' && (
+                                                    <Button variant="ghost" size="sm" onClick={() => handleReplyToUpdate(event)}>
+                                                        <Reply className="h-3 w-3 mr-1" />
+                                                        Reply
+                                                    </Button>
+                                                )}
+                                            </div>
+                                            
+                                            {/* Nested Replies */}
+                                            {updateReplies.map(reply => (
+                                                <div key={reply.id} className="ml-8 mt-2 p-3 rounded-lg border bg-blue-50 border-blue-200 dark:bg-blue-900/20 dark:border-blue-700/40 flex items-start gap-3">
+                                                    <Avatar className="h-8 w-8">
+                                                        <AvatarFallback><Building /></AvatarFallback>
+                                                    </Avatar>
+                                                    <div className="flex-1">
+                                                        <p className="font-bold text-blue-800 dark:text-blue-300">{reply.instructionType}</p>
+                                                        <p className="text-sm text-blue-700 dark:text-blue-400 whitespace-pre-wrap">{reply.message.split('[reply_to_update_id:')[0].trim()}</p>
+                                                        <p className="text-xs text-muted-foreground mt-2">{new Date(reply.guidelineTimestamp).toLocaleString()}</p>
+                                                    </div>
+                                                </div>
+                                            ))}
+
+                                        </div>
+                                    )
+                                }) : (
+                                    <p className="text-sm text-muted-foreground">{T.noFarmerUpdates}</p>
+                                )}
                             </div>
                         </div>
                     </ScrollArea>
@@ -651,5 +650,3 @@ export function ContractDashboard({ userType }: ContractDashboardProps) {
     </div>
   );
 }
-
-    
