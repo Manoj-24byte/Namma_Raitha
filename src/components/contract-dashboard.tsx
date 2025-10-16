@@ -417,25 +417,25 @@ export function ContractDashboard({ userType }: ContractDashboardProps) {
                     <form onSubmit={form.handleSubmit(handleCreateContract)} className="space-y-4">
                         
                         <FormField control={form.control} name="cropType" render={({ field }) => (
-                            <FormItem><FormLabel>{T.cropType}</FormLabel><FormControl><Input {...field} placeholder="e.g., Tomato" /></FormControl><FormMessage /></FormItem>
+                            <FormItem><FormLabel>{T.createDialog.cropType}</FormLabel><FormControl><Input {...field} placeholder={T.createDialog.cropPlaceholder} /></FormControl><FormMessage /></FormItem>
                         )} />
                          <FormField control={form.control} name="seedType" render={({ field }) => (
-                            <FormItem><FormLabel>{T.seedType}</FormLabel><FormControl><Input {...field} placeholder="e.g., Hybrid Heirloom H-24" /></FormControl><FormMessage /></FormItem>
+                            <FormItem><FormLabel>{T.createDialog.seedType}</FormLabel><FormControl><Input {...field} placeholder={T.createDialog.seedPlaceholder} /></FormControl><FormMessage /></FormItem>
                         )} />
                         <div className="grid grid-cols-2 gap-4">
                              <FormField control={form.control} name="agreedRatePerKg" render={({ field }) => (
-                                <FormItem><FormLabel>{T.proposedRate}</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>
+                                <FormItem><FormLabel>{T.createDialog.rate}</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>
                             )} />
                             <FormField control={form.control} name="expectedYieldKg" render={({ field }) => (
-                                <FormItem><FormLabel>{T.expectedYieldKg}</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>
+                                <FormItem><FormLabel>{T.createDialog.yield}</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>
                             )} />
                         </div>
                         <div className="grid grid-cols-2 gap-4">
                              <FormField control={form.control} name="startDate" render={({ field }) => (
-                                <FormItem><FormLabel>{T.startDate}</FormLabel><FormControl><Input type="date" {...field} /></FormControl><FormMessage /></FormItem>
+                                <FormItem><FormLabel>{T.createDialog.startDate}</FormLabel><FormControl><Input type="date" {...field} /></FormControl><FormMessage /></FormItem>
                             )} />
                             <FormField control={form.control} name="endDate" render={({ field }) => (
-                                <FormItem><FormLabel>{T.endDate}</FormLabel><FormControl><Input type="date" {...field} /></FormControl><FormMessage /></FormItem>
+                                <FormItem><FormLabel>{T.createDialog.endDate}</FormLabel><FormControl><Input type="date" {...field} /></FormControl><FormMessage /></FormItem>
                             )} />
                         </div>
                         <DialogFooter>
@@ -458,9 +458,9 @@ export function ContractDashboard({ userType }: ContractDashboardProps) {
                     <DialogHeader>
                         <div className="flex justify-between items-center">
                             <div>
-                                <DialogTitle>{T.contractDetails}: {selectedContract.cropType}</DialogTitle>
+                                <DialogTitle>{T.detailsDialog.title}: {selectedContract.cropType}</DialogTitle>
                                 <DialogDescription>
-                                    {selectedContract.farmerName ? (user.role === 'farmer' ? `${T.with} ${selectedContract.companyName}` : `${T.with} ${selectedContract.farmerName}`) : "Open Contract"}
+                                    {selectedContract.farmerName ? (user.role === 'farmer' ? T.detailsDialog.withPartner(selectedContract.companyName) : T.detailsDialog.withPartner(selectedContract.farmerName)) : T.detailsDialog.open}
                                 </DialogDescription>
                             </div>
                             {selectedContract.status === 'Active' && (
@@ -469,46 +469,64 @@ export function ContractDashboard({ userType }: ContractDashboardProps) {
                                     onClick={() => handleChatNavigation(user.role === 'farmer' ? selectedContract.companyId : selectedContract.farmerId!)}
                                 >
                                     <MessageSquare className="mr-2 h-4 w-4" />
-                                    Chat with Partner
+                                    {T.detailsDialog.chat}
                                 </Button>
                             )}
                         </div>
                     </DialogHeader>
-                    {isDetailsLoading ? (
-                        <div className="flex-1 flex items-center justify-center"><Loader2 className="h-8 w-8 animate-spin" /></div>
-                    ) : (
-                    <ScrollArea className="flex-1 -mx-6">
-                        <div className="grid md:grid-cols-2 gap-x-6 gap-y-4 px-6">
+                    
+                    <ScrollArea className="-mx-6 flex-1">
+                      <div className="px-6 py-4">
+                        {isDetailsLoading ? (
+                            <div className="flex-1 flex items-center justify-center"><Loader2 className="h-8 w-8 animate-spin" /></div>
+                        ) : (
+                        <div className="grid md:grid-cols-2 gap-x-8 gap-y-6">
                             {/* Left Pane */}
-                            <div className="space-y-4">
-                                <div>
-                                    <h4 className="font-semibold mb-2">{T.contractTerms}</h4>
-                                    <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm p-3 rounded-md bg-muted/50">
+                            <div className="space-y-6">
+                                <Card>
+                                    <CardHeader>
+                                        <CardTitle className="text-base">{T.detailsDialog.terms}</CardTitle>
+                                    </CardHeader>
+                                    <CardContent className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
                                         <div>
-                                            <span className="font-semibold">{T.status}:</span> 
+                                            <span className="font-semibold">{T.detailsDialog.status}:</span> 
                                             <Badge variant={selectedContract.status === 'Active' ? 'default' : (selectedContract.status === 'Open' ? 'outline' : 'secondary')}>{selectedContract.status}</Badge>
                                         </div>
-                                        <div><span className="font-semibold">{T.seedType}:</span> {selectedContract.seedType}</div>
+                                        <div><span className="font-semibold">{T.seed}:</span> {selectedContract.seedType}</div>
                                         <div><span className="font-semibold">{T.rate}:</span> Rs {selectedContract.agreedRatePerKg}/kg</div>
                                         <div><span className="font-semibold">{T.expectedYield}:</span> {selectedContract.expectedYieldKg} kg</div>
                                         <div className="col-span-2"><span className="font-semibold">{T.period}:</span> {new Date(selectedContract.startDate).toLocaleDateString()} - {new Date(selectedContract.endDate).toLocaleDateString()}</div>
-                                    </div>
-                                </div>
+                                    </CardContent>
+                                </Card>
                                 
                                 {user.role === 'farmer' && selectedContract.status === 'Active' && (
                                     <Card>
-                                        <CardContent className="p-4">
-                                            <h4 className="font-semibold mb-2 text-base">{T.logUpdate}</h4>
+                                        <CardHeader>
+                                            <CardTitle className="text-base">{T.detailsDialog.logUpdate}</CardTitle>
+                                        </CardHeader>
+                                        <CardContent>
                                             <Form {...farmerUpdateForm}>
-                                                <form onSubmit={farmerUpdateForm.handleSubmit(handleAddFarmerUpdate)} className="space-y-2">
+                                                <form onSubmit={farmerUpdateForm.handleSubmit(handleAddFarmerUpdate)} className="space-y-4">
                                                     <FormField control={farmerUpdateForm.control} name="fertilizerUsed" render={({ field }) => (
-                                                        <FormItem><FormControl><Input {...field} placeholder={T.fertilizerPlaceholder} /></FormControl><FormMessage/></FormItem>
+                                                        <FormItem>
+                                                            <FormLabel>Fertilizer Used</FormLabel>
+                                                            <FormControl><Input {...field} placeholder={T.detailsDialog.fertilizerPlaceholder} /></FormControl>
+                                                            <FormMessage/>
+                                                        </FormItem>
                                                     )} />
                                                     <FormField control={farmerUpdateForm.control} name="pesticideUsed" render={({ field }) => (
-                                                        <FormItem><FormControl><Input {...field} placeholder={T.pesticidePlaceholder} /></FormControl><FormMessage/></FormItem>
+                                                        <FormItem>
+                                                            <FormLabel>Pesticide Used</FormLabel>
+                                                            <FormControl><Input {...field} placeholder={T.detailsDialog.pesticidePlaceholder} /></FormControl>
+                                                            <FormMessage/>
+                                                        </FormItem>
                                                     )} />
                                                     <FormField control={farmerUpdateForm.control} name="notes" render={({ field }) => (
-                                                        <FormItem><FormControl><Textarea {...field} placeholder={T.notesPlaceholder} /></FormControl><FormMessage/></FormItem>
+                                                        <FormItem>
+                                                            <FormLabel>Notes</FormLabel>
+                                                            <FormControl><Textarea {...field} placeholder={T.detailsDialog.notesPlaceholder} /></FormControl>
+                                                            <FormMessage/>
+                                                        </FormItem>
                                                     )} />
                                                     
                                                     {isUploading && (
@@ -527,11 +545,11 @@ export function ContractDashboard({ userType }: ContractDashboardProps) {
                                                         <Input type="file" accept="image/*" className="hidden" ref={fileInputRef} onChange={handleFileChange} disabled={isUploading} />
                                                         <Button type="button" variant="outline" onClick={() => fileInputRef.current?.click()} disabled={isUploading}>
                                                             <Upload className="mr-2 h-4 w-4" />
-                                                            {T.uploadPhoto}
+                                                            {T.detailsDialog.uploadPhoto}
                                                         </Button>
                                                         <Button type="submit" disabled={farmerUpdateForm.formState.isSubmitting || isUploading}>
                                                             {farmerUpdateForm.formState.isSubmitting && <Loader2 className="h-4 w-4 mr-2 animate-spin"/>}
-                                                            {T.submitUpdate}
+                                                            {T.detailsDialog.submitUpdate}
                                                         </Button>
                                                     </div>
                                                 </form>
@@ -542,14 +560,16 @@ export function ContractDashboard({ userType }: ContractDashboardProps) {
 
                                 {user.role === 'company' && selectedContract.status === 'Active' && (
                                     <Card>
-                                        <CardContent className="p-4">
-                                            <h4 className="font-semibold mb-2 text-base">{T.sendGuideline}</h4>
+                                        <CardHeader>
+                                            <CardTitle className="text-base">{T.detailsDialog.sendGuideline}</CardTitle>
+                                        </CardHeader>
+                                        <CardContent>
                                             <Form {...companyGuidelineForm}>
                                                 <form onSubmit={companyGuidelineForm.handleSubmit(handleAddCompanyGuideline)} className="space-y-2">
                                                     <FormField control={companyGuidelineForm.control} name="instructionType" render={({ field }) => (
                                                         <FormItem>
                                                             <Select onValueChange={field.onChange} value={field.value}>
-                                                                <FormControl><SelectTrigger><SelectValue /></SelectTrigger></FormControl>
+                                                                <FormControl><SelectTrigger><SelectValue placeholder={T.detailsDialog.selectInstruction} /></SelectTrigger></FormControl>
                                                                 <SelectContent>
                                                                     <SelectItem value="General">General</SelectItem>
                                                                     <SelectItem value="Fertilizer Reminder">Fertilizer Reminder</SelectItem>
@@ -562,13 +582,13 @@ export function ContractDashboard({ userType }: ContractDashboardProps) {
                                                     )} />
                                                     <FormField control={companyGuidelineForm.control} name="message" render={({ field }) => (
                                                         <FormItem>
-                                                            <FormControl><Textarea {...field} ref={companyGuidelineMessageRef} placeholder={T.guidelinePlaceholder} rows={4} /></FormControl>
+                                                            <FormControl><Textarea {...field} ref={companyGuidelineMessageRef} placeholder={T.detailsDialog.guidelinePlaceholder} rows={4} /></FormControl>
                                                             <FormMessage/>
                                                         </FormItem>
                                                     )} />
                                                     <Button type="submit" disabled={companyGuidelineForm.formState.isSubmitting}>
                                                     {companyGuidelineForm.formState.isSubmitting && <Loader2 className="h-4 w-4 mr-2 animate-spin"/>}
-                                                    <Send className="h-4 w-4 mr-2" /> Send
+                                                    <Send className="h-4 w-4 mr-2" /> {T.detailsDialog.send}
                                                     </Button>
                                                 </form>
                                             </Form>
@@ -577,8 +597,8 @@ export function ContractDashboard({ userType }: ContractDashboardProps) {
                                 )}
 
                                 {generalGuidelines.length > 0 && (
-                                    <div>
-                                        <h4 className="font-semibold mb-2">{T.companyGuidelines}</h4>
+                                    <div className="space-y-4">
+                                        <h4 className="font-semibold">{T.detailsDialog.guidelines}</h4>
                                         <div className="space-y-2">
                                             {generalGuidelines.map(g => (
                                                 <div key={g.id} className="text-sm p-3 rounded-md border bg-blue-50 border-blue-200 dark:bg-blue-900/20 dark:border-blue-700/40">
@@ -594,7 +614,7 @@ export function ContractDashboard({ userType }: ContractDashboardProps) {
 
                             {/* Right Pane: Timeline */}
                             <div className="space-y-4">
-                                <h4 className="font-semibold">Contract Timeline</h4>
+                                <h4 className="font-semibold">{T.detailsDialog.timeline}</h4>
                                 {timelineEvents.length > 0 ? timelineEvents.map(event => {
                                     const updateReplies = replies.filter(r => r.message.includes(`[reply_to_update_id:${event.id}]`));
                                     return (
@@ -604,10 +624,10 @@ export function ContractDashboard({ userType }: ContractDashboardProps) {
                                                     <AvatarFallback><User /></AvatarFallback>
                                                 </Avatar>
                                                 <div className="text-sm space-y-1 flex-1">
-                                                    <p><strong>{T.fertilizerUsed}:</strong> {event.fertilizerUsed}</p>
-                                                    <p><strong>{T.pesticideUsed}:</strong> {event.pesticideUsed}</p>
-                                                    {event.notes && <p><strong>{T.notes}:</strong> {event.notes}</p>}
-                                                    {event.photoUrl && <a href={event.photoUrl} target="_blank" className="text-green-600 hover:underline" rel="noopener noreferrer">{T.viewPhoto}</a>}
+                                                    <p><strong>{T.detailsDialog.fertilizerUsed}:</strong> {event.fertilizerUsed}</p>
+                                                    <p><strong>{T.detailsDialog.pesticideUsed}:</strong> {event.pesticideUsed}</p>
+                                                    {event.notes && <p><strong>{T.detailsDialog.notes}:</strong> {event.notes}</p>}
+                                                    {event.photoUrl && <a href={event.photoUrl} target="_blank" className="text-green-600 hover:underline" rel="noopener noreferrer">{T.detailsDialog.viewPhoto}</a>}
                                                 </div>
                                             </div>
                                             <div className="flex justify-between items-center">
@@ -615,7 +635,7 @@ export function ContractDashboard({ userType }: ContractDashboardProps) {
                                                 {user.role === 'company' && (
                                                     <Button variant="ghost" size="sm" onClick={() => handleReplyToUpdate(event)}>
                                                         <Reply className="h-3 w-3 mr-1" />
-                                                        Reply
+                                                        {T.detailsDialog.reply}
                                                     </Button>
                                                 )}
                                             </div>
@@ -637,12 +657,13 @@ export function ContractDashboard({ userType }: ContractDashboardProps) {
                                         </div>
                                     )
                                 }) : (
-                                    <p className="text-sm text-muted-foreground">{T.noFarmerUpdates}</p>
+                                    <p className="text-sm text-muted-foreground">{T.detailsDialog.noUpdates}</p>
                                 )}
                             </div>
                         </div>
+                        )}
+                      </div>
                     </ScrollArea>
-                    )}
                     </>
                 )}
             </DialogContent>
