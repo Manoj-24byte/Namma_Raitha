@@ -32,7 +32,7 @@ export function UsageGuidelines() {
   const { language, getUiText, isTranslating } = useLanguage();
 
   const currentUiText = getUiText();
-  const categories = useMemo(() => currentUiText.categories, [currentUiText.categories]);
+  const categories = useMemo(() => currentUiText.guidelines.categories, [currentUiText.guidelines.categories]);
 
   // Fetch all guidelines once on mount
   useEffect(() => {
@@ -111,19 +111,19 @@ export function UsageGuidelines() {
     <div className="space-y-6">
       <Card>
         <CardHeader>
-          <CardTitle className="text-2xl font-headline">{currentUiText.guidelinesPageTitle}</CardTitle>
-          <CardDescription>{currentUiText.guidelinesPageDescription}</CardDescription>
+          <CardTitle className="text-2xl font-headline">{currentUiText.guidelines.title}</CardTitle>
+          <CardDescription>{currentUiText.guidelines.description}</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
             <div className="flex flex-col sm:flex-row gap-4">
                 <Input
-                    placeholder={currentUiText.searchPlaceholder}
+                    placeholder={currentUiText.guidelines.searchPlaceholder}
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     className="flex-grow"
                 />
                 <div className="flex items-center gap-2 overflow-x-auto pb-2">
-                    {englishCategories.map(category => (
+                    {categories && englishCategories.map(category => (
                         <Button
                             key={category}
                             variant={selectedCategory === category ? 'default' : 'outline'}
@@ -154,14 +154,14 @@ export function UsageGuidelines() {
                     </CardHeader>
                     <CardContent className="grid md:grid-cols-2 gap-6">
                         <div className="space-y-3">
-                            <h3 className="font-semibold">{currentUiText.usageGuidelines}</h3>
+                            <h3 className="font-semibold">{currentUiText.guidelines.usage}</h3>
                             {renderList(item.guidelines)}
                         </div>
                         <div className="space-y-3">
-                            <h3 className="font-semibold text-amber-700 flex items-center gap-2"><AlertCircle className="h-5 w-5"/>{currentUiText.safetyPrecautions}</h3>
+                            <h3 className="font-semibold text-amber-700 flex items-center gap-2"><AlertCircle className="h-5 w-5"/>{currentUiText.guidelines.safety}</h3>
                             {renderList(item.safety)}
                              <div className="pt-4">
-                                <h3 className="font-semibold text-blue-700 flex items-center gap-2"><Shield className="h-5 w-5" />{currentUiText.applicationRate}</h3>
+                                <h3 className="font-semibold text-blue-700 flex items-center gap-2"><Shield className="h-5 w-5" />{currentUiText.guidelines.rate}</h3>
                                 <p className="text-sm">{item.applicationRate}</p>
                             </div>
                         </div>
@@ -170,7 +170,7 @@ export function UsageGuidelines() {
             ))
           ) : (
              <div className="text-center text-muted-foreground py-8">
-                {isPending ? <Loader2 className="mx-auto h-8 w-8 animate-spin" /> : <p>{currentUiText.noResults}</p>}
+                {isPending ? <Loader2 className="mx-auto h-8 w-8 animate-spin" /> : <p>{currentUiText.guidelines.noResults}</p>}
             </div>
           )
         )}
