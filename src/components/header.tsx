@@ -2,7 +2,7 @@
 
 'use client';
 
-import { Leaf, ShoppingCart, Languages, Menu, LogOut, User, Sun } from 'lucide-react';
+import { ShoppingCart, Languages, Menu, LogOut, User, Sun } from 'lucide-react';
 import Link from 'next/link';
 import { Button } from './ui/button';
 import { useCart } from './cart-sheet';
@@ -25,6 +25,7 @@ import { WeatherWidget } from './weather-widget';
 import { Notifications } from './notifications';
 import { Skeleton } from './ui/skeleton';
 import { useEffect, useState } from 'react';
+import { Logo } from './logo';
 
 
 export function Header() {
@@ -57,10 +58,7 @@ export function Header() {
               </Button>
           </SidebarTrigger>
           <Link href="/home" className="flex items-center gap-2">
-              <Leaf className="text-primary" size={28} />
-              <h1 className="text-2xl font-bold font-headline text-primary tracking-tight">
-              {currentUiText.appName}
-              </h1>
+              <Logo />
           </Link>
         </div>
 

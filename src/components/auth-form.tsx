@@ -20,6 +20,7 @@ import { useAuth } from '@/context/auth-context';
 import { addUser, findUserByAadhaar, findUserByEmail, findUserByPhone } from '@/lib/users-db';
 import { auth } from '@/lib/firebase';
 import { createUserWithEmailAndPassword, sendPasswordResetEmail, signInWithEmailAndPassword } from 'firebase/auth';
+import { Logo } from './logo';
 
 
 const farmerRegisterSchema = z.object({
@@ -328,8 +329,8 @@ export function AuthForm() {
   return (
     <Card className="bg-transparent border-0 shadow-none">
       <CardHeader className="text-center p-0 mb-6">
-        <CardTitle className="text-3xl font-bold text-card-foreground">{getUiText().appName}</CardTitle>
-        <CardDescription>
+        <Logo className="justify-center" textClassName="text-3xl text-card-foreground" />
+        <CardDescription className="pt-2">
             {authMode === 'login' ? T.loginTitle(T[activeTab]) : T.registerTitle(T[activeTab])}
         </CardDescription>
       </CardHeader>
