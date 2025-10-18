@@ -58,12 +58,17 @@ export function WeatherWidget() {
         };
         
         const getCityFromCoords = async (lat: number, lon: number) => {
-            // This uses a free, no-key-required API for reverse geocoding
+            // Use the WeatherAPI for more accurate reverse geocoding
+            const apiKey = process.env.NEXT_PUBLIC_WEATHER_API_KEY || '8a3637651834479998f121402242109';
+            const url = `https://api.weatherapi.com/v1/search.json?key=${apiKey}&q=${lat},${lon}`;
             try {
-                const response = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lon}`);
+                const response = await fetch(url);
                 const data = await response.json();
-                // Prioritize more specific location types
-                return data.address.village || data.address.town || data.address.city;
+                if (data && data.length > 0) {
+                    // The API returns the best match first
+                    return data[0].name;
+                }
+                return 'Mysore'; // Fallback
             } catch {
                 return 'Mysore'; // Fallback
             }
