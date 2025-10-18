@@ -115,15 +115,19 @@ export function MarketplaceClient() {
   
     const reverseGeocode = async (lat: number, lon: number) => {
     try {
-      const response = await fetch(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lon}&localityLanguage=en`);
+      const apiKey = process.env.NEXT_PUBLIC_WEATHER_API_KEY || '8a3637651834479998f121402242109';
+      const url = `https://api.weatherapi.com/v1/search.json?key=${apiKey}&q=${lat},${lon}`;
+      const response = await fetch(url);
       const data = await response.json();
-      if (data && (data.locality || data.city)) {
+
+      if (data && data.length > 0) {
+        // The API returns an array, the first item is usually the most relevant
+        const location = data[0];
         const locationParts = [
-          data.locality,
-          data.city,
-          data.principalSubdivision,
-          data.countryName,
-        ].filter(Boolean);
+          location.name,
+          location.region,
+          location.country
+        ].filter(Boolean); // Filter out any empty parts
         setLocationName(locationParts.join(', '));
       } else {
         setLocationName('Place name not found');
