@@ -62,7 +62,8 @@ export function WeatherWidget() {
             try {
                 const response = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lon}`);
                 const data = await response.json();
-                return data.address.city || data.address.town || data.address.village;
+                // Prioritize more specific location types
+                return data.address.village || data.address.town || data.address.city;
             } catch {
                 return 'Mysore'; // Fallback
             }
