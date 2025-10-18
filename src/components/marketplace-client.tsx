@@ -115,19 +115,14 @@ export function MarketplaceClient() {
   
     const reverseGeocode = async (lat: number, lon: number) => {
     try {
-      const response = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lon}&accept-language=en`);
+      const response = await fetch(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lon}&localityLanguage=en`);
       const data = await response.json();
-      if (data && data.address) {
-        const { village, town, city, county, state_district, state, postcode, country } = data.address;
+      if (data && (data.locality || data.city)) {
         const locationParts = [
-            village,
-            town,
-            city,
-            county,
-            state_district,
-            state,
-            country,
-            postcode
+          data.locality,
+          data.city,
+          data.principalSubdivision,
+          data.countryName,
         ].filter(Boolean);
         setLocationName(locationParts.join(', '));
       } else {

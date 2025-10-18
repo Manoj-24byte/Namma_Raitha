@@ -147,12 +147,14 @@ export function ContractDashboard({ userType }: ContractDashboardProps) {
 
   const reverseGeocode = async (lat: number, lon: number) => {
     try {
-      const response = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lon}&accept-language=en`);
+      const response = await fetch(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lon}&localityLanguage=en`);
       const data = await response.json();
-      if (data && data.address) {
-        const { village, town, city, county, state_district, state, postcode, country } = data.address;
+      if (data && (data.locality || data.city)) {
         const locationParts = [
-            village, town, city, county, state_district, state, country, postcode
+          data.locality,
+          data.city,
+          data.principalSubdivision,
+          data.countryName,
         ].filter(Boolean);
         setLocationName(locationParts.join(', '));
       } else {
@@ -330,7 +332,8 @@ export function ContractDashboard({ userType }: ContractDashboardProps) {
 
             let locationString = "GPS: Not available";
             if (locationName) {
-                locationString = `📍 ${locationName}`;
+                const { latitude, longitude } = gpsPosition!.coords;
+                locationString = `📍 ${locationName} (${latitude.toFixed(5)}, ${longitude.toFixed(5)})`;
                 context.fillText(locationString, 10, canvas.height - 8);
             } else if (gpsPosition) {
                 const { latitude, longitude } = gpsPosition.coords;
@@ -799,5 +802,3 @@ export function ContractDashboard({ userType }: ContractDashboardProps) {
     </div>
   );
 }
-
-    
