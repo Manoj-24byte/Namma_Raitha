@@ -83,7 +83,7 @@ export function ContractDashboard({ userType }: ContractDashboardProps) {
   const [hasCameraPermission, setHasCameraPermission] = useState<boolean | null>(null);
   const [gpsPosition, setGpsPosition] = useState<GeolocationPosition | null>(null);
   const [gpsError, setGpsError] = useState<string | null>(null);
-  const [locationName, setLocationName] = useState<string | null>(null);
+  const [locationName, setLocationName] = useState<string | null>('Acquiring GPS...');
 
   const { getUiText } = useLanguage();
   const T = getUiText().contracts;
@@ -158,11 +158,11 @@ export function ContractDashboard({ userType }: ContractDashboardProps) {
         ].filter(Boolean);
         setLocationName(locationParts.join(', '));
       } else {
-        setLocationName('Location not found');
+        setLocationName('Place name not found');
       }
     } catch (e) {
       console.error('Reverse geocoding failed', e);
-      setLocationName('Location lookup failed');
+      setLocationName('Place name lookup failed');
     }
   };
 
@@ -188,6 +188,10 @@ export function ContractDashboard({ userType }: ContractDashboardProps) {
       getCameraPermission();
 
       const getGpsPosition = () => {
+        setLocationName('Acquiring GPS...');
+        setGpsError(null);
+        setGpsPosition(null);
+
         if (navigator.geolocation) {
           navigator.geolocation.getCurrentPosition(
             (position) => {
@@ -196,10 +200,10 @@ export function ContractDashboard({ userType }: ContractDashboardProps) {
               setGpsError(null);
             },
             (error) => {
-              setGpsError(error.message || "GPS not available");
+              setGpsError(`GPS Error: ${error.message}. Please ensure location services are enabled and you have a clear view of the sky.`);
               setLocationName(null);
             },
-            { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+            { enableHighAccuracy: true, timeout: 30000, maximumAge: 0 }
           );
         } else {
           setGpsError('Geolocation is not supported by this browser.');
@@ -322,26 +326,25 @@ export function ContractDashboard({ userType }: ContractDashboardProps) {
         if (context) {
             context.drawImage(video, 0, 0, canvas.width, canvas.height);
             
-            context.fillStyle = 'rgba(0, 0, 0, 0.5)';
+            context.fillStyle = 'rgba(0, 0, 0, 0.6)';
             context.fillRect(0, canvas.height - 40, canvas.width, 40);
             context.fillStyle = 'white';
             context.font = '14px Arial';
             
             const timestampString = timestamp.toLocaleString();
-            context.fillText(timestampString, 10, canvas.height - 22);
+            context.fillText(timestampString, 10, canvas.height - 15);
 
             let locationString = "GPS: Not available";
-            if (locationName) {
-                const { latitude, longitude } = gpsPosition!.coords;
-                locationString = `📍 ${locationName} (${latitude.toFixed(5)}, ${longitude.toFixed(5)})`;
-                context.fillText(locationString, 10, canvas.height - 8);
-            } else if (gpsPosition) {
+            if (gpsPosition) {
                 const { latitude, longitude } = gpsPosition.coords;
-                locationString = `GPS: ${latitude.toFixed(5)}, ${longitude.toFixed(5)}`;
-                context.fillText(locationString, 10, canvas.height - 8);
-            } else {
-                 context.fillText(locationString, 10, canvas.height - 8);
+                const lat = latitude.toFixed(5);
+                const lon = longitude.toFixed(5);
+                locationString = `GPS: ${lat}, ${lon}`;
+                if (locationName && !locationName.includes('Acquiring')) {
+                    locationString = `📍 ${locationName} (${lat}, ${lon})`;
+                }
             }
+            context.fillText(locationString, 10, canvas.height - 15);
 
             const dataUri = canvas.toDataURL('image/jpeg');
 
@@ -780,15 +783,19 @@ export function ContractDashboard({ userType }: ContractDashboardProps) {
                         </Alert>
                         </div>
                     )}
-                    {gpsError && (
-                    <div className="absolute bottom-2 left-2 right-2">
-                        <Alert variant="destructive">
-                            <MapPin className="h-4 w-4" />
-                            <AlertTitle>GPS Error</AlertTitle>
-                            <AlertDescription>{gpsError}. Location data is required to capture a photo.</AlertDescription>
-                        </Alert>
+                     <div className="absolute bottom-2 left-2 right-2">
+                        {gpsError ? (
+                             <Alert variant="destructive">
+                                <MapPin className="h-4 w-4" />
+                                <AlertTitle>GPS Error</AlertTitle>
+                                <AlertDescription>{gpsError}</AlertDescription>
+                            </Alert>
+                        ) : (
+                            <div className="bg-black/50 text-white text-xs p-2 rounded-md">
+                                {locationName}
+                            </div>
+                        )}
                     </div>
-                    )}
                 </div>
                 <DialogFooter>
                     <Button variant="ghost" onClick={() => setIsCameraDialogOpen(false)}>Cancel</Button>
@@ -802,3 +809,4 @@ export function ContractDashboard({ userType }: ContractDashboardProps) {
     </div>
   );
 }
+
