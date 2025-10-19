@@ -6,6 +6,7 @@ import { generateRemedies, type GenerateRemediesInput as GenRemediesInput } from
 import { diagnoseTextQuery, type DiagnoseTextQueryInput as GenTextQueryInput } from '@/ai/flows/diagnose-text-query';
 import { translateText, type TranslateTextInput } from '@/ai/flows/translate-text';
 import { getWeatherInfo, type GetWeatherInfoInput } from '@/ai/flows/get-weather-info';
+import { getCropAdvisory, type CropAdvisoryInput } from '@/ai/flows/get-crop-advisory';
 import { diagnoseImage, type DiagnoseImageInput as GenImageInput } from '@/ai/flows/diagnose-image-query';
 import { summarizeHistory } from '@/ai/flows/summarize-history';
 import { fetchGuidelines, type Guideline } from '@/lib/guidelines-db';
@@ -133,6 +134,16 @@ export async function getWeatherInfoAction(input: GetWeatherInfoInput) {
     } catch (error: any) {
         console.error('Error getting weather info:', error);
         return { success: false, error: error.message || 'Failed to get weather info.' };
+    }
+}
+
+export async function getCropAdvisoryAction(input: CropAdvisoryInput) {
+    try {
+        const result = await getCropAdvisory(input);
+        return { success: true, data: result };
+    } catch (error: any) {
+        console.error('Error getting crop advisory:', error);
+        return { success: false, error: error.message || 'Failed to get crop advisory.' };
     }
 }
 

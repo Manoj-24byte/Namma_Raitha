@@ -9,6 +9,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { useAuth } from '@/context/auth-context';
 import { useAIAssistant } from '@/context/ai-assistant-context';
 import { useLanguage } from "@/context/language-context";
+import { CropAdvisoryCard } from "./crop-advisory-card";
 
 type UserType = 'farmer' | 'company';
 
@@ -73,7 +74,9 @@ export default function HomePageClient() {
             </div>
         </div>
 
-        <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+        {user.role === 'farmer' && <CropAdvisoryCard />}
+
+        <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3 mt-8">
             {features.map((feature) => (
                 <Card key={feature.path} className="flex flex-col">
                     <CardHeader>
