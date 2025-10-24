@@ -269,27 +269,21 @@ export const uiText = {
             description: 'Ask questions and share your knowledge with fellow farmers.',
             createPost: 'Create Post',
             errorFetch: 'Could not fetch posts.',
-            // Create Dialog
-            createDialog: {
-                title: 'Create a New Forum Post',
-                desc: 'Share your thoughts with the community.',
-                topic: 'Topic',
-                selectTopic: 'Select a topic',
-                topics: {
-                    pestControl: 'Pest Control',
-                    fertilizerAdvice: 'Fertilizer Advice',
-                    generalDiscussion: 'General Discussion',
-                },
-                postTitle: 'Title',
-                titlePlaceholder: 'Enter a descriptive title',
-                content: 'Content',
-                contentPlaceholder: 'Describe your question or share your experience in detail.',
-                submit: 'Submit Post',
-                success: 'Post Created',
-                successDesc: 'Your post has been added to the forum.',
-                error: 'Could not create post. Please try again.',
-                errorAuth: 'You must be logged in to create a post.'
+            topic: 'Topic',
+            selectTopic: 'Select a topic',
+            topics: {
+                pestControl: 'Pest Control',
+                fertilizerAdvice: 'Fertilizer Advice',
+                generalDiscussion: 'General Discussion',
             },
+            // Create Dialog
+            newPostTitle: 'Create a New Forum Post',
+            newPostDesc: 'Share your thoughts with the community.',
+            postTitle: 'Title',
+            titlePlaceholder: 'Enter a descriptive title',
+            content: 'Content',
+            contentPlaceholder: 'Describe your question or share your experience in detail.',
+            submitPost: 'Submit Post',
             // Post Card
             postedBy: (author: string, topic: string) => `Posted by ${author} in ${topic}`,
             likes: 'Likes',
@@ -297,22 +291,19 @@ export const uiText = {
             edit: 'Edit Post',
             delete: 'Delete Post',
             errorLike: 'You must be logged in to like posts.',
-            // Edit Dialog
-            editDialog: {
-                title: 'Edit Post',
-                desc: "Make changes to your post here. Click save when you're done.",
-                success: 'Post Updated',
-                successDesc: 'Your post has been successfully updated.',
-                error: 'Failed to update post.',
-            },
-            // Delete Dialog
-            deleteDialog: {
-                title: 'Are you absolutely sure?',
-                desc: 'This action cannot be undone. This will permanently delete your post.',
-                success: 'Post Deleted',
-                successDesc: 'Your post has been removed.',
-                error: 'Failed to delete post.',
-            }
+            // Dialog Actions
+            editSuccess: 'Post Updated',
+            editSuccessDesc: 'Your post has been successfully updated.',
+            editError: 'Failed to update post.',
+            deleteSuccess: 'Post Deleted',
+            deleteSuccessDesc: 'Your post has been removed.',
+            deleteError: 'Failed to delete post.',
+            deleteConfirmTitle: 'Are you absolutely sure?',
+            deleteConfirmDesc: 'This action cannot be undone. This will permanently delete your post.',
+            createSuccess: 'Post Created',
+            createSuccessDesc: 'Your post has been added to the forum.',
+            createError: 'Could not create post. Please try again.',
+            authError: 'You must be logged in to create a post.'
         },
         // Post Page
         postPage: {
@@ -731,50 +722,38 @@ export const uiText = {
             description: 'ಪ್ರಶ್ನೆಗಳನ್ನು ಕೇಳಿ ಮತ್ತು ನಿಮ್ಮ ಜ್ಞಾನವನ್ನು ಸಹ ರೈತರೊಂದಿಗೆ ಹಂಚಿಕೊಳ್ಳಿ.',
             createPost: 'ಪೋಸ್ಟ್ ರಚಿಸಿ',
             errorFetch: 'ಪೋಸ್ಟ್‌ಗಳನ್ನು ತರಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ.',
-            // Create Dialog
-            createDialog: {
-                title: 'ಹೊಸ ಫೋರಂ ಪೋಸ್ಟ್ ರಚಿಸಿ',
-                desc: 'ಸಮುದಾಯದೊಂದಿಗೆ ನಿಮ್ಮ ಆಲೋಚನೆಗಳನ್ನು ಹಂಚಿಕೊಳ್ಳಿ.',
-                topic: 'ವಿಷಯ',
-                selectTopic: 'ವಿಷಯವನ್ನು ಆಯ್ಕೆಮಾಡಿ',
-                topics: {
-                    pestControl: 'ಕೀಟ ನಿಯಂತ್ರಣ',
-                    fertilizerAdvice: 'ಗೊಬ್ಬರ ಸಲಹೆ',
-                    generalDiscussion: 'ಸಾಮಾನ್ಯ ಚರ್ಚೆ',
-                },
-                postTitle: 'ಶೀರ್ಷಿಕೆ',
-                titlePlaceholder: 'ವಿವರಣಾತ್ಮಕ ಶೀರ್ಷಿಕೆಯನ್ನು ನಮೂದಿಸಿ',
-                content: 'ವಿಷಯ',
-                contentPlaceholder: 'ನಿಮ್ಮ ಪ್ರಶ್ನೆಯನ್ನು ವಿವರಿಸಿ ಅಥವಾ ನಿಮ್ಮ ಅನುಭವವನ್ನು ವಿವರವಾಗಿ ಹಂಚಿಕೊಳ್ಳಿ.',
-                submit: 'ಪೋಸ್ಟ್ ಸಲ್ಲಿಸಿ',
-                success: 'ಪೋಸ್ಟ್ ರಚಿಸಲಾಗಿದೆ',
-                successDesc: 'ನಿಮ್ಮ ಪೋಸ್ಟ್ ಅನ್ನು ಫೋರಂಗೆ ಸೇರಿಸಲಾಗಿದೆ.',
-                error: 'ಪೋಸ್ಟ್ ರಚಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ. ದಯವಿಟ್ಟು ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.',
-                errorAuth: 'ಪೋಸ್ಟ್ ರಚಿಸಲು ನೀವು ಲಾಗಿನ್ ಆಗಿರಬೇಕು.'
+            topic: 'ವಿಷಯ',
+            selectTopic: 'ವಿಷಯವನ್ನು ಆಯ್ಕೆಮಾಡಿ',
+            topics: {
+                pestControl: 'ಕೀಟ ನಿಯಂತ್ರಣ',
+                fertilizerAdvice: 'ಗೊಬ್ಬರ ಸಲಹೆ',
+                generalDiscussion: 'ಸಾಮಾನ್ಯ ಚರ್ಚೆ',
             },
-            // Post Card
+            newPostTitle: 'ಹೊಸ ಫೋರಂ ಪೋಸ್ಟ್ ರಚಿಸಿ',
+            newPostDesc: 'ಸಮುದಾಯದೊಂದಿಗೆ ನಿಮ್ಮ ಆಲೋಚನೆಗಳನ್ನು ಹಂಚಿಕೊಳ್ಳಿ.',
+            postTitle: 'ಶೀರ್ಷಿಕೆ',
+            titlePlaceholder: 'ವಿವರಣಾತ್ಮಕ ಶೀರ್ಷಿಕೆಯನ್ನು ನಮೂದಿಸಿ',
+            content: 'ವಿಷಯ',
+            contentPlaceholder: 'ನಿಮ್ಮ ಪ್ರಶ್ನೆಯನ್ನು ವಿವರಿಸಿ ಅಥವಾ ನಿಮ್ಮ ಅನುಭವವನ್ನು ವಿವರವಾಗಿ ಹಂಚಿಕೊಳ್ಳಿ.',
+            submitPost: 'ಪೋಸ್ಟ್ ಸಲ್ಲಿಸಿ',
             postedBy: (author: string, topic: string) => `${author} ಅವರಿಂದ ${topic} ನಲ್ಲಿ ಪೋಸ್ಟ್ ಮಾಡಲಾಗಿದೆ`,
             likes: 'ಇಷ್ಟಗಳು',
             viewPost: 'ಪೋಸ್ಟ್ ಮತ್ತು ಕಾಮೆಂಟ್‌ಗಳನ್ನು ವೀಕ್ಷಿಸಿ',
             edit: 'ಪೋಸ್ಟ್ ಸಂಪಾದಿಸಿ',
             delete: 'ಪೋಸ್ಟ್ ಅಳಿಸಿ',
             errorLike: 'ಪೋಸ್ಟ್‌ಗಳನ್ನು ಇಷ್ಟಪಡಲು ನೀವು ಲಾಗಿನ್ ಆಗಿರಬೇಕು.',
-            // Edit Dialog
-            editDialog: {
-                title: 'ಪೋಸ್ಟ್ ಸಂಪಾದಿಸಿ',
-                desc: "ಇಲ್ಲಿ ನಿಮ್ಮ ಪೋಸ್ಟ್‌ನಲ್ಲಿ ಬದಲಾವಣೆಗಳನ್ನು ಮಾಡಿ. ನೀವು ಪೂರ್ಣಗೊಳಿಸಿದಾಗ ಉಳಿಸು ಕ್ಲಿಕ್ ಮಾಡಿ.",
-                success: 'ಪೋಸ್ಟ್ ನವೀಕರಿಸಲಾಗಿದೆ',
-                successDesc: 'ನಿಮ್ಮ ಪೋಸ್ಟ್ ಅನ್ನು ಯಶಸ್ವಿಯಾಗಿ ನವೀಕರಿಸಲಾಗಿದೆ.',
-                error: 'ಪೋಸ್ಟ್ ನವೀಕರಿಸಲು ವಿಫಲವಾಗಿದೆ.',
-            },
-            // Delete Dialog
-            deleteDialog: {
-                title: 'ನೀವು ಖಚಿತವಾಗಿರುವಿರಾ?',
-                desc: 'ಈ ಕ್ರಿಯೆಯನ್ನು ಹಿಂಪಡೆಯಲು ಸಾಧ್ಯವಿಲ್ಲ. ಇದು ನಿಮ್ಮ ಪೋಸ್ಟ್ ಅನ್ನು ಶಾಶ್ವತವಾಗಿ ಅಳಿಸುತ್ತದೆ.',
-                success: 'ಪೋಸ್ಟ್ ಅಳಿಸಲಾಗಿದೆ',
-                successDesc: 'ನಿಮ್ಮ ಪೋಸ್ಟ್ ಅನ್ನು ತೆಗೆದುಹಾಕಲಾಗಿದೆ.',
-                error: 'ಪೋಸ್ಟ್ ಅಳಿಸಲು ವಿಫಲವಾಗಿದೆ.',
-            }
+            editSuccess: 'ಪೋಸ್ಟ್ ನವೀಕರಿಸಲಾಗಿದೆ',
+            editSuccessDesc: 'ನಿಮ್ಮ ಪೋಸ್ಟ್ ಅನ್ನು ಯಶಸ್ವಿಯಾಗಿ ನವೀಕರಿಸಲಾಗಿದೆ.',
+            editError: 'ಪೋಸ್ಟ್ ನವೀಕರಿಸಲು ವಿಫಲವಾಗಿದೆ.',
+            deleteSuccess: 'ಪೋಸ್ಟ್ ಅಳಿಸಲಾಗಿದೆ',
+            deleteSuccessDesc: 'ನಿಮ್ಮ ಪೋಸ್ಟ್ ಅನ್ನು ತೆಗೆದುಹಾಕಲಾಗಿದೆ.',
+            deleteError: 'ಪೋಸ್ಟ್ ಅಳಿಸಲು ವಿಫಲವಾಗಿದೆ.',
+            deleteConfirmTitle: 'ನೀವು ಖಚಿತವಾಗಿರುವಿರಾ?',
+            deleteConfirmDesc: 'ಈ ಕ್ರಿಯೆಯನ್ನು ಹಿಂಪಡೆಯಲು ಸಾಧ್ಯವಿಲ್ಲ. ಇದು ನಿಮ್ಮ ಪೋಸ್ಟ್ ಅನ್ನು ಶಾಶ್ವತವಾಗಿ ಅಳಿಸುತ್ತದೆ.',
+            createSuccess: 'ಪೋಸ್ಟ್ ರಚಿಸಲಾಗಿದೆ',
+            createSuccessDesc: 'ನಿಮ್ಮ ಪೋಸ್ಟ್ ಅನ್ನು ಫೋರಂಗೆ ಸೇರಿಸಲಾಗಿದೆ.',
+            createError: 'ಪೋಸ್ಟ್ ರಚಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ. ದಯವಿಟ್ಟು ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.',
+            authError: 'ಪೋಸ್ಟ್ ರಚಿಸಲು ನೀವು ಲಾಗಿನ್ ಆಗಿರಬೇಕು.'
         },
          // Post Page
         postPage: {

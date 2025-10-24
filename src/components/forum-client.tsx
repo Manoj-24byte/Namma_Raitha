@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -62,7 +63,7 @@ export function ForumClient() {
     if (res.success && res.data) {
         setPosts(res.data);
     } else {
-        toast({ variant: 'destructive', title: 'Error', description: 'Could not fetch posts.' });
+        toast({ variant: 'destructive', title: T.error, description: T.errorFetch });
     }
     setIsLoading(false);
   }
@@ -82,7 +83,7 @@ export function ForumClient() {
 
   const onAddPostSubmit = async (values: z.infer<typeof postSchema>) => {
     if (!user) {
-        toast({ variant: 'destructive', title: 'Error', description: 'You must be logged in to create a post.' });
+        toast({ variant: 'destructive', title: T.createError, description: T.authError });
         return;
     }
     
@@ -93,12 +94,12 @@ export function ForumClient() {
     });
     
     if (res.success) {
-        toast({ title: 'Post Created', description: 'Your post has been added to the forum.' });
+        toast({ title: T.createSuccess, description: T.createSuccessDesc });
         createPostForm.reset();
         setIsCreateDialogOpen(false);
         fetchPosts();
     } else {
-        toast({ variant: 'destructive', title: 'Error', description: res.error || 'Could not create post. Please try again.' });
+        toast({ variant: 'destructive', title: T.createError, description: res.error || 'Could not create post. Please try again.' });
     }
   }
 
@@ -106,12 +107,12 @@ export function ForumClient() {
       if (!postToEdit) return;
       const res = await updatePostAction(postToEdit.postId, values);
       if (res.success) {
-          toast({ title: 'Post Updated', description: 'Your post has been successfully updated.'});
+          toast({ title: T.editSuccess, description: T.editSuccessDesc });
           setIsEditDialogOpen(false);
           setPostToEdit(null);
           fetchPosts();
       } else {
-          toast({ variant: 'destructive', title: 'Error', description: res.error || 'Failed to update post.'});
+          toast({ variant: 'destructive', title: T.editError, description: res.error || 'Failed to update post.'});
       }
   };
 
@@ -120,10 +121,10 @@ export function ForumClient() {
       setIsDeleting(true);
       const res = await deletePostAction(postToDelete.postId);
       if (res.success) {
-          toast({ title: 'Post Deleted', description: 'Your post has been removed.'});
+          toast({ title: T.deleteSuccess, description: T.deleteSuccessDesc });
           fetchPosts();
       } else {
-          toast({ variant: 'destructive', title: 'Error', description: res.error || 'Failed to delete post.'});
+          toast({ variant: 'destructive', title: T.deleteError, description: res.error || 'Failed to delete post.'});
       }
       setIsDeleting(false);
       setIsDeleteDialogOpen(false);
@@ -132,7 +133,7 @@ export function ForumClient() {
 
   const handleLikeToggle = async (postId: string) => {
     if (!user) {
-      toast({ variant: 'destructive', title: 'Not logged in', description: 'You must be logged in to like posts.' });
+      toast({ variant: 'destructive', title: 'Not logged in', description: T.errorLike });
       return;
     }
     setIsLiking(postId);
@@ -140,7 +141,7 @@ export function ForumClient() {
     if (result.success) {
       fetchPosts();
     } else {
-      toast({ variant: 'destructive', title: 'Error', description: result.error });
+      toast({ variant: 'destructive', title: T.error, description: result.error });
     }
     setIsLiking(null);
   };
@@ -261,11 +262,11 @@ export function ForumClient() {
                                     <DropdownMenuContent align="end">
                                         <DropdownMenuItem onClick={() => openEditDialog(post)}>
                                             <Pencil className="mr-2 h-4 w-4" />
-                                            Edit Post
+                                            {T.edit}
                                         </DropdownMenuItem>
                                         <DropdownMenuItem onClick={() => openDeleteDialog(post)} className="text-destructive">
                                             <Trash2 className="mr-2 h-4 w-4" />
-                                            Delete Post
+                                            {T.delete}
                                         </DropdownMenuItem>
                                     </DropdownMenuContent>
                                 </DropdownMenu>
@@ -293,16 +294,16 @@ export function ForumClient() {
        <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
             <AlertDialogContent>
                 <AlertDialogHeader>
-                    <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
+                    <AlertDialogTitle>{T.deleteConfirmTitle}</AlertDialogTitle>
                     <AlertDialogDescription>
-                        This action cannot be undone. This will permanently delete your post.
+                        {T.deleteConfirmDesc}
                     </AlertDialogDescription>
                 </AlertDialogHeader>
                 <AlertDialogFooter>
-                    <AlertDialogCancel>Cancel</AlertDialogCancel>
+                    <AlertDialogCancel>{T.cancel}</AlertDialogCancel>
                     <AlertDialogAction onClick={onDeletePost} disabled={isDeleting}>
                         {isDeleting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                        Delete
+                        {T.delete}
                     </AlertDialogAction>
                 </AlertDialogFooter>
             </AlertDialogContent>
@@ -312,8 +313,8 @@ export function ForumClient() {
         <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
             <DialogContent>
                 <DialogHeader>
-                    <DialogTitle>Edit Post</DialogTitle>
-                    <DialogDescription>Make changes to your post here. Click save when you're done.</DialogDescription>
+                    <DialogTitle>{T.editDialog.title}</DialogTitle>
+                    <DialogDescription>{T.editDialog.desc}</DialogDescription>
                 </DialogHeader>
                 <Form {...editPostForm}>
                     <form onSubmit={editPostForm.handleSubmit(onEditPostSubmit)} className="space-y-4 py-4">
@@ -322,7 +323,7 @@ export function ForumClient() {
                             name="title"
                             render={({ field }) => (
                                 <FormItem>
-                                    <FormLabel>Title</FormLabel>
+                                    <FormLabel>{T.postTitle}</FormLabel>
                                     <FormControl>
                                         <Input {...field} />
                                     </FormControl>
@@ -335,7 +336,7 @@ export function ForumClient() {
                             name="content"
                             render={({ field }) => (
                                 <FormItem>
-                                    <FormLabel>Content</FormLabel>
+                                    <FormLabel>{T.content}</FormLabel>
                                     <FormControl>
                                         <Textarea {...field} rows={6} />
                                     </FormControl>
@@ -344,10 +345,10 @@ export function ForumClient() {
                             )}
                         />
                         <DialogFooter>
-                            <Button type="button" variant="ghost" onClick={() => setIsEditDialogOpen(false)}>Cancel</Button>
+                            <Button type="button" variant="ghost" onClick={() => setIsEditDialogOpen(false)}>{T.cancel}</Button>
                             <Button type="submit" disabled={editPostForm.formState.isSubmitting}>
                                 {editPostForm.formState.isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                                Save Changes
+                                {T.save}
                             </Button>
                         </DialogFooter>
                     </form>
