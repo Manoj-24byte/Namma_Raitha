@@ -288,8 +288,8 @@ export const uiText = {
             postedBy: (author: string, topic: string) => `Posted by ${author} in ${topic}`,
             likes: 'Likes',
             viewPost: 'View Post & Comments',
-            edit: 'Edit Post',
-            delete: 'Delete Post',
+            edit: 'Edit',
+            delete: 'Delete',
             errorLike: 'You must be logged in to like posts.',
             // Dialog Actions
             editSuccess: 'Post Updated',
@@ -303,7 +303,11 @@ export const uiText = {
             createSuccess: 'Post Created',
             createSuccessDesc: 'Your post has been added to the forum.',
             createError: 'Could not create post. Please try again.',
-            authError: 'You must be logged in to create a post.'
+            authError: 'You must be logged in to create a post.',
+            editDialog: {
+                title: 'Edit Post',
+                desc: 'Make changes to your post here. Click save when you\'re done.'
+            },
         },
         // Post Page
         postPage: {
@@ -719,7 +723,7 @@ export const uiText = {
         // Forum
         forum: {
             title: 'ಸಮುದಾಯ ವೇದಿಕೆ',
-            description: 'ಪ್ರಶ್ನೆಗಳನ್ನು ಕೇಳಿ ಮತ್ತು ನಿಮ್ಮ ಜ್ಞಾನವನ್ನು ಸಹ ರೈತರೊಂದಿಗೆ ಹಂಚಿಕೊಳ್ಳಿ.',
+            description: 'ಪ್ರಶ್ನೆಗಳನ್ನು ಕೇಳಿ ಮತ್ತು ನಿಮ್ಮ ಜ್ಞానವನ್ನು ಸಹ ರೈತರೊಂದಿಗೆ ಹಂಚಿಕೊಳ್ಳಿ.',
             createPost: 'ಪೋಸ್ಟ್ ರಚಿಸಿ',
             errorFetch: 'ಪೋಸ್ಟ್‌ಗಳನ್ನು ತರಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ.',
             topic: 'ವಿಷಯ',
@@ -739,8 +743,8 @@ export const uiText = {
             postedBy: (author: string, topic: string) => `${author} ಅವರಿಂದ ${topic} ನಲ್ಲಿ ಪೋಸ್ಟ್ ಮಾಡಲಾಗಿದೆ`,
             likes: 'ಇಷ್ಟಗಳು',
             viewPost: 'ಪೋಸ್ಟ್ ಮತ್ತು ಕಾಮೆಂಟ್‌ಗಳನ್ನು ವೀಕ್ಷಿಸಿ',
-            edit: 'ಪೋಸ್ಟ್ ಸಂಪಾದಿಸಿ',
-            delete: 'ಪೋಸ್ಟ್ ಅಳಿಸಿ',
+            edit: 'ಸಂಪಾದಿಸಿ',
+            delete: 'ಅಳಿಸಿ',
             errorLike: 'ಪೋಸ್ಟ್‌ಗಳನ್ನು ಇಷ್ಟಪಡಲು ನೀವು ಲಾಗಿನ್ ಆಗಿರಬೇಕು.',
             editSuccess: 'ಪೋಸ್ಟ್ ನವೀಕರಿಸಲಾಗಿದೆ',
             editSuccessDesc: 'ನಿಮ್ಮ ಪೋಸ್ಟ್ ಅನ್ನು ಯಶಸ್ವಿಯಾಗಿ ನವೀಕರಿಸಲಾಗಿದೆ.',
@@ -753,7 +757,11 @@ export const uiText = {
             createSuccess: 'ಪೋಸ್ಟ್ ರಚಿಸಲಾಗಿದೆ',
             createSuccessDesc: 'ನಿಮ್ಮ ಪೋಸ್ಟ್ ಅನ್ನು ಫೋರಂಗೆ ಸೇರಿಸಲಾಗಿದೆ.',
             createError: 'ಪೋಸ್ಟ್ ರಚಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ. ದಯವಿಟ್ಟು ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.',
-            authError: 'ಪೋಸ್ಟ್ ರಚಿಸಲು ನೀವು ಲಾಗಿನ್ ಆಗಿರಬೇಕು.'
+            authError: 'ಪೋಸ್ಟ್ ರಚಿಸಲು ನೀವು ಲಾಗಿನ್ ಆಗಿರಬೇಕು.',
+            editDialog: {
+                title: 'ಪೋಸ್ಟ್ ಸಂಪಾದಿಸಿ',
+                desc: 'ನಿಮ್ಮ ಪೋಸ್ಟ್‌ನಲ್ಲಿ ಬದಲಾವಣೆಗಳನ್ನು ಮಾಡಿ. ಪೂರ್ಣಗೊಳಿಸಿದಾಗ ಉಳಿಸಿ ಕ್ಲಿಕ್ ಮಾಡಿ.'
+            },
         },
          // Post Page
         postPage: {
@@ -877,10 +885,10 @@ export const uiText = {
         // Admin
         admin: {
             portal: 'ನಿರ್ವಾಹಕ ಪೋರ್ಟಲ್',
-            loginTitle: 'ನಿರ್ವಾಹಕ ಲಾಗಿನ್',
-            loginDesc: 'ಮುಂದುವರೆಯಲು ದಯವಿಟ್ಟು ನಿಮ್ಮ ನಿರ್ವಾಹಕ ઓળಖುಪತ್ರಗಳನ್ನು ನಮೂದಿಸಿ.',
+            loginTitle: 'ನಿರ್ವಾಹಕ ಲಾಗಿన్',
+            loginDesc: 'ಮುಂದುವರೆಯಲು ದಯವಿಟ್ಟು ನಿಮ್ಮ ನಿರ್ವಾಹಕ ઓળხುಪತ್ರಗಳನ್ನು ನಮೂದಿಸಿ.',
             loginFailed: 'ಲಾಗಿನ್ ವಿಫಲವಾಗಿದೆ',
-            loginFailedDesc: 'ಅಮಾನ್ಯ ನಿರ್ವಾಹಕ ઓળಖುಪತ್ರಗಳು.',
+            loginFailedDesc: 'ಅಮಾನ್ಯ ನಿರ್ವಾಹಕ ઓળხುಪತ್ರಗಳು.',
             goHome: 'ಮುಖ್ಯ ಸೈಟ್‌ಗೆ ಹೋಗಿ',
             farmerManagement: 'ರೈತ ನಿರ್ವಹಣೆ',
             farmerManagementDesc: 'ಎಲ್ಲಾ ನೋಂದಾಯಿತ ರೈತರನ್ನು ವೀಕ್ಷಿಸಿ ಮತ್ತು ನಿರ್ವಹಿಸಿ.',
