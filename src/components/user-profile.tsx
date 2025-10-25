@@ -19,11 +19,19 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '
 import { Input } from './ui/input';
 import { useToast } from '@/hooks/use-toast';
 import { useTheme } from 'next-themes';
-import { useLanguage } from '@/context/language-context';
+import { useLanguage, type Language } from '@/context/language-context';
 import { useAuth } from '@/context/auth-context';
 import { updateUserAction } from '@/app/actions';
 import { auth } from '@/lib/firebase';
 import { sendPasswordResetEmail } from 'firebase/auth';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 
 
 const farmerEditSchema = z.object({
@@ -45,7 +53,7 @@ export function UserProfile() {
     const [isDialogOpen, setIsDialogOpen] = useState(false);
     const { toast } = useToast();
     const { theme, setTheme } = useTheme();
-    const { language, toggleLanguage, getUiText } = useLanguage();
+    const { language, setLanguage, getUiText } = useLanguage();
     const T = getUiText();
     const avatarInputRef = useRef<HTMLInputElement>(null);
     const [isUploading, setIsUploading] = useState(false);
@@ -333,19 +341,28 @@ export function UserProfile() {
                 </div>
               </div>
               <div className="flex items-center justify-between">
-                <Label htmlFor="language-switch" className="flex items-center gap-3">
+                <Label className="flex items-center gap-3">
                   <Languages className="h-5 w-5 text-muted-foreground" />
                   <span>Language</span>
                 </Label>
-                 <div className='flex items-center gap-2'>
-                    <span className="text-sm text-muted-foreground">EN</span>
-                     <Switch
-                        id="language-switch"
-                        checked={language === 'kn'}
-                        onCheckedChange={toggleLanguage}
-                    />
-                    <span className="text-sm text-muted-foreground">KN</span>
-                </div>
+                 <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                        <Button variant="outline">
+                            {language.toUpperCase()}
+                        </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent>
+                        <DropdownMenuRadioGroup value={language} onValueChange={(value) => setLanguage(value as Language)}>
+                            <DropdownMenuRadioItem value="en">English</DropdownMenuRadioItem>
+                            <DropdownMenuRadioItem value="kn">ಕನ್ನಡ (Kannada)</DropdownMenuRadioItem>
+                            <DropdownMenuRadioItem value="hi">हिन्दी (Hindi)</DropdownMenuRadioItem>
+                            <DropdownMenuRadioItem value="ta">தமிழ் (Tamil)</DropdownMenuRadioItem>
+                            <DropdownMenuRadioItem value="te">తెలుగు (Telugu)</DropdownMenuRadioItem>
+                            <DropdownMenuRadioItem value="mr">मराठी (Marathi)</DropdownMenuRadioItem>
+                            <DropdownMenuRadioItem value="bn">বাংলা (Bengali)</DropdownMenuRadioItem>
+                        </DropdownMenuRadioGroup>
+                    </DropdownMenuContent>
+                </DropdownMenu>
               </div>
             </CardContent>
           </Card>
