@@ -104,7 +104,7 @@ export function ForumClient() {
     }
   }
 
-  const onEditPostSubmit = async (values: z.infer<typeof editPostSchema>) => {
+  const onEditPostSubmit = async (values: z.infer<typeof editPostSchema>>) => {
       if (!postToEdit) return;
       const res = await updatePostAction(postToEdit.postId, values);
       if (res.success) {
