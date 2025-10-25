@@ -1,7 +1,8 @@
 
+
 'use client';
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useMemo } from "react";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "./ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "./ui/table";
 import { Badge } from "./ui/badge";
@@ -22,6 +23,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { Contract, fetchContractsForUser } from "@/lib/contracts-db";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "./ui/alert-dialog";
 import { useToast } from "@/hooks/use-toast";
+import { useLanguage } from "@/context/language-context";
 
 type UserData = User & { displayName: string };
 
@@ -40,6 +42,9 @@ export function AdminDashboard() {
   const [userToDelete, setUserToDelete] = useState<UserData | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
   const { toast } = useToast();
+  const { getUiText } = useLanguage();
+
+  const T = useMemo(() => getUiText().admin, [getUiText]);
 
   const loadUsers = async () => {
         setIsLoading(true);
@@ -84,7 +89,7 @@ export function AdminDashboard() {
     setIsDeleting(true);
     const result = await deleteUserAction(userToDelete.id);
     if (result.success) {
-        toast({ title: "User Deleted", description: `${userToDelete.displayName} has been successfully deleted.` });
+        toast({ title: T.deleteSuccess, description: T.deleteSuccessDesc(userToDelete.displayName) });
         await loadUsers(); // Refresh the user lists
     } else {
         toast({ variant: 'destructive', title: "Error", description: result.error });
@@ -110,10 +115,10 @@ export function AdminDashboard() {
         id: "actions",
         cell: ({ row }) => (
             <div className="flex items-center gap-2">
-                <Button variant="ghost" size="icon" onClick={() => handleViewDetails(row.original)} title="View Details">
+                <Button variant="ghost" size="icon" onClick={() => handleViewDetails(row.original)} title={T.viewDetails}>
                     <Eye className="h-4 w-4" />
                 </Button>
-                 <Button variant="ghost" size="icon" className="text-destructive hover:text-destructive" onClick={() => handleDeleteClick(row.original)} title="Delete User">
+                 <Button variant="ghost" size="icon" className="text-destructive hover:text-destructive" onClick={() => handleDeleteClick(row.original)} title={T.deleteUser}>
                     <Trash2 className="h-4 w-4" />
                 </Button>
             </div>
@@ -125,22 +130,22 @@ export function AdminDashboard() {
     {
         accessorKey: "displayName",
         header: ({ column }) => (
-            <Button variant="ghost" onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}>Name<ArrowUpDown className="ml-2 h-4 w-4" /></Button>
+            <Button variant="ghost" onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}>{T.name}<ArrowUpDown className="ml-2 h-4 w-4" /></Button>
         ),
         cell: ({ row }) => <div className="font-medium">{row.original.name}</div>,
     },
     {
         accessorKey: "phoneNumber",
-        header: "Contact",
+        header: T.contact,
     },
     {
         accessorKey: "location",
-        header: "Location",
+        header: T.location,
         cell: ({ row }) => `${row.original.city}, ${row.original.state}`,
     },
     {
         accessorKey: "landSizeAcres",
-        header: "Land (Acres)"
+        header: T.land,
     },
     ...commonColumns
   ];
@@ -149,17 +154,17 @@ export function AdminDashboard() {
     {
         accessorKey: "displayName",
         header: ({ column }) => (
-            <Button variant="ghost" onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}>Company Name<ArrowUpDown className="ml-2 h-4 w-4" /></Button>
+            <Button variant="ghost" onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}>{T.companyName}<ArrowUpDown className="ml-2 h-4 w-4" /></Button>
         ),
         cell: ({ row }) => <div className="font-medium">{row.original.companyName}</div>,
     },
     {
         accessorKey: "email",
-        header: "Email",
+        header: T.email,
     },
     {
         accessorKey: "location",
-        header: "Location",
+        header: T.location,
         cell: ({ row }) => `${row.original.city}, ${row.original.state}`,
     },
      ...commonColumns
@@ -177,30 +182,30 @@ export function AdminDashboard() {
         <div className="space-y-4 text-sm">
             {details.role === 'farmer' ? (
                 <>
-                    <p><strong>Phone:</strong> {details.phoneNumber}</p>
-                    <p><strong>Aadhaar:</strong> {details.aadhaarNumber}</p>
-                    <p><strong>Address:</strong> {`${details.address}, ${details.city}, ${details.state} - ${details.pincode}`}</p>
-                    <p><strong>Land Size:</strong> {details.landSizeAcres} acres</p>
+                    <p><strong>{T.phone}:</strong> {details.phoneNumber}</p>
+                    <p><strong>{T.aadhaar}:</strong> {details.aadhaarNumber}</p>
+                    <p><strong>{T.address}:</strong> {`${details.address}, ${details.city}, ${details.state} - ${details.pincode}`}</p>
+                    <p><strong>{T.landSize}:</strong> {details.landSizeAcres} acres</p>
                 </>
             ) : (
                 <>
-                 <p><strong>Email:</strong> {details.email}</p>
-                 <p><strong>Location:</strong> {`${details.city}, ${details.state}`}</p>
+                 <p><strong>{T.email}:</strong> {details.email}</p>
+                 <p><strong>{T.location}:</strong> {`${details.city}, ${details.state}`}</p>
                 </>
             )}
 
-            <h3 className="font-bold mt-4 pt-2 border-t">Contract Activity</h3>
+            <h3 className="font-bold mt-4 pt-2 border-t">{T.contractActivity}</h3>
             {isDetailsLoading ? (
                 <div className="flex items-center gap-2 text-muted-foreground">
                     <Loader2 className="h-4 w-4 animate-spin" />
-                    <span>Loading contracts...</span>
+                    <span>{T.loadingContracts}</span>
                 </div>
             ) : userContracts.length > 0 ? (
                 <ul className="list-disc pl-5 space-y-1">
                     {userContracts.map(c => <li key={c.id}>{c.cropType} with {c.role === 'farmer' ? c.companyName : c.farmerName} (<Badge variant={c.status === 'Active' ? 'default' : (c.status === 'Rejected' ? 'destructive' : 'secondary')} className="text-xs">{c.status}</Badge>)</li>)}
                 </ul>
             ) : (
-                <p className="text-muted-foreground">No contract activity found.</p>
+                <p className="text-muted-foreground">{T.noContracts}</p>
             )}
         </div>
     )
@@ -250,13 +255,13 @@ export function AdminDashboard() {
           <div className="flex items-center gap-4">
             <div className="bg-primary text-primary-foreground p-3 rounded-full"><Users className="h-6 w-6"/></div>
             <div>
-                <CardTitle>Farmer Management</CardTitle>
-                <CardDescription>View and manage all registered farmers.</CardDescription>
+                <CardTitle>{T.farmerManagement}</CardTitle>
+                <CardDescription>{T.farmerManagementDesc}</CardDescription>
             </div>
           </div>
         </CardHeader>
         <CardContent>
-            {renderTable(farmerTable, farmerColumns, "No farmers found.")}
+            {renderTable(farmerTable, farmerColumns, T.noFarmers)}
         </CardContent>
       </Card>
       
@@ -265,20 +270,20 @@ export function AdminDashboard() {
           <div className="flex items-center gap-4">
             <div className="bg-secondary text-secondary-foreground p-3 rounded-full"><Building className="h-6 w-6"/></div>
             <div>
-                <CardTitle>Company Management</CardTitle>
-                <CardDescription>View and manage all registered companies.</CardDescription>
+                <CardTitle>{T.companyManagement}</CardTitle>
+                <CardDescription>{T.companyManagementDesc}</CardDescription>
             </div>
           </div>
         </CardHeader>
         <CardContent>
-             {renderTable(companyTable, companyColumns, "No companies found.")}
+             {renderTable(companyTable, companyColumns, T.noCompanies)}
         </CardContent>
       </Card>
 
        <Dialog open={isDetailsOpen} onOpenChange={setIsDetailsOpen}>
             <DialogContent>
                 <DialogHeader>
-                    <DialogTitle>User Details: {selectedUser?.displayName}</DialogTitle>
+                    <DialogTitle>{T.userDetails}: {selectedUser?.displayName}</DialogTitle>
                      <div className="text-sm text-muted-foreground pt-1">
                         <Badge variant={selectedUser?.role === 'farmer' ? 'default' : 'secondary'}>{selectedUser?.role}</Badge>
                     </div>
@@ -290,16 +295,16 @@ export function AdminDashboard() {
         <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
             <AlertDialogContent>
                 <AlertDialogHeader>
-                    <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
+                    <AlertDialogTitle>{T.deleteUserTitle}</AlertDialogTitle>
                     <AlertDialogDescription>
-                        This action cannot be undone. This will permanently delete the user account for <span className="font-bold">{userToDelete?.displayName}</span> and remove their data from our servers.
+                        {T.deleteUserDesc(userToDelete?.displayName || 'this user')}
                     </AlertDialogDescription>
                 </AlertDialogHeader>
                 <AlertDialogFooter>
                     <AlertDialogCancel onClick={() => setUserToDelete(null)}>Cancel</AlertDialogCancel>
                     <AlertDialogAction onClick={handleConfirmDelete} disabled={isDeleting}>
                          {isDeleting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                        Delete User
+                        {T.deleteUser}
                     </AlertDialogAction>
                 </AlertDialogFooter>
             </AlertDialogContent>

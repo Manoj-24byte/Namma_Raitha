@@ -2,7 +2,7 @@
 
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useMemo } from 'react';
 import Image from 'next/image';
 import { Button } from './ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from './ui/card';
@@ -73,7 +73,7 @@ export function MarketplaceClient() {
   const { toast } = useToast();
   const { user } = useAuth();
   const { addToCart } = useCart();
-  const T = getUiText().marketplace;
+  const T = useMemo(() => getUiText().marketplace, [getUiText]);
 
   // Camera and GPS state
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -202,7 +202,7 @@ export function MarketplaceClient() {
   
   const handleAddListing = async (data: ListingFormData) => {
     if (!user) {
-        toast({ variant: 'destructive', title: 'Error', description: 'You must be logged in to create a listing.'});
+        toast({ variant: 'destructive', title: T.createDialog.error, description: T.createDialog.errorAuth});
         return;
     }
     const newListingData = {
@@ -223,8 +223,8 @@ export function MarketplaceClient() {
     try {
         await addListingToDb(newListingData as any);
         toast({
-            title: "Listing Created!",
-            description: `${data.productName} has been successfully listed in the marketplace.`,
+            title: T.createDialog.success,
+            description: T.createDialog.successDesc(data.productName),
         });
         form.reset();
         setIsCreateDialogOpen(false);
@@ -232,7 +232,7 @@ export function MarketplaceClient() {
     } catch(e) {
          toast({
             variant: 'destructive',
-            title: 'Error',
+            title: T.createDialog.error,
             description: 'Could not create the listing. Please try again.',
         });
     }
@@ -242,7 +242,7 @@ export function MarketplaceClient() {
     if (!listingToEdit) return;
     const result = await updateListingAction(listingToEdit.listingId, data);
     if (result.success) {
-        toast({ title: 'Listing Updated', description: 'Your listing has been successfully updated.' });
+        toast({ title: T.editDialog.success, description: T.editDialog.successDesc });
         setIsEditDialogOpen(false);
         setListingToEdit(null);
         fetchListings();
@@ -256,7 +256,7 @@ export function MarketplaceClient() {
     setIsDeleting(true);
     const result = await deleteListingAction(listingToDelete.listingId);
     if (result.success) {
-        toast({ title: 'Listing Deleted', description: 'Your listing has been removed.' });
+        toast({ title: T.deleteDialog.success, description: T.deleteDialog.successDesc });
         fetchListings();
     } else {
          toast({ variant: 'destructive', title: 'Error', description: result.error });
@@ -395,11 +395,11 @@ export function MarketplaceClient() {
                  <>
                     <Button variant="outline" className="flex-1" onClick={() => handleContactSellerClick(listing)}>
                         <Phone className="mr-2 h-4 w-4" />
-                        Contact
+                        {T.contactSeller}
                     </Button>
                     <Button className="flex-1" onClick={() => handleAddToCart(listing)}>
                         <ShoppingCart className="mr-2 h-4 w-4" />
-                        Add to Cart
+                        {getUiText().addToCart}
                     </Button>
                  </>
                ) : (
@@ -449,7 +449,7 @@ export function MarketplaceClient() {
                 </div>
                 {otherListings.length === 0 && !isLoading && (
                     <div className="text-center text-muted-foreground py-8 col-span-full">
-                        <p>No products found matching your criteria.</p>
+                        <p>{T.noProducts}</p>
                     </div>
                 )}
             </>
@@ -461,19 +461,19 @@ export function MarketplaceClient() {
      <Form {...aForm}>
         <form onSubmit={aForm.handleSubmit(onSubmit)} className="space-y-4">
             <FormField control={aForm.control} name="productName" render={({ field }) => (
-                <FormItem><FormLabel>Product Name</FormLabel><FormControl><Input {...field} placeholder="e.g., Fresh Tomatoes" /></FormControl><FormMessage /></FormItem>
+                <FormItem><FormLabel>{T.createDialog.productName}</FormLabel><FormControl><Input {...field} placeholder={T.createDialog.productNamePlaceholder} /></FormControl><FormMessage /></FormItem>
             )} />
             
             <FormField control={aForm.control} name="productType" render={({ field }) => (
                 <FormItem>
-                    <FormLabel>Product Type</FormLabel>
+                    <FormLabel>{T.createDialog.productType}</FormLabel>
                     <Select onValueChange={field.onChange} defaultValue={field.value}>
-                        <FormControl><SelectTrigger><SelectValue placeholder="Select a product type" /></SelectTrigger></FormControl>
+                        <FormControl><SelectTrigger><SelectValue placeholder={T.createDialog.selectType} /></SelectTrigger></FormControl>
                         <SelectContent>
-                            <SelectItem value="Crops">Crops</SelectItem>
-                            <SelectItem value="Seeds">Seeds</SelectItem>
-                            <SelectItem value="Fertilizers">Fertilizers</SelectItem>
-                            <SelectItem value="Equipment">Equipment</SelectItem>
+                            <SelectItem value="Crops">{T.types.crops}</SelectItem>
+                            <SelectItem value="Seeds">{T.types.seeds}</SelectItem>
+                            <SelectItem value="Fertilizers">{T.types.fertilizers}</SelectItem>
+                            <SelectItem value="Equipment">{T.types.equipment}</SelectItem>
                         </SelectContent>
                     </Select>
                     <FormMessage />
@@ -482,19 +482,19 @@ export function MarketplaceClient() {
 
             <div className="grid grid-cols-2 gap-4">
                 <FormField control={aForm.control} name="quantityAvailable" render={({ field }) => (
-                    <FormItem><FormLabel>Quantity</FormLabel><FormControl><Input {...field} placeholder="e.g., 50 kg" /></FormControl><FormMessage /></FormItem>
+                    <FormItem><FormLabel>{T.createDialog.quantity}</FormLabel><FormControl><Input {...field} placeholder={T.createDialog.quantityPlaceholder} /></FormControl><FormMessage /></FormItem>
                 )} />
                 <FormField control={aForm.control} name="unitPrice" render={({ field }) => (
-                    <FormItem><FormLabel>Price</FormLabel><FormControl><Input {...field} placeholder="e.g., ₹30/kg" /></FormControl><FormMessage /></FormItem>
+                    <FormItem><FormLabel>{T.createDialog.price}</FormLabel><FormControl><Input {...field} placeholder={T.createDialog.pricePlaceholder} /></FormControl><FormMessage /></FormItem>
                 )} />
             </div>
             
             <FormField control={aForm.control} name="description" render={({ field }) => (
-                <FormItem><FormLabel>Description</FormLabel><FormControl><Textarea {...field} placeholder="Describe your product..." /></FormControl><FormMessage /></FormItem>
+                <FormItem><FormLabel>{T.createDialog.description}</FormLabel><FormControl><Textarea {...field} placeholder={T.createDialog.descriptionPlaceholder} /></FormControl><FormMessage /></FormItem>
             )} />
             
             <FormItem>
-                <FormLabel>Product Image</FormLabel>
+                <FormLabel>{T.createDialog.image}</FormLabel>
                 <div>
                     <Button type="button" variant="outline" onClick={() => openCameraDialog(formType)} className="w-full">
                         <Camera className="mr-2 h-4 w-4" /> Capture Product Image with GPS
@@ -520,7 +520,7 @@ export function MarketplaceClient() {
                 <DialogClose asChild><Button type="button" variant="ghost">Cancel</Button></DialogClose>
                 <Button type="submit" disabled={aForm.formState.isSubmitting}>
                     {aForm.formState.isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                    {formType === 'create' ? 'Create Listing' : 'Save Changes'}
+                    {formType === 'create' ? T.createDialog.submit : T.editDialog.submit}
                 </Button>
             </DialogFooter>
         </form>
@@ -532,7 +532,7 @@ export function MarketplaceClient() {
         {/* My Listings */}
         <div className="space-y-4">
             <div className="flex justify-between items-center">
-                <h2 className="text-2xl font-bold">Your Listings</h2>
+                <h2 className="text-2xl font-bold">{T.yourListings}</h2>
                 <Dialog open={isCreateDialogOpen} onOpenChange={(open) => {
                     setIsCreateDialogOpen(open);
                     if (!open) {
@@ -542,14 +542,14 @@ export function MarketplaceClient() {
                     <DialogTrigger asChild>
                         <Button size="sm">
                             <PlusCircle className="mr-2 h-4 w-4" />
-                            Sell Product
+                            {T.sellProduct}
                         </Button>
                     </DialogTrigger>
                      <DialogContent className="sm:max-w-[425px]">
                         <DialogHeader>
-                            <DialogTitle>Create New Listing</DialogTitle>
+                            <DialogTitle>{T.createDialog.title}</DialogTitle>
                             <DialogDescription>
-                                Fill out the form below to sell your product in the marketplace.
+                                {T.createDialog.desc}
                             </DialogDescription>
                         </DialogHeader>
                         <ScrollArea className="max-h-[70vh] p-4 -mx-4">
@@ -572,7 +572,7 @@ export function MarketplaceClient() {
                 </div>
             ) : (
                 <div className="text-center text-muted-foreground py-8">
-                    <p>You haven't listed any products yet.</p>
+                    <p>{T.noYourListings}</p>
                 </div>
             )}
         </div>
@@ -580,8 +580,8 @@ export function MarketplaceClient() {
         {/* Browse Others */}
         <div className="space-y-4">
              <div>
-                <h2 className="text-2xl font-bold">Marketplace</h2>
-                <p className="text-muted-foreground">Browse products from other sellers</p>
+                <h2 className="text-2xl font-bold">{T.browse}</h2>
+                <p className="text-muted-foreground">{T.browseDesc}</p>
             </div>
             <Separator />
             <div className="flex flex-col sm:flex-row gap-4">
@@ -617,7 +617,7 @@ export function MarketplaceClient() {
                 </div>
                 {otherListings.length === 0 && !isLoading && (
                     <div className="text-center text-muted-foreground py-8">
-                        <p>No products found matching your criteria.</p>
+                        <p>{T.noProducts}</p>
                     </div>
                 )}
                 </>
@@ -633,34 +633,34 @@ export function MarketplaceClient() {
         <Dialog open={isContactDialogOpen} onOpenChange={setIsContactDialogOpen}>
             <DialogContent>
                 <DialogHeader>
-                    <DialogTitle>Contact Seller</DialogTitle>
+                    <DialogTitle>{T.contactDialog.title}</DialogTitle>
                     <DialogDescription>
-                        Information about the seller for '{selectedListing?.productName}'.
+                        {T.contactDialog.desc(selectedListing?.productName || '')}
                     </DialogDescription>
                 </DialogHeader>
                 {selectedListing && (
                     <div className="space-y-4 py-4 text-sm">
                         <div>
-                            <p className="font-semibold">Seller Name</p>
+                            <p className="font-semibold">{T.contactDialog.sellerName}</p>
                             <p className="text-muted-foreground">{selectedListing.sellerName}</p>
                         </div>
                         <div>
-                            <p className="font-semibold">Contact</p>
+                            <p className="font-semibold">{T.contactDialog.contact}</p>
                             <p className="text-muted-foreground">{selectedListing.contactNumber}</p>
                         </div>
                         <div>
-                            <p className="font-semibold">Listing Date</p>
+                            <p className="font-semibold">{T.contactDialog.listingDate}</p>
                             <p className="text-muted-foreground">{new Date(selectedListing.dateAdded).toLocaleDateString()}</p>
                         </div>
                         <div className="flex gap-4 pt-4">
                              <Button asChild className="w-full" disabled={!/^\d+$/.test(selectedListing.contactNumber)}>
                                 <a href={`tel:${selectedListing.contactNumber}`}>
-                                    <Phone className="mr-2" /> Call Seller
+                                    <Phone className="mr-2" /> {T.contactDialog.call}
                                 </a>
                             </Button>
                             <Button asChild variant="secondary" className="w-full" disabled={!/^\d+$/.test(selectedListing.contactNumber)}>
                                 <a href={`https://wa.me/91${selectedListing.contactNumber.replace(/\D/g, '')}`} target="_blank" rel="noopener noreferrer">
-                                    <MessageSquare className="mr-2" /> Message on WhatsApp
+                                    <MessageSquare className="mr-2" /> {T.contactDialog.message}
                                 </a>
                             </Button>
                         </div>
@@ -668,7 +668,7 @@ export function MarketplaceClient() {
                 )}
                 <DialogFooter>
                     <DialogClose asChild>
-                        <Button variant="outline" className="w-full">Close</Button>
+                        <Button variant="outline" className="w-full">{T.contactDialog.close}</Button>
                     </DialogClose>
                 </DialogFooter>
             </DialogContent>
@@ -678,9 +678,9 @@ export function MarketplaceClient() {
         <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
              <DialogContent className="sm:max-w-[425px]">
                 <DialogHeader>
-                    <DialogTitle>Edit Listing</DialogTitle>
+                    <DialogTitle>{T.editDialog.title}</DialogTitle>
                     <DialogDescription>
-                        Update the details for your product listing.
+                        {T.editDialog.desc}
                     </DialogDescription>
                 </DialogHeader>
                 <ScrollArea className="max-h-[70vh] p-4 -mx-4">
@@ -695,16 +695,16 @@ export function MarketplaceClient() {
         <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
             <AlertDialogContent>
                 <AlertDialogHeader>
-                    <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
+                    <AlertDialogTitle>{T.deleteDialog.title}</AlertDialogTitle>
                     <AlertDialogDescription>
-                        This action cannot be undone. This will permanently delete your listing for <span className="font-bold">{listingToDelete?.productName}</span>.
+                        {T.deleteDialog.desc(listingToDelete?.productName || '')}
                     </AlertDialogDescription>
                 </AlertDialogHeader>
                 <AlertDialogFooter>
                     <AlertDialogCancel>Cancel</AlertDialogCancel>
                     <AlertDialogAction onClick={handleDeleteListing} disabled={isDeleting}>
                         {isDeleting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                        Delete Listing
+                        {T.deleteDialog.submit}
                     </AlertDialogAction>
                 </AlertDialogFooter>
             </AlertDialogContent>

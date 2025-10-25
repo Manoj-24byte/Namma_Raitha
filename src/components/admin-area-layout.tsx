@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import { useRouter } from 'next/navigation';
@@ -6,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Home, LogOut } from 'lucide-react';
 import React from 'react';
 import { useAuth } from '@/context/auth-context';
+import { useLanguage } from '@/context/language-context';
 
 export function AdminAreaLayout({
   children,
@@ -14,6 +16,8 @@ export function AdminAreaLayout({
 }>) {
   const router = useRouter();
   const { logout } = useAuth();
+  const { getUiText } = useLanguage();
+  const T = getUiText().admin;
 
   const handleLogout = () => {
     logout();
@@ -27,11 +31,11 @@ export function AdminAreaLayout({
   return (
     <div className="flex min-h-screen flex-col bg-muted/40">
         <header className="sticky top-0 z-30 flex h-14 items-center gap-4 border-b bg-background px-4 sm:static sm:h-auto sm:border-0 sm:bg-transparent sm:px-6">
-            <h1 className="text-xl font-bold">Admin Portal</h1>
+            <h1 className="text-xl font-bold">{T.portal}</h1>
             <div className="ml-auto flex items-center gap-2">
                  <Button variant="outline" size="sm" onClick={handleGoHome}>
                     <Home className="h-4 w-4 mr-2" />
-                    Go to Main Site
+                    {T.goHome}
                 </Button>
                 <Button variant="outline" size="sm" onClick={handleLogout}>
                     <LogOut className="h-4 w-4 mr-2" />
