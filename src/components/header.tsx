@@ -7,7 +7,7 @@ import Link from 'next/link';
 import { Button } from './ui/button';
 import { useCart } from './cart-sheet';
 import { Badge } from './ui/badge';
-import { useLanguage } from '@/context/language-context';
+import { useLanguage, type Language } from '@/context/language-context';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -15,6 +15,8 @@ import {
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
 } from "@/components/ui/dropdown-menu"
 import { Avatar, AvatarFallback, AvatarImage } from './ui/avatar';
 import { useRouter } from 'next/navigation';
@@ -30,7 +32,7 @@ import { Logo } from './logo';
 
 export function Header() {
   const { cart, setOpen } = useCart();
-  const { toggleLanguage, isTranslating, getUiText } = useLanguage();
+  const { language, setLanguage, isTranslating, getUiText } = useLanguage();
   const { user, logout, loading } = useAuth();
   const itemCount = cart.reduce((total, item) => total + item.quantity, 0);
   const router = useRouter();
@@ -78,10 +80,28 @@ export function Header() {
           )}
 
           <Notifications />
+          
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="outline" size="icon" disabled={isTranslating} title="Change language">
+                {isTranslating ? <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-primary"></div> : <Languages />}
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuLabel>Select Language</DropdownMenuLabel>
+              <DropdownMenuSeparator />
+              <DropdownMenuRadioGroup value={language} onValueChange={(value) => setLanguage(value as Language)}>
+                <DropdownMenuRadioItem value="en">English</DropdownMenuRadioItem>
+                <DropdownMenuRadioItem value="kn">ಕನ್ನಡ (Kannada)</DropdownMenuRadioItem>
+                <DropdownMenuRadioItem value="hi">हिन्दी (Hindi)</DropdownMenuRadioItem>
+                <DropdownMenuRadioItem value="ta">தமிழ் (Tamil)</DropdownMenuRadioItem>
+                <DropdownMenuRadioItem value="te">తెలుగు (Telugu)</DropdownMenuRadioItem>
+                <DropdownMenuRadioItem value="mr">मराठी (Marathi)</DropdownMenuRadioItem>
+                <DropdownMenuRadioItem value="bn">বাংলা (Bengali)</DropdownMenuRadioItem>
+              </DropdownMenuRadioGroup>
+            </DropdownMenuContent>
+          </DropdownMenu>
 
-          <Button variant="outline" size="icon" onClick={toggleLanguage} disabled={isTranslating} title={currentUiText.languageToggle}>
-              {isTranslating ? <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-primary"></div> : <Languages />}
-          </Button>
           <Button variant="outline" size="icon" className="relative" onClick={() => setOpen(true)}>
             <ShoppingCart className="h-5 w-5" />
             {itemCount > 0 && (
