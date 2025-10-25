@@ -10,6 +10,7 @@ import { useAuth } from '@/context/auth-context';
 import { useAIAssistant } from '@/context/ai-assistant-context';
 import { useLanguage } from "@/context/language-context";
 import { CropAdvisoryCard } from "./crop-advisory-card";
+import { useMemo } from "react";
 
 type UserType = 'farmer' | 'company';
 
@@ -22,7 +23,7 @@ export default function HomePageClient() {
   
   const userType = user?.role as UserType;
 
-  const featuresData = {
+  const featuresData = useMemo(() => ({
       farmer: [
         { title: T.features.marketplace, description: T.features.marketplaceDesc, icon: <Store className="h-8 w-8 text-primary" />, path: "/marketplace" },
         { title: T.features.forum, description: T.features.forumDesc, icon: <MessageSquareText className="h-8 w-8 text-primary" />, path: "/forum" },
@@ -37,7 +38,7 @@ export default function HomePageClient() {
         { title: T.features.marketplace, description: T.features.marketplaceCompanyDesc, icon: <Store className="h-8 w-8 text-primary" />, path: "/marketplace" },
         { title: T.features.guidelines, description: T.features.guidelinesCompanyDesc, icon: <BookOpen className="h-8 w-8 text-primary" />, path: "/guidelines" },
       ]
-  }
+  }), [T]);
 
   const features = userType ? featuresData[userType] : [];
 
