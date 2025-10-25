@@ -10,7 +10,7 @@
  */
 
 import {ai} from '@/ai/genkit';
-import {z} from 'genkit';
+import {z} from 'zod';
 import {translateText} from './translate-text';
 import { 
     type DiagnoseTextQueryInput, 
@@ -24,27 +24,34 @@ export async function diagnoseTextQuery(input: DiagnoseTextQueryInput & {session
   return diagnoseTextQueryFlow(input);
 }
 
-const detectLanguagePrompt = ai.definePrompt({
-    name: 'detectLanguagePrompt',
+const intentClassificationPrompt = ai.definePrompt({
+    name: 'intentClassificationPrompt',
     input: { schema: z.object({ query: z.string() }) },
-    output: { schema: z.object({ languageCode: z.string().describe('The ISO 639-1 code for the detected language (e.g., "en", "kn").') }) },
-    prompt: `Detect the language of the following text and return only its ISO 639-1 language code.
+    output: { schema: z.object({ intent: z.enum(['diagnosis', 'chitchat']) }) },
+    prompt: `You are an intent classification AI. Determine if the user's intent is 'diagnosis' (they are describing a plant problem) or 'chitchat' (a casual conversation, greeting, etc.).
 
-Text: {{{query}}}
+User Query: {{{query}}}
 `,
 });
 
-const intentAndDiagnosisPrompt = ai.definePrompt({
-    name: 'intentAndDiagnosisPrompt',
+const diagnosisPrompt = ai.definePrompt({
+    name: 'diagnosisPrompt',
     input: { schema: z.object({ query: z.string() }) },
-    output: { schema: DiagnoseTextQueryOutputSchema },
-    prompt: `You are an expert plant pathologist and a friendly AI assistant.
-First, determine the user's intent. The intent can be one of two things:
-1. 'diagnosis': The user is describing a problem with a plant and wants help.
-2. 'chitchat': The user is having a casual conversation, greeting, or saying something unrelated to plant problems.
+    output: { schema: z.object({
+        disease: z.string().describe('The most likely disease based on the description.'),
+        symptoms: z.string().describe('A brief summary of the symptoms described in the query.'),
+    })},
+    prompt: `You are an expert plant pathologist. Analyze the user's description of their plant's problem and provide a diagnosis.
 
-- If the intent is 'chitchat', set 'isChitChat' to true and provide a short, friendly 'response'.
-- If the intent is 'diagnosis', set 'isChitChat' to false and provide a 'diagnosis' object containing the most likely disease and a summary of the symptoms.
+User Query: {{{query}}}
+`,
+});
+
+const chitchatPrompt = ai.definePrompt({
+    name: 'chitchatPrompt',
+    input: { schema: z.object({ query: z.string() }) },
+    output: { schema: z.object({ response: z.string().describe('A friendly, conversational response to the user query.') }) },
+    prompt: `You are a friendly AI assistant. Respond to the user's casual message.
 
 User Query: {{{query}}}
 `,
@@ -58,22 +65,36 @@ const diagnoseTextQueryFlow = ai.defineFlow(
     outputSchema: DiagnoseTextQueryOutputSchema,
   },
   async input => {
+    // 1. First, classify the intent based on the original query.
+    const intentResult = await intentClassificationPrompt({ query: input.query });
+    const intent = intentResult.output?.intent;
+
+    if (intent === 'chitchat') {
+        // 2a. If it's chitchat, get a conversational response and return immediately.
+        const { output } = await chitchatPrompt({ query: input.query });
+        return { isChitChat: true, response: output!.response };
+    }
+
+    // 2b. If it's for diagnosis, proceed with the translation and diagnosis flow.
     let queryInEnglish = input.query;
     
-    // 1. Detect language
-    const langDetectionResult = await detectLanguagePrompt({ query: input.query });
-    const languageCode = langDetectionResult.output?.languageCode;
-
-    // 2. Translate if not English
-    if (languageCode && languageCode !== 'en' && languageCode.toLowerCase() !== 'eng') {
+    // Detect language of the original query
+    const langDetectionResult = await ai.generate({
+        prompt: `Detect the language of the following text and return only its ISO 639-1 language code. Text: ${input.query}`,
+    });
+    const languageCode = langDetectionResult.text.trim().toLowerCase();
+    
+    // Translate if not English
+    if (languageCode && languageCode !== 'en' && languageCode !== 'eng') {
       const translationResult = await translateText({ text: input.query, targetLanguage: 'en' });
       if (translationResult.translatedText) {
         queryInEnglish = translationResult.translatedText;
       }
     }
 
-    // 3. Classify intent and perform diagnosis if needed
-    const {output} = await intentAndDiagnosisPrompt({ query: queryInEnglish });
-    return output!;
+    // Perform diagnosis on the English query
+    const { output } = await diagnosisPrompt({ query: queryInEnglish });
+    
+    return { isChitChat: false, diagnosis: output! };
   }
 );
