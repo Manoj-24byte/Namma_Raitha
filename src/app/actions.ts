@@ -96,22 +96,32 @@ export async function getTextQueryAction(input: DiagnoseTextQueryInput) {
         
         const result = await diagnoseTextQuery(input);
         
+        // Handle chitchat response
         if (result.isChitChat) {
             await saveMessage(input.sessionId, { role: 'bot', type: 'text', content: result.response }, input.userId);
             return { success: true, data: result };
         }
         
-        // At this point, we know it's a diagnosis, not chitchat.
+        // Handle diagnosis response
         const diagnosisResult = result.diagnosis;
+        
+        // After diagnosis, immediately call for remedies
         const remediesResult = await getRemediesAction({
             ...input,
             diseaseName: diagnosisResult.disease,
             symptoms: diagnosisResult.symptoms,
-            confidence: 0.9, // Default for text queries
+            confidence: 0.9, // Default confidence for text queries
         });
 
         if (remediesResult.success) {
-            return { success: true, data: { ...result, ...remediesResult.data } };
+            // Combine diagnosis and remedies into a single flat object for the UI
+            const finalData = {
+                isChitChat: false,
+                diseaseName: diagnosisResult.disease,
+                confidence: 0.9,
+                ...remediesResult.data
+            };
+            return { success: true, data: finalData };
         } else {
             // If remedies fail, still return the diagnosis but with an error
             await saveMessage(input.sessionId, { role: 'bot', type: 'text', content: `I found the disease '${diagnosisResult.disease}', but could not get remedies.` }, input.userId);
@@ -124,6 +134,7 @@ export async function getTextQueryAction(input: DiagnoseTextQueryInput) {
         return { success: false, error: 'Failed to process your query.' };
     }
 }
+
 
 export async function translateTextAction(input: TranslateTextInput) {
     try {
