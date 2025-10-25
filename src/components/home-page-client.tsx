@@ -19,11 +19,12 @@ export default function HomePageClient() {
   const { user, loading } = useAuth();
   const { setOpen: openAIAssistant } = useAIAssistant();
   const { getUiText } = useLanguage();
-  const T = getUiText().home;
   
   const userType = user?.role as UserType;
 
-  const featuresData = useMemo(() => ({
+  const featuresData = useMemo(() => {
+    const T = getUiText().home;
+    return {
       farmer: [
         { title: T.features.marketplace, description: T.features.marketplaceDesc, icon: <Store className="h-8 w-8 text-primary" />, path: "/marketplace" },
         { title: T.features.forum, description: T.features.forumDesc, icon: <MessageSquareText className="h-8 w-8 text-primary" />, path: "/forum" },
@@ -38,9 +39,11 @@ export default function HomePageClient() {
         { title: T.features.marketplace, description: T.features.marketplaceCompanyDesc, icon: <Store className="h-8 w-8 text-primary" />, path: "/marketplace" },
         { title: T.features.guidelines, description: T.features.guidelinesCompanyDesc, icon: <BookOpen className="h-8 w-8 text-primary" />, path: "/guidelines" },
       ]
-  }), [T]);
+    };
+  }, [getUiText]);
 
   const features = userType ? featuresData[userType] : [];
+  const T = getUiText().home;
 
   const handleNavigate = (path: string) => {
     router.push(path);

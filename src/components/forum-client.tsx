@@ -2,7 +2,7 @@
 
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { Button } from './ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from './ui/card';
 import { PlusCircle, Loader2, ThumbsUp, MoreVertical, Pencil, Trash2 } from 'lucide-react';
@@ -55,7 +55,8 @@ export function ForumClient() {
   const { getUiText } = useLanguage();
   const { user } = useAuth();
   const { toast } = useToast();
-  const T = getUiText().forum;
+  
+  const T = useMemo(() => getUiText().forum, [getUiText]);
 
   const fetchPosts = async () => {
     setIsLoading(true);
@@ -141,7 +142,7 @@ export function ForumClient() {
     if (result.success) {
       fetchPosts();
     } else {
-      toast({ variant: 'destructive', title: T.error, description: result.error });
+      toast({ variant: 'destructive', title: 'Error', description: result.error });
     }
     setIsLiking(null);
   };

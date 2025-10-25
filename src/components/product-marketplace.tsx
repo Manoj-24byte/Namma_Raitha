@@ -195,22 +195,6 @@ interface ProductMarketplaceProps {
     category: ProductCategory;
 }
 
-const categoryTitles = {
-    Fertilizer: {
-        title: 'Fertilizer Marketplace',
-        description: 'Browse our selection of high-quality fertilizers and place your order.'
-    },
-    Pesticide: {
-        title: 'Pesticide Marketplace',
-        description: 'Find effective solutions to protect your crops from pests and diseases.'
-    },
-    Tool: {
-        title: 'Farming Tools',
-        description: 'Get the right tools for the job. High-quality and durable equipment.'
-    }
-}
-
-
 export function ProductMarketplace({ category }: ProductMarketplaceProps) {
   const { addToCart, setOpen: setCartOpen } = useCart();
   const { language, getUiText, isTranslating } = useLanguage();
@@ -311,7 +295,6 @@ export function ProductMarketplace({ category }: ProductMarketplaceProps) {
       name: originalProduct.name,
       price: originalProduct.price,
       image: originalProduct.image,
-      quantity: 1,
     });
      toast({
       title: currentUiText.addedToCart,
@@ -327,7 +310,21 @@ export function ProductMarketplace({ category }: ProductMarketplaceProps) {
 
   const showSkeletons = isTranslating;
   
-  const titles = categoryTitles[category];
+  const T = getUiText().productMarketplace;
+  const titles = {
+    Fertilizer: {
+        title: T.titles.Fertilizer,
+        description: T.descriptions.Fertilizer
+    },
+    Pesticide: {
+        title: T.titles.Pesticide,
+        description: T.descriptions.Pesticide
+    },
+    Tool: {
+        title: T.titles.Tool,
+        description: T.descriptions.Tool
+    }
+  }[category];
 
   return (
     <>
@@ -415,20 +412,20 @@ export function ProductMarketplace({ category }: ProductMarketplaceProps) {
                     ) : guideline ? (
                         <>
                             <div>
-                                <h3 className="font-semibold text-lg mb-2">{currentUiText.usageGuidelines}</h3>
+                                <h3 className="font-semibold text-lg mb-2">{currentUiText.guidelines.usage}</h3>
                                 {renderGuidelineList(guideline.guidelines)}
                             </div>
                             <div>
-                                <h3 className="font-semibold text-lg mb-2">{currentUiText.safetyPrecautions}</h3>
+                                <h3 className="font-semibold text-lg mb-2">{currentUiText.guidelines.safety}</h3>
                                 {renderGuidelineList(guideline.safety)}
                             </div>
                              <div>
-                                <h3 className="font-semibold text-lg mb-2">{currentUiText.applicationRate}</h3>
+                                <h3 className="font-semibold text-lg mb-2">{currentUiText.guidelines.rate}</h3>
                                 <p className="text-sm text-muted-foreground">{guideline.applicationRate}</p>
                             </div>
                         </>
                     ) : (
-                        <div className="text-sm text-muted-foreground">No usage guidelines available for this product.</div>
+                        <div className="text-sm text-muted-foreground">{T.noGuideline}</div>
                     )}
                 </div>
             </div>
