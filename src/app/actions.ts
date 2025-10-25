@@ -102,23 +102,29 @@ export async function getTextQueryAction(input: DiagnoseTextQueryInput) {
             return { success: true, data: result };
         }
 
-        // Handle diagnosis
-        const diagnosisResult = result.diagnosis;
+        // Handle diagnosis only if it's not chitchat
+        if (!result.isChitChat) {
+            const diagnosisResult = result.diagnosis;
 
-        const remediesResult = await getRemediesAction({
-            ...input,
-            diseaseName: diagnosisResult.disease,
-            symptoms: diagnosisResult.symptoms,
-            confidence: 0.9, // Default for text queries
-        });
+            const remediesResult = await getRemediesAction({
+                ...input,
+                diseaseName: diagnosisResult.disease,
+                symptoms: diagnosisResult.symptoms,
+                confidence: 0.9, // Default for text queries
+            });
 
-        if (remediesResult.success) {
-             return { success: true, data: { ...diagnosisResult, ...remediesResult.data } };
-        } else {
-            // If remedies fail, still return the diagnosis but with an error
-            await saveMessage(input.sessionId, { role: 'bot', type: 'text', content: `I found the disease '${diagnosisResult.disease}', but could not get remedies.` }, input.userId);
-            return { success: false, error: remediesResult.error };
+            if (remediesResult.success) {
+                return { success: true, data: { ...result, ...remediesResult.data } };
+            } else {
+                // If remedies fail, still return the diagnosis but with an error
+                await saveMessage(input.sessionId, { role: 'bot', type: 'text', content: `I found the disease '${diagnosisResult.disease}', but could not get remedies.` }, input.userId);
+                return { success: false, error: remediesResult.error };
+            }
         }
+        
+        // Fallback in case something unexpected happens with the result shape
+        throw new Error("Invalid response from AI diagnosis flow.");
+        
     } catch (error) {
         console.error('Error in text query flow:', error);
         await saveMessage(input.sessionId, { role: 'bot', type: 'text', content: 'Failed to process your query.' }, input.userId);
