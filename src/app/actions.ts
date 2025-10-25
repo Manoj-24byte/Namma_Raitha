@@ -96,34 +96,27 @@ export async function getTextQueryAction(input: DiagnoseTextQueryInput) {
         
         const result = await diagnoseTextQuery(input);
         
-        // Handle chit-chat
         if (result.isChitChat) {
             await saveMessage(input.sessionId, { role: 'bot', type: 'text', content: result.response }, input.userId);
             return { success: true, data: result };
         }
-
-        // Handle diagnosis only if it's not chitchat
-        if (!result.isChitChat) {
-            const diagnosisResult = result.diagnosis;
-
-            const remediesResult = await getRemediesAction({
-                ...input,
-                diseaseName: diagnosisResult.disease,
-                symptoms: diagnosisResult.symptoms,
-                confidence: 0.9, // Default for text queries
-            });
-
-            if (remediesResult.success) {
-                return { success: true, data: { ...result, ...remediesResult.data } };
-            } else {
-                // If remedies fail, still return the diagnosis but with an error
-                await saveMessage(input.sessionId, { role: 'bot', type: 'text', content: `I found the disease '${diagnosisResult.disease}', but could not get remedies.` }, input.userId);
-                return { success: false, error: remediesResult.error };
-            }
-        }
         
-        // Fallback in case something unexpected happens with the result shape
-        throw new Error("Invalid response from AI diagnosis flow.");
+        // At this point, we know it's a diagnosis, not chitchat.
+        const diagnosisResult = result.diagnosis;
+        const remediesResult = await getRemediesAction({
+            ...input,
+            diseaseName: diagnosisResult.disease,
+            symptoms: diagnosisResult.symptoms,
+            confidence: 0.9, // Default for text queries
+        });
+
+        if (remediesResult.success) {
+            return { success: true, data: { ...result, ...remediesResult.data } };
+        } else {
+            // If remedies fail, still return the diagnosis but with an error
+            await saveMessage(input.sessionId, { role: 'bot', type: 'text', content: `I found the disease '${diagnosisResult.disease}', but could not get remedies.` }, input.userId);
+            return { success: false, error: remediesResult.error };
+        }
         
     } catch (error) {
         console.error('Error in text query flow:', error);
@@ -522,5 +515,7 @@ export async function markNotificationsReadAction(userId: string): Promise<{ suc
         return { success: false, error: 'Failed to mark notifications as read.' };
     }
 }
+
+    
 
     
