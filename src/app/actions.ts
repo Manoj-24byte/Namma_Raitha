@@ -93,9 +93,18 @@ export async function getRemediesAction(input: GenerateRemediesInput) {
 export async function getTextQueryAction(input: DiagnoseTextQueryInput) {
     try {
         await saveMessage(input.sessionId, { role: 'user', type: 'text', content: input.query }, input.userId);
-        const diagnosisResult = await diagnoseTextQuery(input);
         
-        // After diagnosis, immediately call for remedies
+        const result = await diagnoseTextQuery(input);
+        
+        // Handle chit-chat
+        if (result.isChitChat) {
+            await saveMessage(input.sessionId, { role: 'bot', type: 'text', content: result.response }, input.userId);
+            return { success: true, data: result };
+        }
+
+        // Handle diagnosis
+        const diagnosisResult = result.diagnosis;
+
         const remediesResult = await getRemediesAction({
             ...input,
             diseaseName: diagnosisResult.disease,
