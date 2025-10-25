@@ -517,7 +517,7 @@ export function MarketplaceClient() {
             </FormItem>
             
             <DialogFooter>
-                <DialogClose asChild><Button type="button" variant="ghost">Cancel</Button></DialogClose>
+                <DialogClose asChild><Button type="button" variant="ghost">{getUiText().cancel}</Button></DialogClose>
                 <Button type="submit" disabled={aForm.formState.isSubmitting}>
                     {aForm.formState.isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                     {formType === 'create' ? T.createDialog.submit : T.editDialog.submit}
@@ -701,7 +701,7 @@ export function MarketplaceClient() {
                     </AlertDialogDescription>
                 </AlertDialogHeader>
                 <AlertDialogFooter>
-                    <AlertDialogCancel>Cancel</AlertDialogCancel>
+                    <AlertDialogCancel>{getUiText().cancel}</AlertDialogCancel>
                     <AlertDialogAction onClick={handleDeleteListing} disabled={isDeleting}>
                         {isDeleting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                         {T.deleteDialog.submit}
@@ -766,7 +766,7 @@ export function MarketplaceClient() {
                     </div>
                 </div>
                 <DialogFooter>
-                    <Button variant="ghost" onClick={() => setIsCameraDialogOpen(false)}>Cancel</Button>
+                    <Button variant="ghost" onClick={() => setIsCameraDialogOpen(false)}>{getUiText().cancel}</Button>
                     <Button onClick={handleCapturePhoto} disabled={!hasCameraPermission || !!gpsError}>
                         <Camera className="mr-2 h-4 w-4" />
                         Capture

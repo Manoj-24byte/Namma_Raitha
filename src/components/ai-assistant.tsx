@@ -1,7 +1,8 @@
 
+
 'use client';
 
-import { useState, type ChangeEvent, type FormEvent, useEffect, useRef, useCallback } from 'react';
+import { useState, type ChangeEvent, type FormEvent, useEffect, useRef, useCallback, useMemo } from 'react';
 import { UploadCloud, Mic, Loader2, Waves, Send, Leaf, MessageSquare, Plus, Trash2, PanelLeft, PanelLeftClose } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -19,68 +20,6 @@ import type { ChatMessage, ChatSession } from '@/lib/chat-db';
 import { onSnapshot, query, collection, orderBy } from 'firebase/firestore';
 import { firestore } from '@/lib/firebase';
 
-const uiText = {
-  en: {
-    title: "AI Assistant",
-    welcome: "Hello! I'm your AI Agri-Assistant. You can ask me about plant symptoms, or upload a photo for diagnosis.",
-    uploadTitle: "Upload Image",
-    voiceTitle: "Use Voice",
-    sendTitle: "Send Message",
-    textareaPlaceholder: "Describe symptoms or upload an image...",
-    thinking: "Thinking...",
-    voiceError: "Voice Error",
-    voiceErrorDesc: (error: string) => `An error occurred: ${error}`,
-    voiceNotSupported: "Voice Recognition Not Supported",
-    voiceNotSupportedDesc: "Your browser does not support speech recognition.",
-    diagnosisError: (error: string | undefined) => `I'm sorry, I encountered an error: ${error}`,
-    unexpectedError: "An unexpected error occurred.",
-    userImageUpload: "Uploaded an image for diagnosis.",
-    imageAnalysisFailed: (error: string | undefined) => `Image analysis failed: ${error}`,
-    remedyError: (error: string | undefined) => `I found the disease but could not get remedies: ${error}`,
-    newChat: "New Chat",
-    chatHistory: "Chat History",
-    untitledChat: "Untitled Chat",
-    deleteChatTitle: "Are you sure?",
-    deleteChatDesc: "This will permanently delete this chat session.",
-    cancel: "Cancel",
-    delete: "Delete",
-    toggleHistory: "Toggle chat history",
-    loadingHistory: "Loading chat history...",
-    noHistory: "No past conversations.",
-    loadingChat: "Loading chat...",
-  },
-  kn: {
-    title: "ಎಐ ಸಹಾಯಕ",
-    welcome: "ನಮಸ್ಕಾರ! ನಾನು ನಿಮ್ಮ ಎಐ ಕೃಷಿ-ಸಹಾಯಕ. ನೀವು ಸಸ್ಯದ ರೋಗಲಕ್ಷಣಗಳ ಬಗ್ಗೆ ಕೇಳಬಹುದು, ಅಥವಾ ರೋಗನಿರ್ಣಯಕ್ಕಾಗಿ ಫೋಟೋವನ್ನು ಅಪ್‌ಲೋಡ್ ಮಾಡಬಹುದು.",
-    uploadTitle: "ಚಿತ್ರವನ್ನು ಅಪ್‌ಲೋಡ್ ಮಾಡಿ",
-    voiceTitle: "ಧ್ವನಿ ಬಳಸಿ",
-    sendTitle: "ಸಂದೇಶ ಕಳುಹಿಸಿ",
-    textareaPlaceholder: "ರೋಗಲಕ್ಷಣಗಳನ್ನು ವಿವರಿಸಿ ಅಥವಾ ಚಿತ್ರವನ್ನು ಅಪ್‌ಲೋಡ್ ಮಾಡಿ...",
-    thinking: "ಆಲೋಚಿಸುತ್ತಿದೆ...",
-    voiceError: "ಧ್ವನಿ ದೋಷ",
-    voiceErrorDesc: (error: string) => `ದೋಷವೊಂದು ಸಂಭವಿಸಿದೆ: ${error}`,
-    voiceNotSupported: "ಧ್ವನಿ ಗುರುತಿಸುವಿಕೆ ಬೆಂಬಲಿತವಾಗಿಲ್ಲ",
-    voiceNotSupportedDesc: "ನಿಮ್ಮ ಬ್ರೌಸರ್ ಧ್ವನಿ ಗುರುತಿಸುವಿಕೆಯನ್ನು ಬೆಂಬಲಿಸುವುದಿಲ್ಲ.",
-    diagnosisError: (error: string | undefined) => `ಕ್ಷಮಿಸಿ, ದೋಷವೊಂದು ಎದುರಾಗಿದೆ: ${error}`,
-    unexpectedError: "ಅನಿರೀಕ್ಷಿತ ದೋಷವೊಂದು ಸಂಭವಿಸಿದೆ.",
-    userImageUpload: "ರೋಗನಿರ್ಣಯಕ್ಕಾಗಿ ಚಿತ್ರವನ್ನು ಅಪ್‌ಲೋಡ್ ಮಾಡಲಾಗಿದೆ.",
-    imageAnalysisFailed: (error: string | undefined) => `ಚಿತ್ರ ವಿಶ್ಲೇಷಣೆ ವಿಫಲವಾಗಿದೆ: ${error}`,
-    remedyError: (error: string | undefined) => `ನಾನು ರೋಗವನ್ನು ಕಂಡುಕೊಂಡಿದ್ದೇನೆ ಆದರೆ ಪರಿಹಾರಗಳನ್ನು ಪಡೆಯಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ: ${error}`,
-    newChat: "ಹೊಸ ಚಾಟ್",
-    chatHistory: "ಚಾಟ್ ಇತಿಹಾಸ",
-    untitledChat: "ಶೀರ್ಷಿಕೆರಹಿತ ಚಾಟ್",
-    deleteChatTitle: "ನೀವು ಖಚಿತವಾಗಿರುವಿರಾ?",
-    deleteChatDesc: "ಇದು ಈ ಚಾಟ್ ಸೆಶನ್ ಅನ್ನು ಶಾಶ್ವತವಾಗಿ ಅಳಿಸುತ್ತದೆ.",
-    cancel: "ರದ್ದುಮಾಡಿ",
-    delete: "ಅಳಿಸಿ",
-    toggleHistory: "ಚಾಟ್ ಇತಿಹಾಸವನ್ನು ಟಾಗಲ್ ಮಾಡಿ",
-    loadingHistory: "ಚಾಟ್ ಇತಿಹಾಸವನ್ನು ಲೋಡ್ ಮಾಡಲಾಗುತ್ತಿದೆ...",
-    noHistory: "ಹಿಂದಿನ ಸಂಭಾಷಣೆಗಳಿಲ್ಲ.",
-    loadingChat: "ಚಾಟ್ ಲೋಡ್ ಆಗುತ್ತಿದೆ...",
-  },
-}
-
-
 export function AIAssistant() {
   const [isLoading, setIsLoading] = useState(false);
   const [isHistoryLoading, setIsHistoryLoading] = useState(true);
@@ -94,14 +33,14 @@ export function AIAssistant() {
   const [isHistoryOpen, setIsHistoryOpen] = useState(true);
 
   const { toast } = useToast();
-  const { language } = useLanguage();
+  const { language, getUiText } = useLanguage();
   const { user } = useAuth();
   
   const recognitionRef = useRef<any>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const viewportRef = useRef<HTMLDivElement>(null);
   
-  const currentUiText = uiText[language];
+  const T = useMemo(() => getUiText().ai, [getUiText]);
   
   const fetchSessions = useCallback(async () => {
     if (!user) return;
@@ -114,23 +53,23 @@ export function AIAssistant() {
             setActiveSessionId(sortedSessions[0].id);
         }
     } else {
-        toast({ variant: 'destructive', title: 'Error', description: res.error || 'Could not load chat history.'});
+        toast({ variant: 'destructive', title: T.error, description: res.error || T.errorLoadHistory});
     }
     setIsHistoryLoading(false);
-  }, [user, toast, activeSessionId]);
+  }, [user, toast, activeSessionId, T]);
 
   const createNewSession = useCallback(async () => {
     if (!user) return;
     setIsHistoryLoading(true); 
-    const res = await createNewChatAction(user.id, currentUiText.untitledChat, currentUiText.welcome);
+    const res = await createNewChatAction(user.id, T.untitledChat, T.welcome);
     if (res.success && res.data) {
         await fetchSessions(); // Refetch all sessions to update the list
         setActiveSessionId(res.data.id); // Set the new session as active
     } else {
-         toast({ variant: 'destructive', title: 'Error', description: 'Could not create a new chat.' });
+         toast({ variant: 'destructive', title: T.error, description: T.errorCreateChat });
     }
     setIsHistoryLoading(false);
-  }, [user, currentUiText, toast, fetchSessions]);
+  }, [user, T, toast, fetchSessions]);
 
   // Load sessions on user change, or clear them if user logs out
   useEffect(() => {
@@ -172,13 +111,13 @@ export function AIAssistant() {
         },
         (error) => {
             console.error("Error listening to messages:", error);
-            toast({ variant: 'destructive', title: 'Error', description: 'Could not load messages for this chat.' });
+            toast({ variant: 'destructive', title: T.error, description: T.errorLoadMessages });
             setIsMessagesLoading(false);
         }
     );
 
     return () => unsubscribe();
-  }, [activeSessionId, toast]);
+  }, [activeSessionId, toast, T]);
 
 
   useEffect(() => {
@@ -197,14 +136,14 @@ export function AIAssistant() {
       const diagnosisResponse = await getTextQueryAction({ query, userLocation: 'Bengaluru, India', sessionId: activeSessionId, userId: user.id });
       
       if (!diagnosisResponse.success) {
-        toast({ variant: 'destructive', title: 'Error', description: diagnosisResponse.error });
+        toast({ variant: 'destructive', title: T.error, description: diagnosisResponse.error });
       }
       
       await fetchSessions(); // Refetch to get updated session title and order
 
     } catch (e) {
       console.error(e);
-      toast({ variant: 'destructive', title: currentUiText.unexpectedError });
+      toast({ variant: 'destructive', title: T.unexpectedError });
     } finally {
       setIsLoading(false);
     }
@@ -226,7 +165,7 @@ export function AIAssistant() {
 
         recognition.onerror = (event: any) => {
           console.error('Speech recognition error', event.error);
-          toast({ variant: "destructive", title: currentUiText.voiceError, description: currentUiText.voiceErrorDesc(event.error) });
+          toast({ variant: "destructive", title: T.voiceError, description: T.voiceErrorDesc(event.error) });
           setIsListening(false);
         };
 
@@ -237,7 +176,7 @@ export function AIAssistant() {
         recognitionRef.current = recognition;
       }
     }
-  }, [language, currentUiText.voiceError, currentUiText.voiceErrorDesc, handleTextQuerySubmit, toast]);
+  }, [language, T, handleTextQuerySubmit, toast]);
   
   const handleVoiceQuery = useCallback(() => {
     if (recognitionRef.current) {
@@ -250,11 +189,11 @@ export function AIAssistant() {
     } else {
       toast({
         variant: 'destructive',
-        title: currentUiText.voiceNotSupported,
-        description: currentUiText.voiceNotSupportedDesc,
+        title: T.voiceNotSupported,
+        description: T.voiceNotSupportedDesc,
       });
     }
-  }, [isListening, toast, currentUiText]);
+  }, [isListening, toast, T]);
 
   const handleTextFormSubmit = async (event: FormEvent) => {
     event.preventDefault();
@@ -271,14 +210,14 @@ export function AIAssistant() {
       const imageDiagnosisResponse = await diagnoseImageAction({ photoDataUri, sessionId: activeSessionId, userId: user.id });
       
       if (!imageDiagnosisResponse.success) {
-        toast({ variant: 'destructive', title: 'Error', description: imageDiagnosisResponse.error });
+        toast({ variant: 'destructive', title: T.error, description: imageDiagnosisResponse.error });
       }
       
       await fetchSessions(); // Refetch to get updated session title and order
 
     } catch (e) {
         console.error(e);
-        toast({ variant: 'destructive', title: currentUiText.unexpectedError });
+        toast({ variant: 'destructive', title: T.unexpectedError });
     } finally {
         setIsLoading(false);
     }
@@ -317,9 +256,9 @@ export function AIAssistant() {
             }
             return newSessions;
         });
-        toast({ title: "Chat Deleted" });
+        toast({ title: T.chatDeleted });
     } else {
-        toast({ variant: 'destructive', title: "Error", description: "Failed to delete chat." });
+        toast({ variant: 'destructive', title: "Error", description: T.errorDeleteChat });
     }
 
     setSessionToDelete(null);
@@ -338,7 +277,7 @@ export function AIAssistant() {
              <header className="p-2 border-b">
                 <Button variant="outline" className="w-full" onClick={createNewSession}>
                     <Plus className="h-4 w-4 mr-2" />
-                    {currentUiText.newChat}
+                    {T.newChat}
                 </Button>
             </header>
             <ScrollArea className="flex-1">
@@ -346,7 +285,7 @@ export function AIAssistant() {
                     {isHistoryLoading ? (
                          <div className="p-4 text-center text-sm text-muted-foreground space-y-2">
                             <Loader2 className="h-4 w-4 animate-spin mx-auto" />
-                            <span>{currentUiText.loadingHistory}</span>
+                            <span>{T.loadingHistory}</span>
                         </div>
                     ) : sessions.length > 0 ? (
                         sessions.map(session => (
@@ -376,7 +315,7 @@ export function AIAssistant() {
                         ))
                     ) : (
                          <div className="p-4 text-center text-sm text-muted-foreground">
-                            {currentUiText.noHistory}
+                            {T.noHistory}
                         </div>
                     )}
                 </nav>
@@ -394,13 +333,13 @@ export function AIAssistant() {
                         variant="ghost"
                         size="icon"
                         onClick={() => setIsHistoryOpen(!isHistoryOpen)}
-                        title={currentUiText.toggleHistory}
+                        title={T.toggleHistory}
                     >
                         {isHistoryOpen ? <PanelLeftClose /> : <PanelLeft />}
                     </Button>
                     <h2 className="text-lg font-semibold flex items-center gap-2">
                         <Leaf className="text-primary"/>
-                        {currentUiText.title}
+                        {T.title}
                     </h2>
                 </div>
             </header>
@@ -412,7 +351,7 @@ export function AIAssistant() {
                              <div className="flex justify-center items-center h-full p-8">
                                 <div className="flex items-center gap-2 text-muted-foreground">
                                     <Loader2 className="h-5 w-5 animate-spin" />
-                                    <span>{currentUiText.loadingChat}</span>
+                                    <span>{T.loadingChat}</span>
                                 </div>
                              </div>
                         ) : (
@@ -439,7 +378,7 @@ export function AIAssistant() {
                             <div className="flex justify-start">
                                 <div className="rounded-lg px-4 py-2 bg-muted flex items-center gap-2">
                                     <Loader2 className="h-4 w-4 animate-spin"/>
-                                    <span>{currentUiText.thinking}</span>
+                                    <span>{T.thinking}</span>
                                 </div>
                             </div>
                         )}
@@ -450,7 +389,7 @@ export function AIAssistant() {
             <div className="p-4 border-t bg-card mt-auto">
                 <form onSubmit={handleTextFormSubmit} className="relative">
                     <Textarea
-                        placeholder={currentUiText.textareaPlaceholder}
+                        placeholder={T.textareaPlaceholder}
                         value={textQuery}
                         onChange={(e) => setTextQuery(e.target.value)}
                         disabled={isLoading || isListening}
@@ -472,13 +411,13 @@ export function AIAssistant() {
                             accept="image/*"
                             disabled={isLoading || isListening}
                         />
-                        <Button type="button" variant="ghost" size="icon" onClick={() => fileInputRef.current?.click()} disabled={isLoading || isListening} title={currentUiText.uploadTitle}>
+                        <Button type="button" variant="ghost" size="icon" onClick={() => fileInputRef.current?.click()} disabled={isLoading || isListening} title={T.uploadTitle}>
                             <UploadCloud />
                         </Button>
-                        <Button type="button" variant="ghost" size="icon" onClick={handleVoiceQuery} disabled={isLoading} title={currentUiText.voiceTitle}>
+                        <Button type="button" variant="ghost" size="icon" onClick={handleVoiceQuery} disabled={isLoading} title={T.voiceTitle}>
                         {isListening ? <Waves className="text-red-500 animate-pulse" /> : <Mic />}
                         </Button>
-                        <Button type="submit" size="icon" disabled={isLoading || isListening || !textQuery.trim()} title={currentUiText.sendTitle}>
+                        <Button type="submit" size="icon" disabled={isLoading || isListening || !textQuery.trim()} title={T.sendTitle}>
                             <Send />
                         </Button>
                     </div>
@@ -489,15 +428,15 @@ export function AIAssistant() {
          <AlertDialog open={!!sessionToDelete} onOpenChange={() => setSessionToDelete(null)}>
             <AlertDialogContent>
                 <AlertDialogHeader>
-                    <AlertDialogTitle>{currentUiText.deleteChatTitle}</AlertDialogTitle>
+                    <AlertDialogTitle>{T.deleteChatTitle}</AlertDialogTitle>
                     <AlertDialogDescription>
-                        {currentUiText.deleteChatDesc}
+                        {T.deleteChatDesc}
                     </AlertDialogDescription>
                 </AlertDialogHeader>
                 <AlertDialogFooter>
-                    <AlertDialogCancel onClick={() => setSessionToDelete(null)}>{currentUiText.cancel}</AlertDialogCancel>
+                    <AlertDialogCancel onClick={() => setSessionToDelete(null)}>{getUiText().cancel}</AlertDialogCancel>
                     <AlertDialogAction onClick={handleDeleteSession}>
-                        {currentUiText.delete}
+                        {getUiText().delete}
                     </AlertDialogAction>
                 </AlertDialogFooter>
             </AlertDialogContent>
