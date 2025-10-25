@@ -6,7 +6,6 @@ import { createContext, useContext, useState, useCallback, type ReactNode } from
 
 export type Language = 'en' | 'kn' | 'hi' | 'ta' | 'te' | 'mr' | 'bn';
 
-const deepCopy = <T,>(obj: T): T => JSON.parse(JSON.stringify(obj));
 const englishText = {
     appName: 'Namma Raitha',
     languageToggle: 'Switch to Kannada',
@@ -887,7 +886,7 @@ export const uiText = {
         // Admin
         admin: {
             portal: 'ನಿರ್ವಾಹಕ ಪೋರ್ಟಲ್',
-            loginTitle: 'ನಿರ್ವಾಹಕ ಲಾಗಿన్',
+            loginTitle: 'ನಿರ್ವಾಹಕ ಲಾಗಿನ್',
             loginDesc: 'ಮುಂದುವರೆಯಲು ದಯವಿಟ್ಟು ನಿಮ್ಮ ನಿರ್ವಾಹಕ ઓળხುಪತ್ರಗಳನ್ನು ನಮೂದಿಸಿ.',
             loginFailed: 'ಲಾಗಿನ್ ವಿಫಲವಾಗಿದೆ',
             loginFailedDesc: 'ಅಮಾನ್ಯ ನಿರ್ವಾಹಕ ઓળხುಪತ್ರಗಳು.',
@@ -921,11 +920,11 @@ export const uiText = {
             deleteSuccessDesc: (name: string) => `${name} ಅನ್ನು ಯಶಸ್ವಿಯಾಗಿ ಅಳಿಸಲಾಗಿದೆ.`,
         }
     },
-    hi: deepCopy(englishText),
-    ta: deepCopy(englishText),
-    te: deepCopy(englishText),
-    mr: deepCopy(englishText),
-    bn: deepCopy(englishText),
+    hi: { ...englishText },
+    ta: { ...englishText },
+    te: { ...englishText },
+    mr: { ...englishText },
+    bn: { ...englishText },
 };
 
 // Add sample translations for new languages
