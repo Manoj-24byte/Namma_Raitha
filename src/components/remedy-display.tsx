@@ -30,7 +30,7 @@ export function RemedyDisplay(props: RemedyDisplayProps) {
   const [isContentTranslating, setIsContentTranslating] = useState(false);
   const { toast } = useToast();
 
-  const currentUiText = getUiText();
+  const currentUiText = getUiText().remedy;
 
   const translateText = async (text: string): Promise<string> => {
     if (language === 'en' || !text) return text;
@@ -59,14 +59,14 @@ export function RemedyDisplay(props: RemedyDisplayProps) {
       console.error("Failed to translate remedy content", error);
       toast({
         variant: "destructive",
-        title: currentUiText.translationErrorTitle,
-        description: currentUiText.translationError
+        title: getUiText().translationErrorTitle,
+        description: getUiText().translationError
       });
       setTranslatedContent(content); // Fallback to original props on error
     } finally {
       setIsContentTranslating(false);
     }
-  }, [language, toast, currentUiText]);
+  }, [language, toast, getUiText]);
 
   useEffect(() => {
     translateContent(props);
@@ -123,7 +123,7 @@ export function RemedyDisplay(props: RemedyDisplayProps) {
         <Card className="bg-primary/5 border-primary/20">
             <CardHeader>
                 <CardTitle><Loader2 className="h-6 w-6 animate-spin" /></CardTitle>
-                <CardDescription>{currentUiText.translating || 'Translating...'}</CardDescription>
+                <CardDescription>{getUiText().translating || 'Translating...'}</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
                 <div className="flex items-center justify-center p-8">
