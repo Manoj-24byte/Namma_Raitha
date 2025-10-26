@@ -10,7 +10,7 @@
  */
 
 import {ai} from '@/ai/genkit';
-import {z, retriable} from 'genkit';
+import {z} from 'genkit';
 
 const TranslateTextInputSchema = z.object({
   text: z.string().describe('The text to translate.'),
@@ -44,16 +44,12 @@ const translateTextFlow = ai.defineFlow(
     outputSchema: TranslateTextOutputSchema,
   },
   async (input) => {
-    const translateFn = retriable(
-        'translate-with-retry',
-        async (textToTranslate: string, targetLanguage: string) => {
-            const {output} = await prompt({text: textToTranslate, targetLanguage});
-            if (!output) {
-                throw new Error('Translation failed');
-            }
-            return output;
-        }
-    );
-    return await translateFn(input.text, input.targetLanguage);
+    // The retriable wrapper was causing issues with argument passing.
+    // A direct call is more reliable here.
+    const {output} = await prompt(input);
+    if (!output) {
+        throw new Error('Translation failed to produce an output.');
+    }
+    return output;
   }
 );
