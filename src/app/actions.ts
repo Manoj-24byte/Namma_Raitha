@@ -3,7 +3,7 @@
 
 import '@/lib/firebase-admin'; // Ensure admin app is initialized
 import { generateRemedies, type GenerateRemediesInput as GenRemediesInput } from '@/ai/flows/generate-remedies';
-import { diagnoseTextQuery, type DiagnoseTextQueryInput as GenTextQueryInput } from '@/ai/flows/diagnose-text-query';
+import { diagnoseTextQuery, type DiagnoseTextQueryOutput as GenTextQueryOutput } from '@/ai/flows/diagnose-text-query';
 import { translateText, type TranslateTextInput } from '@/ai/flows/translate-text';
 import { getWeatherInfo, type GetWeatherInfoInput } from '@/ai/flows/get-weather-info';
 import { getCropAdvisory, type CropAdvisoryInput } from '@/ai/flows/get-crop-advisory';
@@ -101,28 +101,33 @@ export async function getTextQueryAction(input: DiagnoseTextQueryInput) {
         
         if (result.isChitChat) {
             await saveMessage(input.sessionId, { role: 'bot', type: 'text', content: result.response }, input.userId);
-            return { success: true, data: { isChitChat: true, diseaseName: '', confidence: 0, ...result } };
+            return { success: true, data: { isChitChat: true, ...result } };
         }
         
-        const diagnosisResult = result.diagnosis;
+        // This is a diagnosis. The result from diagnoseTextQuery is already translated.
+        // But for remedy generation, we need the English version.
+        // Let's re-diagnose in English to get the terms for the next step.
+        const englishDiagnosisResult = await diagnoseTextQuery({ ...input, languageCode: 'en' });
         
+        if (englishDiagnosisResult.isChitChat) {
+            // This shouldn't happen if the first check passed, but it's a safe fallback.
+            await saveMessage(input.sessionId, { role: 'bot', type: 'text', content: englishDiagnosisResult.response }, input.userId);
+            return { success: true, data: { isChitChat: true, ...englishDiagnosisResult } };
+        }
+
         const remediesResult = await getRemediesAction({
             ...input,
-            diseaseName: diagnosisResult.disease,
-            symptoms: diagnosisResult.symptoms,
+            diseaseName: englishDiagnosisResult.diagnosis.disease,
+            symptoms: englishDiagnosisResult.diagnosis.symptoms,
             confidence: 0.9,
         });
 
         if (remediesResult.success) {
-            const finalData = {
-                isChitChat: false,
-                diseaseName: diagnosisResult.disease,
-                confidence: 0.9,
-                ...remediesResult.data
-            };
-            return { success: true, data: finalData };
+            // The remedy content has been saved to the DB in the user's language by getRemediesAction.
+            // We can just return success. The UI will update via the real-time listener.
+            return { success: true };
         } else {
-            await saveMessage(input.sessionId, { role: 'bot', type: 'text', content: `I found the disease '${diagnosisResult.disease}', but could not get remedies.` }, input.userId);
+            await saveMessage(input.sessionId, { role: 'bot', type: 'text', content: `I found the disease '${result.diagnosis.disease}', but could not get remedies.` }, input.userId);
             return { success: false, error: remediesResult.error };
         }
         
@@ -168,29 +173,29 @@ export async function diagnoseImageAction(input: DiagnoseImageInput) {
     try {
         await saveMessage(input.sessionId, { role: 'user', type: 'image', content: input.photoDataUri }, input.userId);
         
+        // 1. Get diagnosis in English for accuracy
         const diagnosisResult = await diagnoseImage(input);
-        let finalDiagnosisResult = { ...diagnosisResult };
 
-        if (input.languageCode !== 'en') {
-            const [translatedDisease, translatedSymptoms] = await Promise.all([
-                translateText({ text: diagnosisResult.disease, targetLanguage: input.languageCode }),
-                translateText({ text: diagnosisResult.symptoms, targetLanguage: input.languageCode }),
-            ]);
-            finalDiagnosisResult.disease = translatedDisease.translatedText;
-            finalDiagnosisResult.symptoms = translatedSymptoms.translatedText;
-        }
-
+        // 2. Generate remedies using the English diagnosis
         const remediesResult = await getRemediesAction({
             ...input,
-            diseaseName: diagnosisResult.disease, // Use original English disease name for remedy generation
-            symptoms: diagnosisResult.symptoms,   // Use original English symptoms
+            diseaseName: diagnosisResult.disease,
+            symptoms: diagnosisResult.symptoms,
             confidence: diagnosisResult.confidence,
         });
         
         if (remediesResult.success) {
-            return { success: true, data: { ...finalDiagnosisResult, ...remediesResult.data } };
+             // The remedy content has been saved to the DB in the user's language by getRemediesAction.
+            // We can just return success. The UI will update via the real-time listener.
+            return { success: true };
         } else {
-            await saveMessage(input.sessionId, { role: 'bot', type: 'text', content: `I found the disease '${finalDiagnosisResult.disease}', but could not get remedies.` }, input.userId);
+             // If remedies fail, at least show the translated diagnosis
+            let finalDisease = diagnosisResult.disease;
+            if (input.languageCode !== 'en') {
+                const translated = await translateText({ text: diagnosisResult.disease, targetLanguage: input.languageCode });
+                finalDisease = translated.translatedText;
+            }
+            await saveMessage(input.sessionId, { role: 'bot', type: 'text', content: `I found the disease '${finalDisease}', but could not get remedies.` }, input.userId);
             return { success: false, error: remediesResult.error };
         }
     } catch (error) {
@@ -537,3 +542,6 @@ export async function markNotificationsReadAction(userId: string): Promise<{ suc
     
 
 
+
+
+      
