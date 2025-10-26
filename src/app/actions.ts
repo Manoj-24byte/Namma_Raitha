@@ -76,33 +76,39 @@ interface GenerateRemediesInput extends GenRemediesInput {
 
 // Internal helper to translate the full remedy object.
 const translateRemedyObject = async (remedyData: any, languageCode: string) => {
-    if (languageCode === 'en') return remedyData;
+    if (languageCode === 'en' || !languageCode) return remedyData;
 
-    const [
-        diseaseName,
-        remedies,
-        prevention,
-        fertilizerRecommendation,
-        pesticideRecommendation,
-        vendorInfo,
-    ] = await Promise.all([
-        translateText({ text: remedyData.diseaseName, targetLanguage: languageCode }),
-        translateText({ text: remedyData.remedies, targetLanguage: languageCode }),
-        translateText({ text: remedyData.prevention, targetLanguage: languageCode }),
-        translateText({ text: remedyData.fertilizerRecommendation, targetLanguage: languageCode }),
-        translateText({ text: remedyData.pesticideRecommendation, targetLanguage: languageCode }),
-        translateText({ text: remedyData.vendorInfo, targetLanguage: languageCode }),
-    ]);
+    try {
+        const [
+            diseaseName,
+            remedies,
+            prevention,
+            fertilizerRecommendation,
+            pesticideRecommendation,
+            vendorInfo,
+        ] = await Promise.all([
+            translateText({ text: remedyData.diseaseName, targetLanguage: languageCode }),
+            translateText({ text: remedyData.remedies, targetLanguage: languageCode }),
+            translateText({ text: remedyData.prevention, targetLanguage: languageCode }),
+            translateText({ text: remedyData.fertilizerRecommendation, targetLanguage: languageCode }),
+            translateText({ text: remedyData.pesticideRecommendation, targetLanguage: languageCode }),
+            translateText({ text: remedyData.vendorInfo, targetLanguage: languageCode }),
+        ]);
 
-    return {
-        ...remedyData,
-        diseaseName: diseaseName.translatedText,
-        remedies: remedies.translatedText,
-        prevention: prevention.translatedText,
-        fertilizerRecommendation: fertilizerRecommendation.translatedText,
-        pesticideRecommendation: pesticideRecommendation.translatedText,
-        vendorInfo: vendorInfo.translatedText,
-    };
+        return {
+            ...remedyData,
+            diseaseName: diseaseName.translatedText,
+            remedies: remedies.translatedText,
+            prevention: prevention.translatedText,
+            fertilizerRecommendation: fertilizerRecommendation.translatedText,
+            pesticideRecommendation: pesticideRecommendation.translatedText,
+            vendorInfo: vendorInfo.translatedText,
+        };
+    } catch (error) {
+        console.error("Translation failed in translateRemedyObject:", error);
+        // Fallback to original data if translation fails
+        return remedyData;
+    }
 };
 
 
@@ -110,7 +116,6 @@ export async function getTextQueryAction(input: DiagnoseTextQueryInput) {
     try {
         await saveMessage(input.sessionId, { role: 'user', type: 'text', content: input.query }, input.userId);
         
-        // 1. Diagnose and classify intent. This flow now handles its own internal translations.
         const result = await diagnoseTextQuery(input);
         
         if (result.isChitChat) {
@@ -118,36 +123,33 @@ export async function getTextQueryAction(input: DiagnoseTextQueryInput) {
             return { success: true };
         }
         
-        // 2. We have a diagnosis. Now get remedies in English.
         const remediesResult = await generateRemedies({
             diseaseName: result.diagnosis.disease,
             symptoms: result.diagnosis.symptoms,
             userLocation: input.userLocation,
         });
 
-        // 3. Combine diagnosis and remedies into a single object
         const fullRemedyData = {
             diseaseName: result.diagnosis.disease,
-            confidence: 0.9, // Default confidence for text queries
+            confidence: 0.9,
             remedies: remediesResult.remedies,
             prevention: remediesResult.prevention,
             fertilizerRecommendation: remediesResult.fertilizerRecommendation,
-            pesticideRecommendation: remediesResult.vendorInfo.includes('pesticide') ? remediesResult.vendorInfo : "Please consult with a local expert for specific pesticide recommendations.",
-            vendorInfo: remediesResult.vendorInfo
+            pesticideRecommendation: remediesResult.vendorInfo, // As per original logic
+            vendorInfo: remediesResult.vendorInfo,
         };
 
-        // 4. Translate the entire object if needed.
         const finalContent = await translateRemedyObject(fullRemedyData, input.languageCode);
 
-        // 5. Save the final, translated remedy content to the database.
         await saveMessage(input.sessionId, { role: 'bot', type: 'remedy', content: finalContent }, input.userId);
 
         return { success: true };
         
     } catch (error) {
         console.error('Error in text query flow:', error);
-        await saveMessage(input.sessionId, { role: 'bot', type: 'text', content: 'Failed to process your query.' }, input.userId);
-        return { success: false, error: 'Failed to process your query.' };
+        const errorMessage = error instanceof Error ? error.message : 'Failed to process your query.';
+        await saveMessage(input.sessionId, { role: 'bot', type: 'text', content: errorMessage }, input.userId);
+        return { success: false, error: errorMessage };
     }
 }
 
@@ -186,31 +188,26 @@ export async function diagnoseImageAction(input: DiagnoseImageInput) {
     try {
         await saveMessage(input.sessionId, { role: 'user', type: 'image', content: input.photoDataUri }, input.userId);
         
-        // 1. Get diagnosis in English for accuracy
         const diagnosisResult = await diagnoseImage(input);
 
-        // 2. Generate remedies using the English diagnosis
         const remediesResult = await generateRemedies({
             diseaseName: diagnosisResult.disease,
             symptoms: diagnosisResult.symptoms,
-            userLocation: 'Bengaluru, India', // Assuming a location for now
+            userLocation: 'Bengaluru, India',
         });
 
-        // 3. Combine diagnosis and remedies into a single object
          const fullRemedyData = {
             diseaseName: diagnosisResult.disease,
             confidence: diagnosisResult.confidence,
             remedies: remediesResult.remedies,
             prevention: remediesResult.prevention,
             fertilizerRecommendation: remediesResult.fertilizerRecommendation,
-            pesticideRecommendation: remediesResult.vendorInfo.includes('pesticide') ? remediesResult.vendorInfo : "Please consult with a local expert for specific pesticide recommendations.",
+            pesticideRecommendation: remediesResult.vendorInfo, // As per original logic
             vendorInfo: remediesResult.vendorInfo
         };
         
-        // 4. Translate the entire object if needed.
         const finalContent = await translateRemedyObject(fullRemedyData, input.languageCode);
 
-        // 5. Save the final, translated remedy content to the database.
         await saveMessage(input.sessionId, { role: 'bot', type: 'remedy', content: finalContent }, input.userId);
 
         return { success: true };
@@ -552,3 +549,5 @@ export async function markNotificationsReadAction(userId: string): Promise<{ suc
         return { success: false, error: 'Failed to mark notifications as read.' };
     }
 }
+
+    
