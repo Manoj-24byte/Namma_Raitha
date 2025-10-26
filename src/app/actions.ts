@@ -61,14 +61,17 @@ function serializeTimestamps(obj: any): any {
 interface DiagnoseTextQueryInput extends GenTextQueryInput {
     sessionId: string;
     userId: string;
+    languageCode: string;
 }
 interface DiagnoseImageInput extends GenImageInput {
     sessionId: string;
     userId: string;
+    languageCode: string;
 }
 interface GenerateRemediesInput extends GenRemediesInput {
     sessionId: string;
     userId: string;
+    languageCode: string;
 }
 
 export async function getRemediesAction(input: GenerateRemediesInput) {
@@ -96,25 +99,21 @@ export async function getTextQueryAction(input: DiagnoseTextQueryInput) {
         
         const result = await diagnoseTextQuery(input);
         
-        // Handle chitchat response
         if (result.isChitChat) {
             await saveMessage(input.sessionId, { role: 'bot', type: 'text', content: result.response }, input.userId);
-            return { success: true, data: result };
+            return { success: true, data: { isChitChat: true, diseaseName: '', confidence: 0, ...result } };
         }
         
-        // Handle diagnosis response
         const diagnosisResult = result.diagnosis;
         
-        // After diagnosis, immediately call for remedies
         const remediesResult = await getRemediesAction({
             ...input,
             diseaseName: diagnosisResult.disease,
             symptoms: diagnosisResult.symptoms,
-            confidence: 0.9, // Default confidence for text queries
+            confidence: 0.9,
         });
 
         if (remediesResult.success) {
-            // Combine diagnosis and remedies into a single flat object for the UI
             const finalData = {
                 isChitChat: false,
                 diseaseName: diagnosisResult.disease,
@@ -123,7 +122,6 @@ export async function getTextQueryAction(input: DiagnoseTextQueryInput) {
             };
             return { success: true, data: finalData };
         } else {
-            // If remedies fail, still return the diagnosis but with an error
             await saveMessage(input.sessionId, { role: 'bot', type: 'text', content: `I found the disease '${diagnosisResult.disease}', but could not get remedies.` }, input.userId);
             return { success: false, error: remediesResult.error };
         }
@@ -168,24 +166,31 @@ export async function getCropAdvisoryAction(input: CropAdvisoryInput) {
 
 export async function diagnoseImageAction(input: DiagnoseImageInput) {
     try {
-        // Save the original data URI as the message content
         await saveMessage(input.sessionId, { role: 'user', type: 'image', content: input.photoDataUri }, input.userId);
         
         const diagnosisResult = await diagnoseImage(input);
+        let finalDiagnosisResult = { ...diagnosisResult };
 
-        // After diagnosis, immediately call for remedies
+        if (input.languageCode !== 'en') {
+            const [translatedDisease, translatedSymptoms] = await Promise.all([
+                translateText({ text: diagnosisResult.disease, targetLanguage: input.languageCode }),
+                translateText({ text: diagnosisResult.symptoms, targetLanguage: input.languageCode }),
+            ]);
+            finalDiagnosisResult.disease = translatedDisease.translatedText;
+            finalDiagnosisResult.symptoms = translatedSymptoms.translatedText;
+        }
+
         const remediesResult = await getRemediesAction({
             ...input,
-            diseaseName: diagnosisResult.disease,
-            symptoms: diagnosisResult.symptoms,
+            diseaseName: diagnosisResult.disease, // Use original English disease name for remedy generation
+            symptoms: diagnosisResult.symptoms,   // Use original English symptoms
             confidence: diagnosisResult.confidence,
         });
         
         if (remediesResult.success) {
-            return { success: true, data: { ...diagnosisResult, ...remediesResult.data } };
+            return { success: true, data: { ...finalDiagnosisResult, ...remediesResult.data } };
         } else {
-             // If remedies fail, still return the diagnosis but with an error
-            await saveMessage(input.sessionId, { role: 'bot', type: 'text', content: `I found the disease '${diagnosisResult.disease}', but could not get remedies.` }, input.userId);
+            await saveMessage(input.sessionId, { role: 'bot', type: 'text', content: `I found the disease '${finalDiagnosisResult.disease}', but could not get remedies.` }, input.userId);
             return { success: false, error: remediesResult.error };
         }
     } catch (error) {
@@ -530,4 +535,5 @@ export async function markNotificationsReadAction(userId: string): Promise<{ suc
     
 
     
+
 

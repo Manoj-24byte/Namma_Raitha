@@ -20,7 +20,7 @@ import {
 } from './diagnose-text-query.types';
 
 
-export async function diagnoseTextQuery(input: DiagnoseTextQueryInput & {sessionId: string, userId: string}): Promise<DiagnoseTextQueryOutput> {
+export async function diagnoseTextQuery(input: DiagnoseTextQueryInput & {sessionId: string, userId: string, languageCode: string}): Promise<DiagnoseTextQueryOutput> {
   return diagnoseTextQueryFlow(input);
 }
 
@@ -61,31 +61,36 @@ User Query: {{{query}}}
 const diagnoseTextQueryFlow = ai.defineFlow(
   {
     name: 'diagnoseTextQueryFlow',
-    inputSchema: DiagnoseTextQueryFlowInputSchema,
+    inputSchema: z.intersection(DiagnoseTextQueryFlowInputSchema, z.object({ languageCode: z.string() })),
     outputSchema: DiagnoseTextQueryOutputSchema,
   },
   async input => {
     // 1. First, classify the intent based on the original query.
     const intentResult = await intentClassificationPrompt({ query: input.query });
     const intent = intentResult.output?.intent;
+    
+    // By default, assume the original language is the target for the final response
+    const targetLanguage = input.languageCode || 'en';
 
     if (intent === 'chitchat') {
-        // 2a. If it's chitchat, get a conversational response and return immediately.
-        const { output } = await chitchatPrompt({ query: input.query });
-        return { isChitChat: true, response: output!.response };
+        // 2a. If it's chitchat, get a conversational response
+        const chitchatResult = await chitchatPrompt({ query: input.query });
+        let friendlyResponse = chitchatResult.output!.response;
+        
+        // Translate the friendly response back to the user's language if it's not English
+        if (targetLanguage !== 'en') {
+            const translatedResult = await translateText({ text: friendlyResponse, targetLanguage });
+            friendlyResponse = translatedResult.translatedText;
+        }
+        
+        return { isChitChat: true, response: friendlyResponse };
     }
 
     // 2b. If it's for diagnosis, proceed with the translation and diagnosis flow.
     let queryInEnglish = input.query;
     
-    // Detect language of the original query
-    const langDetectionResult = await ai.generate({
-        prompt: `Detect the language of the following text and return only its ISO 639-1 language code. Text: ${input.query}`,
-    });
-    const languageCode = langDetectionResult.text.trim().toLowerCase();
-    
-    // Translate if not English
-    if (languageCode && languageCode !== 'en' && languageCode !== 'eng') {
+    // Translate query to English if it's not already
+    if (targetLanguage !== 'en') {
       const translationResult = await translateText({ text: input.query, targetLanguage: 'en' });
       if (translationResult.translatedText) {
         queryInEnglish = translationResult.translatedText;
@@ -93,8 +98,21 @@ const diagnoseTextQueryFlow = ai.defineFlow(
     }
 
     // Perform diagnosis on the English query
-    const { output } = await diagnosisPrompt({ query: queryInEnglish });
+    const diagnosisResult = await diagnosisPrompt({ query: queryInEnglish });
+    let diagnosisOutput = diagnosisResult.output!;
     
-    return { isChitChat: false, diagnosis: output! };
+     // Translate the diagnosis back to the original language if needed
+    if (targetLanguage !== 'en') {
+        const [translatedDisease, translatedSymptoms] = await Promise.all([
+            translateText({ text: diagnosisOutput.disease, targetLanguage }),
+            translateText({ text: diagnosisOutput.symptoms, targetLanguage }),
+        ]);
+        diagnosisOutput = {
+            disease: translatedDisease.translatedText,
+            symptoms: translatedSymptoms.translatedText,
+        };
+    }
+    
+    return { isChitChat: false, diagnosis: diagnosisOutput };
   }
 );

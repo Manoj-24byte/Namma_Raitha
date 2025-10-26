@@ -133,7 +133,13 @@ export function AIAssistant() {
     setTextQuery('');
     
     try {
-      const diagnosisResponse = await getTextQueryAction({ query, userLocation: 'Bengaluru, India', sessionId: activeSessionId, userId: user.id });
+      const diagnosisResponse = await getTextQueryAction({ 
+          query, 
+          userLocation: 'Bengaluru, India', 
+          sessionId: activeSessionId, 
+          userId: user.id,
+          languageCode: language,
+        });
       
       if (!diagnosisResponse.success) {
         toast({ variant: 'destructive', title: T.error, description: diagnosisResponse.error });
@@ -207,7 +213,12 @@ export function AIAssistant() {
     setIsLoading(true);
 
     try {
-      const imageDiagnosisResponse = await diagnoseImageAction({ photoDataUri, sessionId: activeSessionId, userId: user.id });
+      const imageDiagnosisResponse = await diagnoseImageAction({
+          photoDataUri, 
+          sessionId: activeSessionId, 
+          userId: user.id,
+          languageCode: language,
+        });
       
       if (!imageDiagnosisResponse.success) {
         toast({ variant: 'destructive', title: T.error, description: imageDiagnosisResponse.error });
@@ -429,6 +440,7 @@ export function AIAssistant() {
             <AlertDialogContent>
                 <AlertDialogHeader>
                     <AlertDialogTitle>{T.deleteChatTitle}</AlertDialogTitle>
+
                     <AlertDialogDescription>
                         {T.deleteChatDesc}
                     </AlertDialogDescription>
@@ -447,3 +459,4 @@ export function AIAssistant() {
 
 
     
+
