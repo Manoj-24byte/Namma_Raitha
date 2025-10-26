@@ -73,62 +73,72 @@ interface GenerateRemediesInput extends GenRemediesInput {
     languageCode: string;
 }
 
-export async function getRemediesAction(input: GenerateRemediesInput) {
-  try {
-    const result = await generateRemedies(input);
-    const remedyContent = {
-        ...result,
-        diseaseName: input.diseaseName,
-        // These are not returned by generateRemedies but are part of the remedy display
-        confidence: (input as any).confidence || 0.9,
-        pesticideRecommendation: result.vendorInfo.includes('pesticide') ? result.vendorInfo : "Please consult with a local expert for specific pesticide recommendations.",
+// Internal helper to translate the full remedy object.
+const translateRemedyObject = async (remedyData: any, languageCode: string) => {
+    if (languageCode === 'en') return remedyData;
+
+    const [
+        diseaseName,
+        remedies,
+        prevention,
+        fertilizerRecommendation,
+        vendorInfo,
+    ] = await Promise.all([
+        translateText({ text: remedyData.diseaseName, targetLanguage: languageCode }),
+        translateText({ text: remedyData.remedies, targetLanguage: languageCode }),
+        translateText({ text: remedyData.prevention, targetLanguage: languageCode }),
+        translateText({ text: remedyData.fertilizerRecommendation, targetLanguage: languageCode }),
+        translateText({ text: remedyData.vendorInfo, targetLanguage: languageCode }),
+    ]);
+
+    return {
+        ...remedyData,
+        diseaseName: diseaseName.translatedText,
+        remedies: remedies.translatedText,
+        prevention: prevention.translatedText,
+        fertilizerRecommendation: fertilizerRecommendation.translatedText,
+        vendorInfo: vendorInfo.translatedText,
     };
-    await saveMessage(input.sessionId, { role: 'bot', type: 'remedy', content: remedyContent }, input.userId);
-    return { success: true, data: result };
-  } catch (error) {
-    console.error('Error generating remedies:', error);
-    await saveMessage(input.sessionId, { role: 'bot', type: 'text', content: 'Failed to generate remedies.' }, input.userId);
-    return { success: false, error: 'Failed to generate remedies.' };
-  }
-}
+};
+
 
 export async function getTextQueryAction(input: DiagnoseTextQueryInput) {
     try {
         await saveMessage(input.sessionId, { role: 'user', type: 'text', content: input.query }, input.userId);
         
+        // 1. Diagnose and classify intent. This flow now handles its own internal translations.
         const result = await diagnoseTextQuery(input);
         
         if (result.isChitChat) {
             await saveMessage(input.sessionId, { role: 'bot', type: 'text', content: result.response }, input.userId);
-            return { success: true, data: { isChitChat: true, ...result } };
+            return { success: true };
         }
         
-        // This is a diagnosis. The result from diagnoseTextQuery is already translated.
-        // But for remedy generation, we need the English version.
-        // Let's re-diagnose in English to get the terms for the next step.
-        const englishDiagnosisResult = await diagnoseTextQuery({ ...input, query: input.query, languageCode: 'en' });
-        
-        if (englishDiagnosisResult.isChitChat) {
-            // This shouldn't happen if the first check passed, but it's a safe fallback.
-            await saveMessage(input.sessionId, { role: 'bot', type: 'text', content: englishDiagnosisResult.response }, input.userId);
-            return { success: true, data: { isChitChat: true, ...englishDiagnosisResult } };
-        }
-
-        const remediesResult = await getRemediesAction({
-            ...input,
-            diseaseName: englishDiagnosisResult.diagnosis.disease,
-            symptoms: englishDiagnosisResult.diagnosis.symptoms,
-            confidence: 0.9,
+        // 2. We have a diagnosis. Now get remedies in English.
+        const remediesResult = await generateRemedies({
+            diseaseName: result.diagnosis.disease,
+            symptoms: result.diagnosis.symptoms,
+            userLocation: input.userLocation,
         });
 
-        if (remediesResult.success) {
-            // The remedy content has been saved to the DB in the user's language by getRemediesAction.
-            // We can just return success. The UI will update via the real-time listener.
-            return { success: true };
-        } else {
-            await saveMessage(input.sessionId, { role: 'bot', type: 'text', content: `I found the disease '${result.diagnosis.disease}', but could not get remedies.` }, input.userId);
-            return { success: false, error: remediesResult.error };
-        }
+        // 3. Combine diagnosis and remedies into a single object
+        const fullRemedyData = {
+            diseaseName: result.diagnosis.disease,
+            confidence: 0.9, // Default confidence for text queries
+            remedies: remediesResult.remedies,
+            prevention: remediesResult.prevention,
+            fertilizerRecommendation: remediesResult.fertilizerRecommendation,
+            pesticideRecommendation: remediesResult.vendorInfo.includes('pesticide') ? remediesResult.vendorInfo : "Please consult with a local expert for specific pesticide recommendations.",
+            vendorInfo: remediesResult.vendorInfo
+        };
+
+        // 4. Translate the entire object if needed.
+        const finalContent = await translateRemedyObject(fullRemedyData, input.languageCode);
+
+        // 5. Save the final, translated remedy content to the database.
+        await saveMessage(input.sessionId, { role: 'bot', type: 'remedy', content: finalContent }, input.userId);
+
+        return { success: true };
         
     } catch (error) {
         console.error('Error in text query flow:', error);
@@ -176,27 +186,30 @@ export async function diagnoseImageAction(input: DiagnoseImageInput) {
         const diagnosisResult = await diagnoseImage(input);
 
         // 2. Generate remedies using the English diagnosis
-        const remediesResult = await getRemediesAction({
-            ...input,
+        const remediesResult = await generateRemedies({
             diseaseName: diagnosisResult.disease,
             symptoms: diagnosisResult.symptoms,
-            confidence: diagnosisResult.confidence,
+            userLocation: 'Bengaluru, India', // Assuming a location for now
         });
+
+        // 3. Combine diagnosis and remedies into a single object
+         const fullRemedyData = {
+            diseaseName: diagnosisResult.disease,
+            confidence: diagnosisResult.confidence,
+            remedies: remediesResult.remedies,
+            prevention: remediesResult.prevention,
+            fertilizerRecommendation: remediesResult.fertilizerRecommendation,
+            pesticideRecommendation: remediesResult.vendorInfo.includes('pesticide') ? remediesResult.vendorInfo : "Please consult with a local expert for specific pesticide recommendations.",
+            vendorInfo: remediesResult.vendorInfo
+        };
         
-        if (remediesResult.success) {
-             // The remedy content has been saved to the DB in the user's language by getRemediesAction.
-            // We can just return success. The UI will update via the real-time listener.
-            return { success: true };
-        } else {
-             // If remedies fail, at least show the translated diagnosis
-            let finalDisease = diagnosisResult.disease;
-            if (input.languageCode !== 'en') {
-                const translated = await translateText({ text: diagnosisResult.disease, targetLanguage: input.languageCode });
-                finalDisease = translated.translatedText;
-            }
-            await saveMessage(input.sessionId, { role: 'bot', type: 'text', content: `I found the disease '${finalDisease}', but could not get remedies.` }, input.userId);
-            return { success: false, error: remediesResult.error };
-        }
+        // 4. Translate the entire object if needed.
+        const finalContent = await translateRemedyObject(fullRemedyData, input.languageCode);
+
+        // 5. Save the final, translated remedy content to the database.
+        await saveMessage(input.sessionId, { role: 'bot', type: 'remedy', content: finalContent }, input.userId);
+
+        return { success: true };
     } catch (error) {
         console.error('Error in image diagnosis flow:', error);
         const errorMessage = error instanceof Error ? error.message : 'Failed to process your image.';

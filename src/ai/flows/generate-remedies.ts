@@ -10,7 +10,6 @@
 
 import {ai} from '@/ai/genkit';
 import {z} from 'genkit';
-import { translateText } from './translate-text';
 
 const GenerateRemediesInputSchema = z.object({
   diseaseName: z.string().describe('The name of the diagnosed plant disease.'),
@@ -27,7 +26,7 @@ const GenerateRemediesOutputSchema = z.object({
 });
 export type GenerateRemediesOutput = z.infer<typeof GenerateRemediesOutputSchema>;
 
-export async function generateRemedies(input: GenerateRemediesInput & {sessionId: string, userId: string, languageCode: string}): Promise<GenerateRemediesOutput> {
+export async function generateRemedies(input: GenerateRemediesInput): Promise<GenerateRemediesOutput> {
   return generateRemediesFlow(input);
 }
 
@@ -52,35 +51,13 @@ Provide the following:
 const generateRemediesFlow = ai.defineFlow(
   {
     name: 'generateRemediesFlow',
-    inputSchema: z.intersection(GenerateRemediesInputSchema, z.object({sessionId: z.string(), userId: z.string(), languageCode: z.string()})),
+    inputSchema: GenerateRemediesInputSchema,
     outputSchema: GenerateRemediesOutputSchema,
   },
   async input => {
-    // Generate remedies in English first
-    const {output: englishOutput} = await prompt(input);
-    
-    if (input.languageCode !== 'en') {
-      // If the user's language is not English, translate the output fields
-      const [
-        remedies,
-        prevention,
-        fertilizerRecommendation,
-        vendorInfo
-      ] = await Promise.all([
-        translateText({ text: englishOutput!.remedies, targetLanguage: input.languageCode }),
-        translateText({ text: englishOutput!.prevention, targetLanguage: input.languageCode }),
-        translateText({ text: englishOutput!.fertilizerRecommendation, targetLanguage: input.languageCode }),
-        translateText({ text: englishOutput!.vendorInfo, targetLanguage: input.languageCode }),
-      ]);
-      
-      return {
-        remedies: remedies.translatedText,
-        prevention: prevention.translatedText,
-        fertilizerRecommendation: fertilizerRecommendation.translatedText,
-        vendorInfo: vendorInfo.translatedText,
-      };
-    }
-
-    return englishOutput!;
+    // This flow will now ONLY generate remedies in English.
+    // The translation will be handled by the calling server action.
+    const {output} = await prompt(input);
+    return output!;
   }
 );
