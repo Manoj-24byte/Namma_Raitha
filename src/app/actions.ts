@@ -1,4 +1,3 @@
-
 'use server';
 
 import '@/lib/firebase-admin'; // Ensure admin app is initialized
@@ -107,7 +106,7 @@ export async function getTextQueryAction(input: DiagnoseTextQueryInput) {
         // This is a diagnosis. The result from diagnoseTextQuery is already translated.
         // But for remedy generation, we need the English version.
         // Let's re-diagnose in English to get the terms for the next step.
-        const englishDiagnosisResult = await diagnoseTextQuery({ ...input, languageCode: 'en' });
+        const englishDiagnosisResult = await diagnoseTextQuery({ ...input, query: input.query, languageCode: 'en' });
         
         if (englishDiagnosisResult.isChitChat) {
             // This shouldn't happen if the first check passed, but it's a safe fallback.
@@ -536,12 +535,3 @@ export async function markNotificationsReadAction(userId: string): Promise<{ suc
         return { success: false, error: 'Failed to mark notifications as read.' };
     }
 }
-
-    
-
-    
-
-
-
-
-      
