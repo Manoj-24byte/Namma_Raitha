@@ -1,3 +1,4 @@
+
 'use server';
 
 import '@/lib/firebase-admin'; // Ensure admin app is initialized
@@ -82,12 +83,14 @@ const translateRemedyObject = async (remedyData: any, languageCode: string) => {
         remedies,
         prevention,
         fertilizerRecommendation,
+        pesticideRecommendation,
         vendorInfo,
     ] = await Promise.all([
         translateText({ text: remedyData.diseaseName, targetLanguage: languageCode }),
         translateText({ text: remedyData.remedies, targetLanguage: languageCode }),
         translateText({ text: remedyData.prevention, targetLanguage: languageCode }),
         translateText({ text: remedyData.fertilizerRecommendation, targetLanguage: languageCode }),
+        translateText({ text: remedyData.pesticideRecommendation, targetLanguage: languageCode }),
         translateText({ text: remedyData.vendorInfo, targetLanguage: languageCode }),
     ]);
 
@@ -97,6 +100,7 @@ const translateRemedyObject = async (remedyData: any, languageCode: string) => {
         remedies: remedies.translatedText,
         prevention: prevention.translatedText,
         fertilizerRecommendation: fertilizerRecommendation.translatedText,
+        pesticideRecommendation: pesticideRecommendation.translatedText,
         vendorInfo: vendorInfo.translatedText,
     };
 };
