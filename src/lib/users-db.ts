@@ -15,8 +15,6 @@ export interface User {
 
 const usersCollection = collection(firestore, 'users');
 
-// Re-enabled Firestore for a persistent backend.
-
 export const fetchAllUsers = async (): Promise<User[]> => {
     try {
         const snapshot = await getDocs(usersCollection);

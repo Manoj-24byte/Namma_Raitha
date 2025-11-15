@@ -1,5 +1,4 @@
 
-
 'use client';
 
 import { useState, useEffect, useMemo } from 'react';
@@ -72,7 +71,7 @@ export function ForumClient() {
 
   useEffect(() => {
     fetchPosts();
-  }, []);
+  }, [toast]);
 
   const createPostForm = useForm<z.infer<typeof postSchema>>({
     resolver: zodResolver(postSchema),
