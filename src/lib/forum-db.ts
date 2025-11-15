@@ -176,6 +176,8 @@ export const togglePostLike = async (postId: string, userId: string): Promise<Fo
 
     try {
         await updateDoc(postRef, updateData);
+        const updatedPostSnap = await getDoc(postRef);
+        return { ...updatedPostSnap.data(), postId: updatedPostSnap.id } as ForumPost;
     } catch (serverError: any) {
         if (serverError.code === 'permission-denied') {
             const permissionError = new FirestorePermissionError({
@@ -188,6 +190,4 @@ export const togglePostLike = async (postId: string, userId: string): Promise<Fo
         throw serverError;
     }
     
-    const updatedPostSnap = await getDoc(postRef);
-    return { ...updatedPostSnap.data(), postId: updatedPostSnap.id } as ForumPost;
 };
