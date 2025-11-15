@@ -1,7 +1,3 @@
-
-
-'use server';
-
 import { collection, addDoc, getDocs, query, orderBy, serverTimestamp, doc, updateDoc, deleteDoc, getDoc } from 'firebase/firestore';
 import { firestore } from './firebase';
 
@@ -59,5 +55,3 @@ export const deleteListingFromDb = async (listingId: string): Promise<void> => {
     const listingRef = doc(firestore, 'listings', listingId);
     await deleteDoc(listingRef);
 };
-
-    

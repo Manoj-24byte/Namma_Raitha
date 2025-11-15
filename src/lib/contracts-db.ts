@@ -1,6 +1,3 @@
-
-'use server';
-
 import { collection, getDocs, query, where, addDoc, doc, updateDoc, orderBy, serverTimestamp, deleteDoc, getDoc } from 'firebase/firestore';
 import { firestore } from './firebase';
 import { admin } from './firebase-admin';
@@ -264,7 +261,3 @@ export const deleteContract = async (contractId: string): Promise<void> => {
     const contractRef = doc(firestore, 'contracts', contractId);
     await deleteDoc(contractRef);
 };
-
-    
-
-    
