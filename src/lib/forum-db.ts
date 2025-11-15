@@ -55,11 +55,26 @@ export const getPost = async (postId: string): Promise<ForumPost | null> => {
 
 
 export const addPostToDb = async (postData: Omit<ForumPost, 'postId' | 'timestamp' | 'likes'>): Promise<ForumPost> => {
-    const docRef = await addDoc(postsCollection, {
+    const dataToSave = {
         ...postData,
         likes: [],
         timestamp: serverTimestamp(),
-    });
+    };
+    
+    const docRef = await addDoc(postsCollection, dataToSave)
+        .catch((serverError) => {
+            if (serverError.code === 'permission-denied') {
+                const permissionError = new FirestorePermissionError({
+                    path: postsCollection.path, // Path of the collection
+                    operation: 'create',
+                    requestResourceData: postData,
+                } satisfies SecurityRuleContext);
+                errorEmitter.emit('permission-error', permissionError);
+            }
+            // Re-throw the original error to ensure the calling function's catch block is triggered
+            throw serverError;
+        });
+
     const newPost = await getDoc(docRef);
     const data = newPost.data();
     return { 
