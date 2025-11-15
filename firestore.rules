@@ -51,17 +51,16 @@ service cloud.firestore {
       allow update, delete: if isAuthenticated() && isOwner(resource.data.sellerId);
     }
     
-    // Chat Channels
-    match /chatSessions/{channelId} {
-      // User can only read/write to channels they are a part of
-      allow read, write: if isAuthenticated() && request.auth.uid in resource.data.participants;
+    // Chat Sessions
+    match /chatSessions/{sessionId} {
+      allow read, write, delete: if isAuthenticated() && request.auth.uid == resource.data.userId;
+      
+      // Allow creation if the user is creating a session for themselves.
+      allow create: if isAuthenticated() && request.resource.data.userId == request.auth.uid;
 
       // Messages Subcollection
       match /messages/{messageId} {
-        allow read: if isAuthenticated() && request.auth.uid in get(/databases/$(database)/documents/chatSessions/$(channelId)).data.participants;
-        allow create: if isAuthenticated()
-                      && request.auth.uid in get(/databases/$(database)/documents/chatSessions/$(channelId)).data.participants
-                      && request.resource.data.senderId == request.auth.uid;
+        allow read, create: if isAuthenticated() && request.auth.uid == get(/databases/$(database)/documents/chatSessions/$(sessionId)).data.userId;
       }
     }
     
