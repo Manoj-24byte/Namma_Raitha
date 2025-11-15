@@ -1,4 +1,6 @@
 
+'use client';
+
 import { collection, addDoc, getDocs, getDoc, query, orderBy, serverTimestamp, doc, where, updateDoc, arrayUnion, arrayRemove, deleteDoc } from 'firebase/firestore';
 import { firestore } from './firebase';
 import { errorEmitter } from './error-emitter';
