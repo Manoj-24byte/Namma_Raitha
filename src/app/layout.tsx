@@ -6,6 +6,7 @@ import { Toaster } from "@/components/ui/toaster"
 import { LanguageProvider } from '@/context/language-context';
 import { ThemeProvider } from '@/components/theme-provider';
 import { AuthProvider } from '@/context/auth-context';
+import { FirebaseErrorListener } from '@/components/FirebaseErrorListener';
 
 export default function RootLayout({
   children,
@@ -30,6 +31,7 @@ export default function RootLayout({
             <AuthProvider>
               {children}
               <Toaster />
+              <FirebaseErrorListener />
             </AuthProvider>
           </LanguageProvider>
         </ThemeProvider>
