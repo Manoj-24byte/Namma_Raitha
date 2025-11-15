@@ -549,5 +549,3 @@ export async function markNotificationsReadAction(userId: string): Promise<{ suc
         return { success: false, error: 'Failed to mark notifications as read.' };
     }
 }
-
-    

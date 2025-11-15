@@ -1,7 +1,3 @@
-
-
-'use server';
-
 import { collection, addDoc, getDocs, query, orderBy, serverTimestamp } from 'firebase/firestore';
 import { firestore } from './firebase';
 

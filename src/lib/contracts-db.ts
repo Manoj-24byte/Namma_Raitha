@@ -1,6 +1,5 @@
 import { collection, getDocs, query, where, addDoc, doc, updateDoc, orderBy, serverTimestamp, deleteDoc, getDoc } from 'firebase/firestore';
 import { firestore } from './firebase';
-import { admin } from './firebase-admin';
 import { v4 as uuidv4 } from 'uuid';
 
 // Interfaces remain the same
