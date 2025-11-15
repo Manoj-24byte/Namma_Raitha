@@ -14,7 +14,7 @@ service cloud.firestore {
     }
 
     // Forum Posts
-    match /forum_posts/{postId} {
+    match /forumPosts/{postId} {
       allow read: if isAuthenticated();
       allow create: if isAuthenticated()
                     && request.resource.data.authorId == request.auth.uid
@@ -44,28 +44,64 @@ service cloud.firestore {
     }
 
     // Marketplace Listings
-    match /marketplace_listings/{listingId} {
+    match /listings/{listingId} {
       allow read: if isAuthenticated();
       allow create: if isAuthenticated()
-                    && request.resource.data.sellerId == request.auth.uid
-                    && request.resource.data.productName is string
-                    && request.resource.data.productType in ['Crops', 'Seeds', 'Fertilizers', 'Equipment']
-                    && request.resource.data.unitPrice is string // or number
-                    && request.resource.data.timestamp == request.time;
+                    && request.resource.data.sellerId == request.auth.uid;
       allow update, delete: if isAuthenticated() && isOwner(resource.data.sellerId);
     }
     
     // Chat Channels
-    match /chat_channels/{channelId} {
+    match /chatSessions/{channelId} {
       // User can only read/write to channels they are a part of
       allow read, write: if isAuthenticated() && request.auth.uid in resource.data.participants;
 
       // Messages Subcollection
       match /messages/{messageId} {
-        allow read, create: if isAuthenticated() && request.auth.uid in get(/databases/$(database)/documents/chat_channels/$(channelId)).data.participants
-                          && request.resource.data.senderId == request.auth.uid
-                          && request.resource.data.timestamp == request.time;
+        allow read: if isAuthenticated() && request.auth.uid in get(/databases/$(database)/documents/chatSessions/$(channelId)).data.participants;
+        allow create: if isAuthenticated()
+                      && request.auth.uid in get(/databases/$(database)/documents/chatSessions/$(channelId)).data.participants
+                      && request.resource.data.senderId == request.auth.uid;
       }
+    }
+    
+    // Contracts
+    match /contracts/{contractId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && request.resource.data.companyId == request.auth.uid; // Only companies can create
+      allow update: if isAuthenticated() && 
+                    (
+                      // Farmer can accept an open contract
+                      (request.resource.data.status == 'Active' && resource.data.status == 'Open' && request.resource.data.farmerId == request.auth.uid) ||
+                      // Company can manage their own contract
+                      isOwner(resource.data.companyId) ||
+                      // Farmer can post updates to their active contract
+                      isOwner(resource.data.farmerId)
+                    );
+      allow delete: if isAuthenticated() && isOwner(resource.data.companyId) && resource.data.status == 'Open';
+
+      match /farmerUpdates/{updateId} {
+        allow read: if isAuthenticated() && (request.auth.uid == get(/databases/$(database)/documents/contracts/$(contractId)).data.companyId || request.auth.uid == get(/databases/$(database)/documents/contracts/$(contractId)).data.farmerId);
+        allow create: if isAuthenticated() && request.auth.uid == get(/databases/$(database)/documents/contracts/$(contractId)).data.farmerId;
+      }
+
+       match /companyGuidelines/{guidelineId} {
+        allow read: if isAuthenticated() && (request.auth.uid == get(/databases/$(database)/documents/contracts/$(contractId)).data.companyId || request.auth.uid == get(/databases/$(database)/documents/contracts/$(contractId)).data.farmerId);
+        allow create: if isAuthenticated() && request.auth.uid == get(/databases/$(database)/documents/contracts/$(contractId)).data.companyId;
+      }
+    }
+
+    // Users
+    match /users/{userId} {
+        allow read: if isAuthenticated();
+        allow create: if request.auth.uid == userId;
+        allow update: if isOwner(userId);
+    }
+
+    // Notifications
+    match /notifications/{notificationId} {
+        allow read, update: if isAuthenticated() && isOwner(resource.data.userId);
+        // Notifications are created server-side by trusted code (actions), so no client create rule needed.
     }
   }
 }
