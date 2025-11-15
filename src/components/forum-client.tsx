@@ -36,6 +36,7 @@ const editPostSchema = z.object({
     content: z.string().min(10, 'Content must be at least 10 characters.'),
 });
 
+type EditPostFormData = z.infer<typeof editPostSchema>;
 
 export function ForumClient() {
   const [posts, setPosts] = useState<ForumPost[]>([]);
@@ -78,7 +79,7 @@ export function ForumClient() {
     defaultValues: { topic: '', title: '', content: '' },
   });
 
-  const editPostForm = useForm<z.infer<typeof editPostSchema>>({
+  const editPostForm = useForm<EditPostFormData>({
     resolver: zodResolver(editPostSchema),
   });
 
@@ -104,7 +105,7 @@ export function ForumClient() {
     }
   }
 
-  const onEditPostSubmit = async (values: z.infer<typeof editPostSchema>>) => {
+  const onEditPostSubmit = async (values: EditPostFormData) => {
       if (!postToEdit) return;
       const res = await updatePostAction(postToEdit.postId, values);
       if (res.success) {
