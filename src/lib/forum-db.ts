@@ -133,18 +133,30 @@ export const getCommentsForPost = async (postId: string): Promise<ForumComment[]
 
 export const addCommentToDb = async (postId: string, commentData: Omit<ForumComment, 'commentId' | 'postId' | 'timestamp'>): Promise<ForumComment> => {
     const commentsCollection = collection(firestore, 'forumPosts', postId, 'comments');
-    const docRef = await addDoc(commentsCollection, {
-        ...commentData,
-        postId,
-        timestamp: serverTimestamp(),
-    });
-    const newComment = await getDoc(docRef);
-    const data = newComment.data();
-    return {
-        ...data,
-        commentId: docRef.id,
-        timestamp: data?.timestamp?.toDate ? data.timestamp.toDate().toISOString() : new Date().toISOString(),
-    } as ForumComment;
+    try {
+        const docRef = await addDoc(commentsCollection, {
+            ...commentData,
+            postId,
+            timestamp: serverTimestamp(),
+        });
+        const newComment = await getDoc(docRef);
+        const data = newComment.data();
+        return {
+            ...data,
+            commentId: docRef.id,
+            timestamp: data?.timestamp?.toDate ? data.timestamp.toDate().toISOString() : new Date().toISOString(),
+        } as ForumComment;
+    } catch (serverError: any) {
+        if (serverError.code === 'permission-denied') {
+             const permissionError = new FirestorePermissionError({
+                path: commentsCollection.path,
+                operation: 'create',
+                requestResourceData: commentData,
+            } satisfies SecurityRuleContext);
+            errorEmitter.emit('permission-error', permissionError);
+        }
+        throw serverError;
+    }
 }
 
 export const togglePostLike = async (postId: string, userId: string): Promise<ForumPost> => {
@@ -157,15 +169,23 @@ export const togglePostLike = async (postId: string, userId: string): Promise<Fo
 
     const postData = postSnap.data() as ForumPost;
     const isLiked = postData.likes.includes(userId);
+    
+    const updateData = {
+        likes: isLiked ? arrayRemove(userId) : arrayUnion(userId)
+    };
 
-    if (isLiked) {
-        await updateDoc(postRef, {
-            likes: arrayRemove(userId)
-        });
-    } else {
-        await updateDoc(postRef, {
-            likes: arrayUnion(userId)
-        });
+    try {
+        await updateDoc(postRef, updateData);
+    } catch (serverError: any) {
+        if (serverError.code === 'permission-denied') {
+            const permissionError = new FirestorePermissionError({
+                path: postRef.path,
+                operation: 'update',
+                requestResourceData: updateData,
+            } satisfies SecurityRuleContext);
+            errorEmitter.emit('permission-error', permissionError);
+        }
+        throw serverError;
     }
     
     const updatedPostSnap = await getDoc(postRef);

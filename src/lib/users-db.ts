@@ -1,3 +1,4 @@
+
 import { collection, getDocs, query, where, addDoc, doc, getDoc, setDoc, updateDoc, deleteDoc } from 'firebase/firestore';
 import { firestore } from './firebase';
 import { errorEmitter } from './error-emitter';
@@ -73,41 +74,34 @@ export const findUserByEmail = async (email: string): Promise<User | null> => {
 }
 
 export const addUser = async (userData: Omit<User, 'id'> & { id?: string }): Promise<User> => {
-    if (userData.id) {
-        // If an ID is provided (from Firebase Auth), use it to set the document ID
-        const userRef = doc(firestore, 'users', userData.id);
-        const { id, ...dataToSet } = userData;
-        if (dataToSet.email) {
-            (dataToSet as any).email = (dataToSet.email as string).toLowerCase();
-        }
-        
-        await setDoc(userRef, dataToSet)
-            .catch((serverError) => {
-                const permissionError = new FirestorePermissionError({
-                    path: userRef.path,
-                    operation: 'create',
-                    requestResourceData: dataToSet,
-                } satisfies SecurityRuleContext);
-                errorEmitter.emit('permission-error', permissionError);
-                // Re-throw the original error to ensure the calling function's catch block is triggered
-                throw serverError;
-            });
+    try {
+        if (userData.id) {
+            // If an ID is provided (from Firebase Auth), use it to set the document ID
+            const userRef = doc(firestore, 'users', userData.id);
+            const { id, ...dataToSet } = userData;
+            if (dataToSet.email) {
+                (dataToSet as any).email = (dataToSet.email as string).toLowerCase();
+            }
             
-        return { id: userData.id, ...dataToSet } as User;
-    } else {
-        // Otherwise, let Firestore generate the ID
-        const docRef = await addDoc(usersCollection, userData)
-            .catch((serverError) => {
-                 const permissionError = new FirestorePermissionError({
-                    path: usersCollection.path, // Path of the collection
-                    operation: 'create',
-                    requestResourceData: userData,
-                } satisfies SecurityRuleContext);
-                errorEmitter.emit('permission-error', permissionError);
-                throw serverError;
-            });
-
-        return { id: docRef.id, ...userData } as User;
+            await setDoc(userRef, dataToSet);
+                
+            return { id: userData.id, ...dataToSet } as User;
+        } else {
+            // Otherwise, let Firestore generate the ID
+            const docRef = await addDoc(usersCollection, userData);
+            return { id: docRef.id, ...userData } as User;
+        }
+    } catch (serverError: any) {
+        if (serverError.code === 'permission-denied') {
+             const permissionError = new FirestorePermissionError({
+                path: userData.id ? `users/${userData.id}` : usersCollection.path,
+                operation: 'create',
+                requestResourceData: userData,
+            } satisfies SecurityRuleContext);
+            errorEmitter.emit('permission-error', permissionError);
+        }
+        // Re-throw the original error to ensure the calling function's catch block is triggered
+        throw serverError;
     }
 }
 
