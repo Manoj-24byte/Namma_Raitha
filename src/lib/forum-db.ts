@@ -1,5 +1,8 @@
+
 import { collection, addDoc, getDocs, getDoc, query, orderBy, serverTimestamp, doc, where, updateDoc, arrayUnion, arrayRemove, deleteDoc } from 'firebase/firestore';
 import { firestore } from './firebase';
+import { errorEmitter } from './error-emitter';
+import { FirestorePermissionError, type SecurityRuleContext } from './errors';
 
 export type ForumPost = {
   postId: string;
@@ -69,12 +72,26 @@ export const addPostToDb = async (postData: Omit<ForumPost, 'postId' | 'timestam
 
 export const updatePost = async (postId: string, postData: { title: string; content: string }): Promise<ForumPost> => {
     const postRef = doc(firestore, 'forumPosts', postId);
-    await updateDoc(postRef, postData);
-    const updatedPostSnap = await getDoc(postRef);
-    if (!updatedPostSnap.exists()) {
-        throw new Error("Post not found after update");
+    
+    try {
+        await updateDoc(postRef, postData);
+        const updatedPostSnap = await getDoc(postRef);
+        if (!updatedPostSnap.exists()) {
+            throw new Error("Post not found after update");
+        }
+        return { ...updatedPostSnap.data(), postId: updatedPostSnap.id } as ForumPost;
+    } catch (serverError: any) {
+        if (serverError.code === 'permission-denied') {
+            const permissionError = new FirestorePermissionError({
+                path: postRef.path,
+                operation: 'update',
+                requestResourceData: postData,
+            } satisfies SecurityRuleContext);
+            errorEmitter.emit('permission-error', permissionError);
+        }
+        // Re-throw the original error to ensure the calling function's catch block is triggered
+        throw serverError;
     }
-    return { ...updatedPostSnap.data(), postId: updatedPostSnap.id } as ForumPost;
 }
 
 export const deletePost = async (postId: string): Promise<void> => {
