@@ -65,13 +65,12 @@ export const addPostToDb = async (postData: Omit<ForumPost, 'postId' | 'timestam
         .catch((serverError) => {
             if (serverError.code === 'permission-denied') {
                 const permissionError = new FirestorePermissionError({
-                    path: postsCollection.path, // Path of the collection
+                    path: postsCollection.path,
                     operation: 'create',
                     requestResourceData: postData,
                 } satisfies SecurityRuleContext);
                 errorEmitter.emit('permission-error', permissionError);
             }
-            // Re-throw the original error to ensure the calling function's catch block is triggered
             throw serverError;
         });
 
