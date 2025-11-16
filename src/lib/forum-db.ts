@@ -64,27 +64,27 @@ export const addPostToDb = async (postData: Omit<ForumPost, 'postId' | 'timestam
         timestamp: serverTimestamp(),
     };
     
-    try {
-        const docRef = await addDoc(postsCollection, dataToSave);
-        const newPost = await getDoc(docRef);
-        const data = newPost.data();
-        return { 
-            ...data, 
-            postId: docRef.id, 
-            timestamp: data?.timestamp?.toDate ? data.timestamp.toDate().toISOString() : new Date().toISOString(),
-        } as ForumPost;
-    } catch (serverError: any) {
-        if (serverError.code === 'permission-denied') {
-            const permissionError = new FirestorePermissionError({
-                path: postsCollection.path,
-                operation: 'create',
-                requestResourceData: postData,
-            } satisfies SecurityRuleContext);
-            errorEmitter.emit('permission-error', permissionError);
-        }
-        // Re-throw the original error to ensure the calling function's catch block is triggered
-        throw serverError;
-    }
+    const docRef = await addDoc(postsCollection, dataToSave)
+        .catch((serverError) => {
+            if (serverError.code === 'permission-denied') {
+                const permissionError = new FirestorePermissionError({
+                    path: postsCollection.path,
+                    operation: 'create',
+                    requestResourceData: postData,
+                } satisfies SecurityRuleContext);
+                errorEmitter.emit('permission-error', permissionError);
+            }
+            // Re-throw to allow the calling action to handle UI-level errors
+            throw serverError;
+        });
+
+    const newPost = await getDoc(docRef);
+    const data = newPost.data();
+    return { 
+        ...data, 
+        postId: docRef.id, 
+        timestamp: data?.timestamp?.toDate ? data.timestamp.toDate().toISOString() : new Date().toISOString(),
+    } as ForumPost;
 };
 
 export const updatePost = async (postId: string, postData: { title: string; content: string }): Promise<ForumPost> => {
