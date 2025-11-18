@@ -19,6 +19,8 @@ import { cn } from '@/lib/utils';
 import type { ChatMessage, ChatSession } from '@/lib/chat-db';
 import { onSnapshot, query, collection, orderBy } from 'firebase/firestore';
 import { firestore } from '@/lib/firebase';
+import { errorEmitter } from '@/lib/error-emitter';
+import { FirestorePermissionError } from '@/lib/errors';
 
 export function AIAssistant() {
   const [isLoading, setIsLoading] = useState(false);
@@ -109,9 +111,17 @@ export function AIAssistant() {
             setMessages(newMessages);
             setIsMessagesLoading(false);
         },
-        (error) => {
-            console.error("Error listening to messages:", error);
-            toast({ variant: 'destructive', title: T.error, description: T.errorLoadMessages });
+        async (error) => {
+            console.error("Snapshot listener error:", error); // Keep original console log for general debugging
+             if (error.code === 'permission-denied') {
+                const permissionError = new FirestorePermissionError({
+                    path: messagesCollectionRef.path,
+                    operation: 'list', // Listening to a collection is a 'list' operation
+                });
+                errorEmitter.emit('permission-error', permissionError);
+            } else {
+                 toast({ variant: 'destructive', title: T.error, description: T.errorLoadMessages });
+            }
             setIsMessagesLoading(false);
         }
     );
@@ -460,3 +470,4 @@ export function AIAssistant() {
 
     
 
+    
