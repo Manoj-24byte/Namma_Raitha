@@ -12,10 +12,11 @@ import { summarizeHistory } from '@/ai/flows/summarize-history';
 import { fetchGuidelines, type Guideline } from '@/lib/guidelines-db';
 import { createContract, type Contract, updateContractStatus, addFarmerUpdate, FarmerUpdate, addCompanyGuideline, CompanyGuideline, deleteContract, acceptContract, getContract } from '@/lib/contracts-db';
 import { fetchAllUsers, type User, updateUserInDb, deleteUserFromDb, findUserById } from '@/lib/users-db';
-import { Timestamp } from 'firebase/firestore';
+import { Timestamp, doc, setDoc, writeBatch } from 'firebase/firestore';
+import { firestore } from '@/lib/firebase';
 import { getPosts, addPostToDb, ForumPost, getPost, getCommentsForPost, addCommentToDb, ForumComment, togglePostLike, updatePost, deletePost } from '@/lib/forum-db';
 import { Listing, deleteListingFromDb, updateListingInDb } from '@/lib/listings-db';
-import { getChatSessionsForUser, getMessagesForSession, createNewChatSession, deleteChatSession, saveMessage } from '@/lib/chat-db';
+import { getChatSessionsForUser, getMessagesForSession, createNewChatSession, deleteChatSession } from '@/lib/chat-db';
 import type { ChatSession, ChatMessage } from '@/lib/chat-db';
 import { createNotification, getNotificationsForUser, markNotificationsAsRead, type Notification } from '@/lib/notifications-db';
 
@@ -114,12 +115,22 @@ const translateRemedyObject = async (remedyData: any, languageCode: string) => {
 
 export async function getTextQueryAction(input: DiagnoseTextQueryInput) {
     try {
-        await saveMessage(input.sessionId, { role: 'user', type: 'text', content: input.query }, input.userId);
+        await addDoc(collection(firestore, `chatSessions/${input.sessionId}/messages`), {
+          role: 'user',
+          type: 'text',
+          content: input.query,
+          createdAt: Timestamp.now(),
+        });
         
         const result = await diagnoseTextQuery(input);
         
         if (result.isChitChat) {
-            await saveMessage(input.sessionId, { role: 'bot', type: 'text', content: result.response }, input.userId);
+            await addDoc(collection(firestore, `chatSessions/${input.sessionId}/messages`), {
+              role: 'bot',
+              type: 'text',
+              content: result.response,
+              createdAt: Timestamp.now(),
+            });
             return { success: true };
         }
         
@@ -141,14 +152,25 @@ export async function getTextQueryAction(input: DiagnoseTextQueryInput) {
 
         const finalContent = await translateRemedyObject(fullRemedyData, input.languageCode);
 
-        await saveMessage(input.sessionId, { role: 'bot', type: 'remedy', content: finalContent }, input.userId);
+         await addDoc(collection(firestore, `chatSessions/${input.sessionId}/messages`), {
+            role: 'bot',
+            type: 'remedy',
+            content: finalContent,
+            createdAt: Timestamp.now(),
+        });
+
 
         return { success: true };
         
     } catch (error) {
         console.error('Error in text query flow:', error);
         const errorMessage = error instanceof Error ? error.message : 'Failed to process your query.';
-        await saveMessage(input.sessionId, { role: 'bot', type: 'text', content: errorMessage }, input.userId);
+        await addDoc(collection(firestore, `chatSessions/${input.sessionId}/messages`), {
+            role: 'bot',
+            type: 'text',
+            content: errorMessage,
+            createdAt: Timestamp.now(),
+        });
         return { success: false, error: errorMessage };
     }
 }
@@ -186,7 +208,12 @@ export async function getCropAdvisoryAction(input: CropAdvisoryInput) {
 
 export async function diagnoseImageAction(input: DiagnoseImageInput) {
     try {
-        await saveMessage(input.sessionId, { role: 'user', type: 'image', content: input.photoDataUri }, input.userId);
+         await addDoc(collection(firestore, `chatSessions/${input.sessionId}/messages`), {
+            role: 'user',
+            type: 'image',
+            content: input.photoDataUri,
+            createdAt: Timestamp.now(),
+        });
         
         const diagnosisResult = await diagnoseImage(input);
 
@@ -208,13 +235,23 @@ export async function diagnoseImageAction(input: DiagnoseImageInput) {
         
         const finalContent = await translateRemedyObject(fullRemedyData, input.languageCode);
 
-        await saveMessage(input.sessionId, { role: 'bot', type: 'remedy', content: finalContent }, input.userId);
+        await addDoc(collection(firestore, `chatSessions/${input.sessionId}/messages`), {
+            role: 'bot',
+            type: 'remedy',
+            content: finalContent,
+            createdAt: Timestamp.now(),
+        });
 
         return { success: true };
     } catch (error) {
         console.error('Error in image diagnosis flow:', error);
         const errorMessage = error instanceof Error ? error.message : 'Failed to process your image.';
-        await saveMessage(input.sessionId, { role: 'bot', type: 'text', content: errorMessage }, input.userId);
+         await addDoc(collection(firestore, `chatSessions/${input.sessionId}/messages`), {
+            role: 'bot',
+            type: 'text',
+            content: errorMessage,
+            createdAt: Timestamp.now(),
+        });
         return { success: false, error: errorMessage };
     }
 }
@@ -294,6 +331,19 @@ export async function acceptContractAction(contractId: string, farmerId: string,
                 message: `has accepted your open contract for ${result.cropType}.`,
                 link: `/contracts`,
             });
+
+             // Also ensure a chat session exists
+            const chatId = [result.companyId, farmerId].sort().join('_');
+            const chatRef = doc(firestore, 'chatSessions', chatId);
+            const chatDoc = await chatRef.get();
+            if (!chatDoc.exists()) {
+                const batch = writeBatch(firestore);
+                batch.set(chatRef, {
+                    participants: [result.companyId, farmerId],
+                    unreadCounts: { [result.companyId]: 0, [farmerId]: 0 }
+                });
+                await batch.commit();
+            }
         }
         return { success: true, data: serializeTimestamps(result) };
     } catch (error) {

@@ -6,18 +6,24 @@ import { summarizeHistory } from '@/ai/flows/summarize-history';
 
 // TypeScript Interfaces
 export interface ChatMessage {
-    role: 'user' | 'bot';
-    type: 'text' | 'image' | 'remedy';
-    content: any; // string for text/image URL, object for remedy
-    createdAt?: any;
+    id: string; // Add id to message
+    chatId: string;
+    senderId: string;
+    receiverId: string;
+    content: string;
+    timestamp: any;
+    isRead: boolean;
 }
 
 export interface ChatSession {
     id: string;
-    userId: string;
-    title: string;
-    createdAt: any;
-    messages?: ChatMessage[]; // Optional, for local use
+    participants: string[];
+    lastMessage?: {
+        content: string;
+        senderId: string;
+        timestamp: any;
+    };
+    unreadCounts: { [userId: string]: number };
 }
 
 // Collection References
@@ -33,7 +39,7 @@ const getMessagesCollection = (sessionId: string) => collection(firestore, 'chat
 export const getChatSessionsForUser = async (userId: string): Promise<ChatSession[]> => {
     // Note: Removed orderBy('createdAt', 'desc') to prevent index-related query failures.
     // Sorting will be handled client-side.
-    const q = query(getSessionsCollection(), where('userId', '==', userId));
+    const q = query(getSessionsCollection(), where('participants', 'array-contains', userId));
     const snapshot = await getDocs(q);
     if (snapshot.empty) {
         return [];
@@ -46,6 +52,13 @@ export const getChatSessionsForUser = async (userId: string): Promise<ChatSessio
             ...data,
         } as ChatSession;
     });
+    
+    // Sort by last message timestamp client-side
+    sessions.sort((a, b) => {
+        const timeA = a.lastMessage?.timestamp?.toDate() || new Date(0);
+        const timeB = b.lastMessage?.timestamp?.toDate() || new Date(0);
+        return timeB.getTime() - timeA.getTime();
+    });
 
     return sessions;
 };
@@ -54,12 +67,12 @@ export const getChatSessionsForUser = async (userId: string): Promise<ChatSessio
  * Fetch all messages for a given chat session.
  */
 export const getMessagesForSession = async (sessionId: string): Promise<ChatMessage[]> => {
-    const q = query(getMessagesCollection(sessionId), orderBy('createdAt', 'asc'));
+    const q = query(getMessagesCollection(sessionId), orderBy('timestamp', 'asc'));
     const snapshot = await getDocs(q);
     if (snapshot.empty) {
         return [];
     }
-    return snapshot.docs.map(doc => doc.data() as ChatMessage);
+    return snapshot.docs.map(doc => ({ ...doc.data(), id: doc.id }) as ChatMessage);
 }
 
 /**
@@ -69,16 +82,17 @@ export const createNewChatSession = async (userId: string, title: string, welcom
     const newSessionRef = doc(getSessionsCollection());
     
     const sessionData: Omit<ChatSession, 'id'> = {
-        userId,
-        title,
-        createdAt: serverTimestamp(),
+        participants: [userId],
+        unreadCounts: {},
     };
     
-    const welcomeMessageData: ChatMessage & { createdAt: any } = {
-        role: 'bot',
-        type: 'text',
+    const welcomeMessageData: Omit<ChatMessage, 'id'> & { timestamp: any } = {
+        chatId: newSessionRef.id,
+        senderId: 'bot',
+        receiverId: userId,
         content: welcomeMessage,
-        createdAt: serverTimestamp(),
+        isRead: false,
+        timestamp: serverTimestamp(),
     };
 
     const batch = writeBatch(firestore);
@@ -89,57 +103,14 @@ export const createNewChatSession = async (userId: string, title: string, welcom
     await batch.commit();
 
     const createdSessionDoc = await getDoc(newSessionRef);
-    const docData = createdSessionDoc.data();
-    
-     // Re-fetch to get a serializable timestamp
-    const sessionSnapshot = await getDoc(newSessionRef);
-    if (!sessionSnapshot.exists()) {
+    if (!createdSessionDoc.exists()) {
         throw new Error("Failed to create and fetch new session.");
     }
     
     return { 
-        id: sessionSnapshot.id,
-        ...sessionSnapshot.data()
+        id: createdSessionDoc.id,
+        ...createdSessionDoc.data()
     } as ChatSession;
-}
-
-/**
- * Save a message to a chat session. Handles image uploads.
- * Optionally generates and updates the session title.
- */
-export const saveMessage = async (sessionId: string, message: ChatMessage, userId: string): Promise<{ updatedTitle?: string }> => {
-    let finalMessage = { ...message };
-    let shouldUpdateTitle = false;
-
-    // Check if this is the first user message to trigger title generation
-    const messagesSnap = await getDocs(query(getMessagesCollection(sessionId), where('role', '==', 'user')));
-    if (messagesSnap.empty && message.role === 'user') {
-        shouldUpdateTitle = true;
-    }
-
-    // Add message to the database
-    await addDoc(getMessagesCollection(sessionId), {
-        ...finalMessage,
-        createdAt: serverTimestamp(),
-    });
-
-    let updatedTitle: string | undefined = undefined;
-    if (shouldUpdateTitle) {
-        const historyForTitle = [{
-            role: 'user' as const,
-            content: [{ text: message.type === 'image' ? 'Image Upload' : message.content as string }]
-        }];
-        const newTitle = await summarizeHistory(historyForTitle);
-        if (newTitle) {
-            await updateDoc(doc(getSessionsCollection(), sessionId), { title: newTitle });
-            updatedTitle = newTitle;
-        }
-    }
-    
-    // Update the parent session's timestamp to mark it as recent
-    await updateDoc(doc(getSessionsCollection(), sessionId), { createdAt: serverTimestamp() });
-
-    return { updatedTitle };
 }
 
 

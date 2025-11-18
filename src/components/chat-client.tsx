@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect, useCallback, useRef } from 'react';
@@ -13,9 +12,10 @@ import { useAuth } from '@/context/auth-context';
 import type { User } from '@/lib/users-db';
 import { Badge } from './ui/badge';
 import { firestore } from '@/lib/firebase';
-import { collection, addDoc, query, where, onSnapshot, orderBy, serverTimestamp, doc, getDocs, writeBatch, setDoc } from 'firebase/firestore';
+import { collection, addDoc, query, where, onSnapshot, orderBy, serverTimestamp, doc, getDocs, writeBatch, setDoc, getDoc } from 'firebase/firestore';
 import { errorEmitter } from '@/lib/error-emitter';
 import { FirestorePermissionError } from '@/lib/errors';
+import { findUserById } from '@/lib/users-db';
 
 
 type Message = {
@@ -28,13 +28,29 @@ type Message = {
     isRead: boolean;
 }
 
-type UnreadCounts = {
-    [chatId: string]: number;
+type ChatParticipant = {
+    id: string;
+    name: string;
+    avatarUrl?: string;
+    role: 'farmer' | 'company';
 }
 
+type ChatSession = {
+    id: string;
+    participants: string[];
+    participantDetails: ChatParticipant[];
+    lastMessage?: {
+        content: string;
+        timestamp: any;
+        senderId: string;
+    },
+    unreadCounts: { [userId: string]: number };
+}
+
+
 export function ChatClient() {
-  const [users, setUsers] = useState<User[]>([]);
-  const [selectedUser, setSelectedUser] = useState<User | null>(null);
+  const [chatSessions, setChatSessions] = useState<ChatSession[]>([]);
+  const [selectedSession, setSelectedSession] = useState<ChatSession | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
   const [newMessage, setNewMessage] = useState('');
   const [isLoading, setIsLoading] = useState(true);
@@ -42,39 +58,66 @@ export function ChatClient() {
   const { user: currentUser } = useAuth();
   const { getUiText } = useLanguage();
   const T = getUiText();
-  const [currentChatId, setCurrentChatId] = useState<string | null>(null);
-  const [unreadCounts, setUnreadCounts] = useState<UnreadCounts>({});
   const messageEndRef = useRef<HTMLDivElement>(null);
   const searchParams = useSearchParams();
 
-  // Real-time listener for users
+  // Real-time listener for user's chat sessions
   useEffect(() => {
     if (!currentUser) return;
-    setIsLoading(true);
 
-    const usersRef = collection(firestore, 'users');
-    const q = query(usersRef, where('id', '!=', currentUser.id));
+    setIsLoading(true);
+    const chatsRef = collection(firestore, 'chatSessions');
+    const q = query(chatsRef, where('participants', 'array-contains', currentUser.id));
 
     const unsubscribe = onSnapshot(q,
-      (snapshot) => {
-        const otherUsers = snapshot.docs.map(doc => doc.data() as User);
-        setUsers(otherUsers);
-        setIsLoading(false);
+      async (snapshot) => {
+        const sessionsPromises = snapshot.docs.map(async (doc) => {
+            const data = doc.data();
+            const participantIds = data.participants as string[];
+            
+            const participantDetailsPromises = participantIds.map(async (id) => {
+                const userDoc = await findUserById(id);
+                return {
+                    id: userDoc?.id || id,
+                    name: userDoc?.name || userDoc?.companyName || 'Unknown User',
+                    avatarUrl: userDoc?.avatarUrl,
+                    role: userDoc?.role as 'farmer' | 'company',
+                };
+            });
+            const participantDetails = await Promise.all(participantDetailsPromises);
+            
+            return {
+                id: doc.id,
+                ...data,
+                participantDetails,
+            } as ChatSession;
+        });
+
+        const resolvedSessions = await Promise.all(sessionsPromises);
         
-        // Handle incoming navigation from contract page
+        // Sort sessions by the timestamp of the last message
+        resolvedSessions.sort((a, b) => {
+            const timeA = a.lastMessage?.timestamp?.toDate() || new Date(0);
+            const timeB = b.lastMessage?.timestamp?.toDate() || new Date(0);
+            return timeB.getTime() - timeA.getTime();
+        });
+
+        setChatSessions(resolvedSessions);
+        setIsLoading(false);
+
         const userIdFromParams = searchParams.get('userId');
         if (userIdFromParams) {
-            const userToSelect = otherUsers.find(u => u.id === userIdFromParams);
-            if (userToSelect) {
-                handleSelectChat(userToSelect);
-            }
+          const sessionToSelect = resolvedSessions.find(s => s.participants.includes(userIdFromParams));
+          if (sessionToSelect) {
+            handleSelectChat(sessionToSelect);
+          }
         }
       },
       (error) => {
-        console.error("Error fetching users:", error);
+        console.error("Error fetching chat sessions:", error);
         if (error.code === 'permission-denied') {
           const permissionError = new FirestorePermissionError({
-            path: usersRef.path,
+            path: chatsRef.path,
             operation: 'list',
           });
           errorEmitter.emit('permission-error', permissionError);
@@ -85,65 +128,49 @@ export function ChatClient() {
 
     return () => unsubscribe();
   }, [currentUser, searchParams]);
-
+  
   useEffect(() => {
     messageEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages]);
 
-  useEffect(() => {
-    if (!currentUser) return;
-    
-    // Listen for unread messages across all chats
-    const chatsRef = collection(firestore, 'chats');
-    // Query for all chats where the current user is a participant
-    const userChatsQuery = query(chatsRef, where('participants', 'array-contains', currentUser.id));
-
-    const unsubscribe = onSnapshot(userChatsQuery, (snapshot) => {
-        snapshot.forEach(chatDoc => {
-            const messagesRef = collection(firestore, 'chats', chatDoc.id, 'messages');
-            const unreadQuery = query(messagesRef, where('receiverId', '==', currentUser.id), where('isRead', '==', false));
-            
-            // Listen for changes in unread messages for each chat
-            const unreadUnsubscribe = onSnapshot(unreadQuery, (unreadSnapshot) => {
-                 setUnreadCounts(prev => ({...prev, [chatDoc.id]: unreadSnapshot.size}));
-            });
-            // We should ideally manage these unsubscribes, but for this context it's okay
-        });
-    });
-    
-    return () => unsubscribe();
-
-  }, [currentUser]);
 
   const markMessagesAsRead = useCallback(async (chatId: string) => {
-    if (!currentUser) return;
-    const messagesRef = collection(firestore, 'chats', chatId, 'messages');
-    const q = query(messagesRef, where('receiverId', '==', currentUser.id), where('isRead', '==', false));
-    const snapshot = await getDocs(q);
-    
-    if (snapshot.empty) return;
-    
-    const batch = writeBatch(firestore);
-    snapshot.docs.forEach(doc => {
-        batch.update(doc.ref, { isRead: true });
-    });
+    if (!currentUser || !chatId) return;
 
-    await batch.commit();
+    const chatRef = doc(firestore, 'chatSessions', chatId);
+    // Reset the unread count for the current user in the main chat document
+    await updateDoc(chatRef, {
+      [`unreadCounts.${currentUser.id}`]: 0
+    }).catch(error => {
+        if (error.code === 'permission-denied') {
+            const permissionError = new FirestorePermissionError({
+                path: chatRef.path,
+                operation: 'update',
+                requestResourceData: { [`unreadCounts.${currentUser.id}`]: 0 }
+            });
+            errorEmitter.emit('permission-error', permissionError);
+        }
+        console.error("Error marking chat as read:", error);
+    });
 
   }, [currentUser]);
 
 
+  // Listener for messages in the selected chat
   useEffect(() => {
-    if (!currentChatId || !currentUser) return;
+    if (!selectedSession?.id || !currentUser) {
+        setMessages([]);
+        return;
+    };
     
     setIsChatLoading(true);
-    const messagesRef = collection(firestore, 'chats', currentChatId, 'messages');
+    const messagesRef = collection(firestore, 'chatSessions', selectedSession.id, 'messages');
     const q = query(messagesRef, orderBy('timestamp'));
 
     const unsubscribe = onSnapshot(q, (querySnapshot) => {
         const msgs = querySnapshot.docs.map(doc => ({ ...doc.data(), id: doc.id } as Message));
         setMessages(msgs);
-        markMessagesAsRead(currentChatId);
+        markMessagesAsRead(selectedSession.id);
         setIsChatLoading(false);
     }, (error) => {
         console.error("Error fetching messages:", error);
@@ -158,54 +185,71 @@ export function ChatClient() {
     });
 
     return () => unsubscribe();
-  }, [currentChatId, currentUser, markMessagesAsRead]);
+  }, [selectedSession, currentUser, markMessagesAsRead]);
 
-  const handleSelectChat = (user: User) => {
-    if (!currentUser) return;
-    setSelectedUser(user);
-    // Create a consistent chat ID
-    const chatId = [currentUser.id, user.id].sort().join('_');
-    setCurrentChatId(chatId);
+  const handleSelectChat = (session: ChatSession) => {
+    setSelectedSession(session);
+    markMessagesAsRead(session.id);
   };
-
+  
   const handleSendMessage = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (newMessage.trim() === '' || !currentUser || !selectedUser || !currentChatId) return;
+    if (newMessage.trim() === '' || !currentUser || !selectedSession) return;
 
-    const chatDocRef = doc(firestore, 'chats', currentChatId);
+    const otherParticipant = selectedSession.participantDetails.find(p => p.id !== currentUser.id);
+    if (!otherParticipant) return;
+
+    const chatDocRef = doc(firestore, 'chatSessions', selectedSession.id);
     const messagesRef = collection(chatDocRef, 'messages');
 
-    // Add the message
     const messagePayload = {
-        chatId: currentChatId,
+        chatId: selectedSession.id,
         senderId: currentUser.id,
-        receiverId: selectedUser.id,
+        receiverId: otherParticipant.id,
         content: newMessage,
         timestamp: serverTimestamp(),
-        isRead: false
     };
 
-    // Use a batch to ensure chat doc exists before adding a message
     const batch = writeBatch(firestore);
-    batch.set(chatDocRef, { participants: [currentUser.id, selectedUser.id] }, { merge: true });
     
-    const messageDocRef = doc(messagesRef); // Create a new ref for the message
+    const messageDocRef = doc(messagesRef);
     batch.set(messageDocRef, messagePayload);
 
-    await batch.commit();
+    // Update the last message and unread count on the parent chat document
+    const unreadCountUpdateField = `unreadCounts.${otherParticipant.id}`;
+    const currentUnread = selectedSession.unreadCounts?.[otherParticipant.id] || 0;
+    
+    batch.update(chatDocRef, {
+        lastMessage: {
+            content: newMessage,
+            timestamp: serverTimestamp(),
+            senderId: currentUser.id
+        },
+        [unreadCountUpdateField]: currentUnread + 1
+    });
+
+    await batch.commit().catch(error => {
+        if (error.code === 'permission-denied') {
+            const permissionError = new FirestorePermissionError({
+                path: chatDocRef.path,
+                operation: 'write', // Covers both set and update
+                requestResourceData: { message: messagePayload, unreadUpdate: true }
+            });
+            errorEmitter.emit('permission-error', permissionError);
+        }
+        console.error("Error sending message:", error);
+    });
 
     setNewMessage('');
   };
   
-  const getUnreadCountForUser = (userId: string): number => {
-    if (!currentUser) return 0;
-    const chatId = [currentUser.id, userId].sort().join('_');
-    return unreadCounts[chatId] || 0;
+  const getOtherParticipant = (session: ChatSession) => {
+      return session.participantDetails.find(p => p.id !== currentUser?.id);
   }
 
   return (
     <div className="grid grid-cols-1 md:grid-cols-3 h-full border rounded-lg">
-      {/* User List */}
+      {/* Chat Session List */}
       <div className="col-span-1 border-r flex flex-col">
         <div className="p-4 border-b">
           <h2 className="text-xl font-bold">{T.chat.myChats}</h2>
@@ -216,24 +260,26 @@ export function ChatClient() {
                 <Loader2 className="h-6 w-6 animate-spin" />
              </div>
           ) : (
-            users.map((user) => {
-                const unreadCount = getUnreadCountForUser(user.id);
+            chatSessions.map((session) => {
+                const otherParticipant = getOtherParticipant(session);
+                const unreadCount = session.unreadCounts?.[currentUser?.id || ''] || 0;
+                if (!otherParticipant) return null;
+
                 return (
                  <div
-                    key={user.id}
-                    className={`p-4 border-b cursor-pointer flex items-center gap-4 ${selectedUser?.id === user.id ? 'bg-muted' : 'hover:bg-muted/50'}`}
-                    onClick={() => handleSelectChat(user)}
+                    key={session.id}
+                    className={`p-4 border-b cursor-pointer flex items-center gap-4 ${selectedSession?.id === session.id ? 'bg-muted' : 'hover:bg-muted/50'}`}
+                    onClick={() => handleSelectChat(session)}
                     >
                     <Avatar>
-                        <AvatarImage src={user.avatarUrl} />
-                        <AvatarFallback>{(user.name || user.companyName || 'U').charAt(0)}</AvatarFallback>
+                        <AvatarImage src={otherParticipant.avatarUrl} />
+                        <AvatarFallback>{(otherParticipant.name || 'U').charAt(0)}</AvatarFallback>
                     </Avatar>
                     <div className="flex-1 overflow-hidden">
-                        <p className="font-semibold truncate">{user.name || user.companyName}</p>
-                        <Badge variant="outline" className="capitalize mt-1 text-xs">
-                            {user.role === 'farmer' ? <UserIcon className="mr-1 h-3 w-3" /> : <Building className="mr-1 h-3 w-3" />}
-                            {user.role}
-                        </Badge>
+                        <p className="font-semibold truncate">{otherParticipant.name}</p>
+                        <p className="text-xs text-muted-foreground truncate">
+                            {session.lastMessage?.content || "No messages yet"}
+                        </p>
                     </div>
                     {unreadCount > 0 && (
                         <Badge className="bg-primary text-primary-foreground">{unreadCount}</Badge>
@@ -242,19 +288,24 @@ export function ChatClient() {
                 )
             })
           )}
+           {!isLoading && chatSessions.length === 0 && (
+                <div className="text-center p-8 text-muted-foreground">
+                    <p>No active chats. Start a conversation from a contract or marketplace listing.</p>
+                </div>
+            )}
         </ScrollArea>
       </div>
 
       {/* Message View */}
       <div className="col-span-2 flex flex-col h-full">
-        {selectedUser && currentUser ? (
+        {selectedSession && currentUser ? (
           <>
             <div className="p-4 border-b flex items-center gap-4">
               <Avatar>
-                <AvatarImage src={selectedUser.avatarUrl} />
-                <AvatarFallback>{(selectedUser.name || selectedUser.companyName || 'U').charAt(0)}</AvatarFallback>
+                <AvatarImage src={getOtherParticipant(selectedSession)?.avatarUrl} />
+                <AvatarFallback>{(getOtherParticipant(selectedSession)?.name || 'U').charAt(0)}</AvatarFallback>
               </Avatar>
-              <h3 className="text-lg font-semibold">{selectedUser.name || selectedUser.companyName}</h3>
+              <h3 className="text-lg font-semibold">{getOtherParticipant(selectedSession)?.name}</h3>
             </div>
             <ScrollArea className="flex-1 bg-gray-50/20">
                 {isChatLoading ? (
@@ -277,15 +328,6 @@ export function ChatClient() {
                             >
                             {msg.content}
                             </div>
-                             {msg.senderId === currentUser.id && (
-                                <div className="flex items-center gap-1 text-xs text-muted-foreground mt-1">
-                                    {msg.isRead ? (
-                                        <CheckCheck className="h-4 w-4 text-blue-500" />
-                                    ) : (
-                                        <CheckCheck className="h-4 w-4" />
-                                    )}
-                                </div>
-                            )}
                         </div>
                         ))}
                          <div ref={messageEndRef} />
