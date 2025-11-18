@@ -9,12 +9,13 @@ import { Button } from './ui/button';
 import { Send, Loader2, User as UserIcon, Building, CheckCheck } from 'lucide-react';
 import { ScrollArea } from './ui/scroll-area';
 import { useLanguage } from '@/context/language-context';
-import { getUsersAction } from '@/app/actions';
 import { useAuth } from '@/context/auth-context';
 import type { User } from '@/lib/users-db';
 import { Badge } from './ui/badge';
 import { firestore } from '@/lib/firebase';
 import { collection, addDoc, query, where, onSnapshot, orderBy, serverTimestamp, doc, getDocs, writeBatch, setDoc } from 'firebase/firestore';
+import { errorEmitter } from '@/lib/error-emitter';
+import { FirestorePermissionError } from '@/lib/errors';
 
 
 type Message = {
@@ -46,27 +47,43 @@ export function ChatClient() {
   const messageEndRef = useRef<HTMLDivElement>(null);
   const searchParams = useSearchParams();
 
+  // Real-time listener for users
   useEffect(() => {
-    const fetchUsersAndHandleParams = async () => {
-        if (!currentUser) return;
-        setIsLoading(true);
-        const res = await getUsersAction();
-        if (res.success && res.data) {
-            const otherUsers = res.data.filter(u => u.id !== currentUser.id);
-            setUsers(otherUsers);
+    if (!currentUser) return;
+    setIsLoading(true);
 
-            // Handle incoming navigation from contract page
-            const userIdFromParams = searchParams.get('userId');
-            if (userIdFromParams) {
-                const userToSelect = otherUsers.find(u => u.id === userIdFromParams);
-                if (userToSelect) {
-                    handleSelectChat(userToSelect);
-                }
+    const usersRef = collection(firestore, 'users');
+    const q = query(usersRef, where('id', '!=', currentUser.id));
+
+    const unsubscribe = onSnapshot(q,
+      (snapshot) => {
+        const otherUsers = snapshot.docs.map(doc => doc.data() as User);
+        setUsers(otherUsers);
+        setIsLoading(false);
+        
+        // Handle incoming navigation from contract page
+        const userIdFromParams = searchParams.get('userId');
+        if (userIdFromParams) {
+            const userToSelect = otherUsers.find(u => u.id === userIdFromParams);
+            if (userToSelect) {
+                handleSelectChat(userToSelect);
             }
         }
+      },
+      (error) => {
+        console.error("Error fetching users:", error);
+        if (error.code === 'permission-denied') {
+          const permissionError = new FirestorePermissionError({
+            path: usersRef.path,
+            operation: 'list',
+          });
+          errorEmitter.emit('permission-error', permissionError);
+        }
         setIsLoading(false);
-    }
-    fetchUsersAndHandleParams();
+      }
+    );
+
+    return () => unsubscribe();
   }, [currentUser, searchParams]);
 
   useEffect(() => {
@@ -127,6 +144,16 @@ export function ChatClient() {
         const msgs = querySnapshot.docs.map(doc => ({ ...doc.data(), id: doc.id } as Message));
         setMessages(msgs);
         markMessagesAsRead(currentChatId);
+        setIsChatLoading(false);
+    }, (error) => {
+        console.error("Error fetching messages:", error);
+         if (error.code === 'permission-denied') {
+          const permissionError = new FirestorePermissionError({
+            path: messagesRef.path,
+            operation: 'list',
+          });
+          errorEmitter.emit('permission-error', permissionError);
+        }
         setIsChatLoading(false);
     });
 
@@ -287,5 +314,3 @@ export function ChatClient() {
     </div>
   );
 }
-
-    
