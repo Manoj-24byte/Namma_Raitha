@@ -6,10 +6,8 @@ import { summarizeHistory } from '@/ai/flows/summarize-history';
 
 // TypeScript Interfaces
 export interface ChatMessage {
-    id: string; // Add id to message
-    chatId: string;
+    id: string;
     senderId: string;
-    receiverId: string;
     content: string;
     timestamp: any;
     isRead: boolean;
@@ -18,12 +16,14 @@ export interface ChatMessage {
 export interface ChatSession {
     id: string;
     participants: string[];
+    participantDetails: { [key: string]: { name: string; avatarUrl?: string; role: 'farmer' | 'company' } };
     lastMessage?: {
         content: string;
         senderId: string;
         timestamp: any;
     };
     unreadCounts: { [userId: string]: number };
+    createdAt: any; // Added for sorting new chats
 }
 
 // Collection References
@@ -37,8 +37,6 @@ const getMessagesCollection = (sessionId: string) => collection(firestore, 'chat
  * Fetch all chat sessions for a given user.
  */
 export const getChatSessionsForUser = async (userId: string): Promise<ChatSession[]> => {
-    // Note: Removed orderBy('createdAt', 'desc') to prevent index-related query failures.
-    // Sorting will be handled client-side.
     const q = query(getSessionsCollection(), where('participants', 'array-contains', userId));
     const snapshot = await getDocs(q);
     if (snapshot.empty) {
@@ -55,8 +53,8 @@ export const getChatSessionsForUser = async (userId: string): Promise<ChatSessio
     
     // Sort by last message timestamp client-side
     sessions.sort((a, b) => {
-        const timeA = a.lastMessage?.timestamp?.toDate() || new Date(0);
-        const timeB = b.lastMessage?.timestamp?.toDate() || new Date(0);
+        const timeA = a.lastMessage?.timestamp?.toDate() || a.createdAt?.toDate() || new Date(0);
+        const timeB = b.lastMessage?.timestamp?.toDate() || b.createdAt?.toDate() || new Date(0);
         return timeB.getTime() - timeA.getTime();
     });
 
@@ -84,12 +82,11 @@ export const createNewChatSession = async (userId: string, title: string, welcom
     const sessionData: Omit<ChatSession, 'id'> = {
         participants: [userId],
         unreadCounts: {},
+        createdAt: serverTimestamp(),
     };
     
     const welcomeMessageData: Omit<ChatMessage, 'id'> & { timestamp: any } = {
-        chatId: newSessionRef.id,
         senderId: 'bot',
-        receiverId: userId,
         content: welcomeMessage,
         isRead: false,
         timestamp: serverTimestamp(),

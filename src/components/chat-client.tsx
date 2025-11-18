@@ -6,7 +6,7 @@ import { format } from 'date-fns';
 import { Avatar, AvatarFallback, AvatarImage } from './ui/avatar';
 import { Input } from './ui/input';
 import { Button } from './ui/button';
-import { Send, Loader2, User as UserIcon, Building, MessageSquarePlus } from 'lucide-react';
+import { Send, Loader2, User as UserIcon, Building, MessageSquarePlus, Check, CheckCheck } from 'lucide-react';
 import { ScrollArea } from './ui/scroll-area';
 import { useLanguage } from '@/context/language-context';
 import { useAuth } from '@/context/auth-context';
@@ -19,12 +19,14 @@ import { FirestorePermissionError } from '@/lib/errors';
 import { fetchAllUsers } from '@/lib/users-db';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogTrigger } from './ui/dialog';
 import { Separator } from './ui/separator';
+import { cn } from '@/lib/utils';
 
 type Message = {
     id: string;
     senderId: string;
     content: string;
     timestamp: any;
+    isRead: boolean;
 }
 
 type ChatSession = {
@@ -117,18 +119,37 @@ export function ChatClient() {
 
   const markMessagesAsRead = useCallback(async (chatId: string) => {
     if (!currentUser || !chatId) return;
+    
+    // Find messages sent by the other user that are unread
+    const messagesRef = collection(firestore, 'chatSessions', chatId, 'messages');
+    const otherParticipantId = selectedSession?.participants.find(p => p !== currentUser.id);
+
+    const q = query(messagesRef, where('senderId', '==', otherParticipantId), where('isRead', '==', false));
+    
+    const unreadMessagesSnap = await getDocs(q);
+    if (unreadMessagesSnap.empty) return;
+    
+    // Mark them as read in a batch
+    const batch = writeBatch(firestore);
+    unreadMessagesSnap.forEach(doc => {
+        batch.update(doc.ref, { isRead: true });
+    });
+
+    // Also reset the unread count on the chat session doc
     const chatRef = doc(firestore, 'chatSessions', chatId);
+    batch.update(chatRef, { [`unreadCounts.${currentUser.id}`]: 0 });
+    
     try {
-        await updateDoc(chatRef, { [`unreadCounts.${currentUser.id}`]: 0 });
+        await batch.commit();
     } catch(error: any) {
-        if (error.code === 'permission-denied') {
+         if (error.code === 'permission-denied') {
             const permissionError = new FirestorePermissionError({
-                path: chatRef.path, operation: 'update', requestResourceData: { [`unreadCounts.${currentUser.id}`]: 0 }
+                path: messagesRef.path, operation: 'update', requestResourceData: { isRead: true }
             });
             errorEmitter.emit('permission-error', permissionError);
         }
     }
-  }, [currentUser]);
+  }, [currentUser, selectedSession]);
 
 
   // Listener for messages in the selected chat
@@ -145,9 +166,10 @@ export function ChatClient() {
     const unsubscribe = onSnapshot(q, (querySnapshot) => {
         const msgs = querySnapshot.docs.map(doc => ({ ...doc.data(), id: doc.id } as Message));
         setMessages(msgs);
-        if (selectedSession.unreadCounts[currentUser.id] > 0) {
-            markMessagesAsRead(selectedSession.id);
-        }
+        
+        // Mark messages as read when the chat is open
+        markMessagesAsRead(selectedSession.id);
+
         setIsChatLoading(false);
     }, (error) => {
         console.error("Error fetching messages:", error);
@@ -225,6 +247,7 @@ export function ChatClient() {
             senderId: currentUser.id,
             content: newMessage,
             timestamp: serverTimestamp(),
+            isRead: false, // Messages start as unread
         };
 
         const messageDocRef = doc(messagesRef);
@@ -345,10 +368,20 @@ export function ChatClient() {
                     ) : messages.length > 0 ? (
                         messages.map((msg) => (
                         <div key={msg.id} className={`flex flex-col ${msg.senderId === currentUser.id ? 'items-end' : 'items-start'}`}>
-                            <div className={`rounded-lg px-3 py-2 max-w-[80%] break-words ${msg.senderId === currentUser.id ? 'bg-primary text-primary-foreground' : 'bg-muted'}`}>
+                            <div className={cn(
+                                'rounded-lg px-3 py-2 max-w-[80%] break-words',
+                                msg.senderId === currentUser.id ? 'bg-primary text-primary-foreground' : 'bg-muted'
+                            )}>
                                 {msg.content}
                             </div>
-                             <p className="text-xs text-muted-foreground px-1">{msg.timestamp?.toDate ? format(msg.timestamp.toDate(), 'p') : ''}</p>
+                            <div className="flex items-center gap-1 px-1">
+                                <p className="text-xs text-muted-foreground">{msg.timestamp?.toDate ? format(msg.timestamp.toDate(), 'p') : ''}</p>
+                                {msg.senderId === currentUser.id && (
+                                    msg.isRead 
+                                    ? <CheckCheck className="h-4 w-4 text-blue-500" />
+                                    : <Check className="h-4 w-4 text-muted-foreground" />
+                                )}
+                            </div>
                         </div>
                         ))
                     ) : (
@@ -377,5 +410,3 @@ export function ChatClient() {
     </div>
   );
 }
-
-    
