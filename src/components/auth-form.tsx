@@ -16,12 +16,14 @@ import { Loader2, UploadCloud } from 'lucide-react';
 import { Skeleton } from './ui/skeleton';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/context/auth-context';
-import { addUser, findUserByAadhaar, findUserByEmail, findUserByPhone } from '@/lib/users-db';
+import { addUser, findUserByAadhaar, findUserByEmail, findUserByPhone, findUserById } from '@/lib/users-db';
 import { auth, storage } from '@/lib/firebase';
 import { createUserWithEmailAndPassword, sendPasswordResetEmail, signInWithEmailAndPassword } from 'firebase/auth';
 import { Logo } from './logo';
 import { registerSellerAction } from '@/app/actions';
 import { getDownloadURL, ref, uploadBytes } from "firebase/storage";
+import { errorEmitter } from '@/lib/error-emitter';
+import { FirestorePermissionError, type SecurityRuleContext } from '@/lib/errors';
 
 
 const farmerRegisterSchema = z.object({
@@ -314,11 +316,20 @@ export function AuthForm() {
         router.push('/home');
 
     } catch (error: any) {
-       toast({
-          variant: 'destructive',
-          title: T.error,
-          description: error.message || T.errorCouldNotRegister,
-        });
+       if (error.code === 'permission-denied') {
+            const permissionError = new FirestorePermissionError({
+                path: 'users',
+                operation: 'create',
+                requestResourceData: data,
+            } satisfies SecurityRuleContext);
+            errorEmitter.emit('permission-error', permissionError);
+        } else {
+            toast({
+              variant: 'destructive',
+              title: T.error,
+              description: error.message || T.errorCouldNotRegister,
+            });
+       }
     } finally {
         setIsSubmitting(false);
     }
@@ -395,32 +406,33 @@ export function AuthForm() {
 
 
   const handleCompanyLogin = async (data: CompanyLoginData) => {
-     setIsSubmitting(true);
+    setIsSubmitting(true);
     try {
-        await signInWithEmailAndPassword(auth, data.email, data.password);
-        const userProfile = await findUserByEmail(data.email);
+      const userProfile = await findUserByEmail(data.email);
 
-        if (!userProfile || userProfile.role !== 'company') {
-            toast({ variant: 'destructive', title: T.login, description: T.errorInvalidCreds });
-            setIsSubmitting(false);
-            return;
-        }
-        
-        login(userProfile as any);
-        toast({ title: T.loginSuccess, description: T.loginSuccessDesc });
-        router.push('/home');
+      if (!userProfile || userProfile.role !== 'company') {
+        toast({ variant: 'destructive', title: T.login, description: T.errorInvalidCreds });
+        return;
+      }
+      
+      // For companies, password check is done by signInWithEmailAndPassword
+      await signInWithEmailAndPassword(auth, data.email, data.password);
+      
+      login(userProfile as any);
+      toast({ title: T.loginSuccess, description: T.loginSuccessDesc });
+      router.push('/home');
 
     } catch (error: any) {
-        console.error("Error logging in: ", error);
-        let errorMessage = T.errorInvalidCreds;
-        if (error.code === 'auth/invalid-credential' || error.code === 'auth/user-not-found' || error.code === 'auth/wrong-password') {
-            errorMessage = "Invalid credentials. Please check your email and password.";
-        } else if (error.message) {
-            errorMessage = error.message;
-        }
-        toast({ variant: 'destructive', title: T.error, description: errorMessage });
+      console.error("Error logging in: ", error);
+      let errorMessage = T.errorInvalidCreds;
+      if (error.code === 'auth/invalid-credential' || error.code === 'auth/user-not-found' || error.code === 'auth/wrong-password') {
+          errorMessage = "Invalid credentials. Please check your email and password.";
+      } else if (error.message) {
+          errorMessage = error.message;
+      }
+      toast({ variant: 'destructive', title: T.error, description: errorMessage });
     } finally {
-        setIsSubmitting(false);
+      setIsSubmitting(false);
     }
   }
 
@@ -448,8 +460,8 @@ export function AuthForm() {
             router.push('/seller-dashboard');
         } else {
              // Handle rejected, banned, etc.
-             logout(); // log them out immediately
-             toast({ variant: 'destructive', title: "Account Issue", description: "Your account is not active. Please contact support." });
+             await auth.signOut(); // Ensure they are logged out if their status is not valid for login.
+             toast({ variant: 'destructive', title: "Account Issue", description: `Your account status is: ${sellerProfile.status}. Please contact support.` });
         }
     } catch (error: any) {
          let errorMessage = T.errorInvalidCreds;

@@ -1,10 +1,6 @@
 
-'use client';
-
 import { collection, getDocs, query, where, addDoc, doc, getDoc, setDoc, updateDoc, deleteDoc } from 'firebase/firestore';
 import { firestore } from './firebase';
-import { errorEmitter } from './error-emitter';
-import { FirestorePermissionError, type SecurityRuleContext } from './errors';
 
 export interface User {
     id: string;
@@ -15,20 +11,17 @@ export interface User {
 const usersCollection = collection(firestore, 'users');
 const sellersCollection = collection(firestore, 'sellers');
 
-
-// --- Client-side functions ---
+// --- Functions that can run on client or server ---
 
 export const fetchAllUsers = async (): Promise<User[]> => {
     try {
-        const snapshot = await getDocs(usersCollection);
-        if (snapshot.empty) {
-            return [];
-        }
-        const users: User[] = snapshot.docs.map(doc => ({
-            id: doc.id,
-            ...doc.data()
-        } as User));
-        return users;
+        const farmerSnapshot = await getDocs(query(usersCollection, where('role', '==', 'farmer')));
+        const companySnapshot = await getDocs(query(usersCollection, where('role', '==', 'company')));
+        
+        const farmers: User[] = farmerSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as User));
+        const companies: User[] = companySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as User));
+
+        return [...farmers, ...companies];
     } catch (error) {
         console.error("Error fetching users from Firestore:", error);
         return [];
@@ -78,34 +71,21 @@ export const findUserByEmail = async (email: string): Promise<User | null> => {
 }
 
 export const addUser = async (userData: Omit<User, 'id'> & { id?: string }): Promise<User> => {
-    try {
-        if (userData.id) {
-            // If an ID is provided (from Firebase Auth), use it to set the document ID
-            const userRef = doc(firestore, 'users', userData.id);
-            const { id, ...dataToSet } = userData;
-            if (dataToSet.email) {
-                (dataToSet as any).email = (dataToSet.email as string).toLowerCase();
-            }
+    if (userData.id) {
+        // If an ID is provided (from Firebase Auth), use it to set the document ID
+        const userRef = doc(firestore, 'users', userData.id);
+        const { id, ...dataToSet } = userData;
+        if (dataToSet.email) {
+            (dataToSet as any).email = (dataToSet.email as string).toLowerCase();
+        }
+        
+        await setDoc(userRef, dataToSet);
             
-            await setDoc(userRef, dataToSet);
-                
-            return { id: userData.id, ...dataToSet } as User;
-        } else {
-            // Otherwise, let Firestore generate the ID
-            const docRef = await addDoc(usersCollection, userData);
-            return { id: docRef.id, ...userData } as User;
-        }
-    } catch (serverError: any) {
-        if (serverError.code === 'permission-denied') {
-             const permissionError = new FirestorePermissionError({
-                path: userData.id ? `users/${userData.id}` : usersCollection.path,
-                operation: 'create',
-                requestResourceData: userData,
-            } satisfies SecurityRuleContext);
-            errorEmitter.emit('permission-error', permissionError);
-        }
-        // Re-throw the original error to ensure the calling function's catch block is triggered
-        throw serverError;
+        return { id: userData.id, ...dataToSet } as User;
+    } else {
+        // Otherwise, let Firestore generate the ID
+        const docRef = await addDoc(usersCollection, userData);
+        return { id: docRef.id, ...userData } as User;
     }
 }
 
