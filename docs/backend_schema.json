@@ -1,0 +1,74 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "User Profile",
+      "description": "Base user profile for Farmers and Companies.",
+      "type": "object",
+      "properties": {
+        "role": { "type": "string", "enum": ["farmer", "company"] }
+      }
+    },
+    "SellerProfile": {
+      "title": "Seller Profile",
+      "description": "Represents a vendor selling supplies on the marketplace.",
+      "type": "object",
+      "properties": {
+        "role": { "type": "string", "enum": ["seller"] },
+        "businessName": { "type": "string", "description": "The legal name of the seller's business." },
+        "email": { "type": "string", "format": "email", "description": "The seller's contact email." },
+        "phone": { "type": "string", "description": "The seller's contact phone number." },
+        "licenseNumber": { "type": "string", "description": "The seller's business or trade license number." },
+        "licenseUrl": { "type": "string", "format": "uri", "description": "URL to the uploaded license PDF in Firebase Storage." },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "approved", "rejected", "needs_correction", "banned"],
+          "description": "The verification status of the seller account."
+        },
+        "verificationAttempts": {
+          "type": "number",
+          "description": "Counts the number of failed verification attempts."
+        },
+        "rejectionReason": {
+          "type": "string",
+          "description": "The reason provided by an admin for the latest rejection."
+        },
+        "businessDetails": {
+          "type": "object",
+          "properties": {
+            "address": { "type": "string" },
+            "city": { "type": "string" },
+            "pincode": { "type": "string" }
+          }
+        }
+      },
+      "required": ["businessName", "email", "phone", "licenseUrl", "status", "verificationAttempts"]
+    },
+    "VendorProduct": {
+      "title": "Vendor Inventory Product",
+      "description": "A product listed by an approved seller in their inventory.",
+      "type": "object",
+      "properties": {
+        "sellerId": { "type": "string", "description": "The UID of the seller who owns this product." },
+        "productName": { "type": "string" },
+        "category": { "type": "string", "enum": ["Fertilizers", "Pesticides", "Tools", "Seeds"] },
+        "manufacturer": { "type": "string", "description": "The company that manufactured the product." },
+        "cost": { "type": "number" },
+        "mfgDate": { "type": "string", "format": "date" },
+        "expiryDate": { "type": "string", "format": "date" },
+        "photoUrl": { "type": "string", "format": "uri" },
+        "manualUrl": { "type": "string", "format": "uri", "description": "URL to the product manual PDF." }
+      },
+      "required": ["sellerId", "productName", "category", "cost"]
+    }
+  },
+  "firestore": {
+    "/sellers/{sellerId}": {
+      "schema": { "$ref": "#/entities/SellerProfile" },
+      "description": "Stores profile information for sellers (vendors)."
+    },
+    "/vendor_inventory/{productId}": {
+      "schema": { "$ref": "#/entities/VendorProduct" },
+      "description": "Stores product listings from approved sellers, separate from the farmer marketplace."
+    }
+  }
+}

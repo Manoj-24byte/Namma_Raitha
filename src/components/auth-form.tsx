@@ -1,8 +1,7 @@
 
-
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -13,14 +12,16 @@ import { Input } from '@/components/ui/input';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { useLanguage } from '@/context/language-context';
 import { useToast } from '@/hooks/use-toast';
-import { Loader2 } from 'lucide-react';
+import { Loader2, UploadCloud } from 'lucide-react';
 import { Skeleton } from './ui/skeleton';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/context/auth-context';
 import { addUser, findUserByAadhaar, findUserByEmail, findUserByPhone } from '@/lib/users-db';
-import { auth } from '@/lib/firebase';
+import { auth, storage } from '@/lib/firebase';
 import { createUserWithEmailAndPassword, sendPasswordResetEmail, signInWithEmailAndPassword } from 'firebase/auth';
 import { Logo } from './logo';
+import { registerSellerAction } from '@/app/actions';
+import { getDownloadURL, ref, uploadBytes } from "firebase/storage";
 
 
 const farmerRegisterSchema = z.object({
@@ -44,18 +45,36 @@ const companyRegisterSchema = z.object({
     path: ["confirmPassword"],
 });
 
+const sellerRegisterSchema = z.object({
+  businessName: z.string().min(2, "Business name is required."),
+  email: z.string().email("Please enter a valid email."),
+  phone: z.string().length(10, "Phone must be 10 digits."),
+  licenseNumber: z.string().min(5, "A valid license number is required."),
+  licenseFile: z.instanceof(File).refine(file => file.size > 0, 'License PDF is required.'),
+});
+
+
 const farmerLoginSchema = z.object({
   phoneNumber: z.string().min(10, "A valid phone number is required.").refine(val => val.length > 0 && /^\d{10}$/.test(val), { message: "Phone number must be 10 digits." }),
 });
 
 const companyLoginSchema = z.object({
   email: z.string().email("Please enter a valid email."),
+  password: z.string().min(6, "Password is required"),
+});
+
+const sellerLoginSchema = z.object({
+  email: z.string().email("Please enter a valid email."),
+  password: z.string().min(6, "Password is required"),
 });
 
 type FarmerLoginData = z.infer<typeof farmerLoginSchema>;
 type CompanyLoginData = z.infer<typeof companyLoginSchema>;
+type SellerLoginData = z.infer<typeof sellerLoginSchema>;
+
 type FarmerRegisterData = z.infer<typeof farmerRegisterSchema>;
 type CompanyRegisterData = z.infer<typeof companyRegisterSchema>;
+type SellerRegisterData = z.infer<typeof sellerRegisterSchema>;
 
 
 const FarmerLoginForm = ({ onSubmit, isSubmitting, T }) => {
@@ -81,7 +100,7 @@ const CompanyLoginForm = ({ onSubmit, isSubmitting, T }) => {
     const { toast } = useToast();
     const form = useForm<CompanyLoginData>({
         resolver: zodResolver(companyLoginSchema),
-        defaultValues: { email: '' },
+        defaultValues: { email: '', password: '' },
     });
 
     return (
@@ -89,6 +108,33 @@ const CompanyLoginForm = ({ onSubmit, isSubmitting, T }) => {
             <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4 pt-4">
                 <FormField control={form.control} name="email" render={({ field }) => (
                     <FormItem><FormLabel>{T.email}</FormLabel><FormControl><Input type="email" {...field} /></FormControl><FormMessage /></FormItem>
+                )} />
+                 <FormField control={form.control} name="password" render={({ field }) => (
+                    <FormItem><FormLabel>Password</FormLabel><FormControl><Input type="password" {...field} /></FormControl><FormMessage /></FormItem>
+                )} />
+                <Button type="submit" className="w-full mt-4" disabled={isSubmitting}>
+                    {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                    {T.login}
+                </Button>
+            </form>
+        </Form>
+    );
+};
+
+const SellerLoginForm = ({ onSubmit, isSubmitting, T }) => {
+    const form = useForm<SellerLoginData>({
+        resolver: zodResolver(sellerLoginSchema),
+        defaultValues: { email: '', password: '' },
+    });
+
+    return (
+        <Form {...form}>
+            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4 pt-4">
+                <FormField control={form.control} name="email" render={({ field }) => (
+                    <FormItem><FormLabel>{T.email}</FormLabel><FormControl><Input type="email" {...field} /></FormControl><FormMessage /></FormItem>
+                )} />
+                 <FormField control={form.control} name="password" render={({ field }) => (
+                    <FormItem><FormLabel>Password</FormLabel><FormControl><Input type="password" {...field} /></FormControl><FormMessage /></FormItem>
                 )} />
                 <Button type="submit" className="w-full mt-4" disabled={isSubmitting}>
                     {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
@@ -119,6 +165,52 @@ const CompanyRegisterForm = ({ onSubmit, isSubmitting, T }) => {
                 <FormField control={form.control} name="confirmPassword" render={({ field }) => (
                     <FormItem><FormLabel>Confirm Password</FormLabel><FormControl><Input type="password" {...field} /></FormControl><FormMessage /></FormItem>
                 )} />
+                <Button type="submit" className="w-full mt-4" disabled={isSubmitting}>
+                    {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                    {T.register}
+                </Button>
+            </form>
+        </Form>
+    );
+};
+
+const SellerRegisterForm = ({ onSubmit, isSubmitting, T }) => {
+    const form = useForm<SellerRegisterData>({
+        resolver: zodResolver(sellerRegisterSchema),
+        defaultValues: { businessName: '', email: '', phone: '', licenseNumber: '' },
+    });
+    return (
+        <Form {...form}>
+            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4 pt-4">
+                <FormField control={form.control} name="businessName" render={({ field }) => (
+                    <FormItem><FormLabel>{T.businessName}</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+                )} />
+                <FormField control={form.control} name="email" render={({ field }) => (
+                    <FormItem><FormLabel>{T.email}</FormLabel><FormControl><Input type="email" {...field} /></FormControl><FormMessage /></FormItem>
+                )} />
+                <FormField control={form.control} name="phone" render={({ field }) => (
+                    <FormItem><FormLabel>{T.phone}</FormLabel><FormControl><Input type="tel" {...field} /></FormControl><FormMessage /></FormItem>
+                )} />
+                 <FormField control={form.control} name="licenseNumber" render={({ field }) => (
+                    <FormItem><FormLabel>License Number</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+                )} />
+                <FormField
+                    control={form.control}
+                    name="licenseFile"
+                    render={({ field }) => (
+                        <FormItem>
+                        <FormLabel>{T.license}</FormLabel>
+                        <FormControl>
+                            <Input 
+                                type="file" 
+                                accept="application/pdf"
+                                onChange={(e) => field.onChange(e.target.files ? e.target.files[0] : null)}
+                            />
+                        </FormControl>
+                        <FormMessage />
+                        </FormItem>
+                    )}
+                />
                 <Button type="submit" className="w-full mt-4" disabled={isSubmitting}>
                     {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                     {T.register}
@@ -177,7 +269,7 @@ const FarmerRegisterForm = ({ onSubmit, isSubmitting, T }) => {
 export function AuthForm() {
   const { getUiText } = useLanguage();
   const { toast } = useToast();
-  const [activeTab, setActiveTab] = useState<'farmer' | 'company'>('farmer');
+  const [activeTab, setActiveTab] = useState<'farmer' | 'company' | 'seller'>('farmer');
   const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const router = useRouter();
@@ -187,7 +279,14 @@ export function AuthForm() {
 
   useEffect(() => {
     if (user) {
-        router.replace('/home');
+        if (user.role === 'seller' && user.status === 'pending') {
+            router.replace('/seller-verification');
+        } else if (user.role === 'seller') {
+            router.replace('/seller-dashboard');
+        }
+        else {
+            router.replace('/home');
+        }
     }
   }, [user, router]);
   
@@ -259,11 +358,48 @@ export function AuthForm() {
     }
   }
 
+  const handleSellerRegistration = async (data: SellerRegisterData) => {
+    setIsSubmitting(true);
+    try {
+      // Step 1: Upload the license file to Firebase Storage
+      const licenseFile = data.licenseFile;
+      const storageRef = ref(storage, `licenses/${Date.now()}_${licenseFile.name}`);
+      const uploadTask = await uploadBytes(storageRef, licenseFile);
+      const licenseUrl = await getDownloadURL(uploadTask.ref);
+
+      // Step 2: Call the server action to perform checks and create the user
+      const result = await registerSellerAction({
+        email: data.email,
+        businessName: data.businessName,
+        phone: data.phone,
+        licenseNumber: data.licenseNumber,
+        licenseUrl: licenseUrl,
+      });
+
+      if (result.success) {
+        toast({
+          title: 'Registration Submitted!',
+          description: 'Your registration is under review. You will be notified upon approval.',
+        });
+        setAuthMode('login'); // Switch to login view after successful submission
+      } else {
+        toast({ variant: 'destructive', title: 'Registration Failed', description: result.error });
+      }
+    } catch (error: any) {
+      console.error("Seller registration error:", error);
+      toast({ variant: 'destructive', title: 'Error', description: error.message || 'An unexpected error occurred.' });
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+
   const handleCompanyLogin = async (data: CompanyLoginData) => {
      setIsSubmitting(true);
     try {
+        await signInWithEmailAndPassword(auth, data.email, data.password);
         const userProfile = await findUserByEmail(data.email);
-        
+
         if (!userProfile || userProfile.role !== 'company') {
             toast({ variant: 'destructive', title: T.login, description: T.errorInvalidCreds });
             setIsSubmitting(false);
@@ -283,6 +419,42 @@ export function AuthForm() {
             errorMessage = error.message;
         }
         toast({ variant: 'destructive', title: T.error, description: errorMessage });
+    } finally {
+        setIsSubmitting(false);
+    }
+  }
+
+  const handleSellerLogin = async (data: SellerLoginData) => {
+    setIsSubmitting(true);
+    try {
+        const userCredential = await signInWithEmailAndPassword(auth, data.email, data.password);
+        const authUser = userCredential.user;
+        
+        // After auth, fetch profile from 'sellers' collection
+        const sellerProfile = await findUserById(authUser.uid, 'sellers');
+
+        if (!sellerProfile || sellerProfile.role !== 'seller') {
+            toast({ variant: 'destructive', title: T.login, description: "No seller account found for this email." });
+            setIsSubmitting(false);
+            return;
+        }
+        
+        login(sellerProfile as any); // The user object from db contains the status
+        
+        // Redirect based on status
+        if (sellerProfile.status === 'pending') {
+            router.push('/seller-verification');
+        } else if (sellerProfile.status === 'approved') {
+            router.push('/seller-dashboard');
+        } else {
+             // Handle rejected, banned, etc.
+             logout(); // log them out immediately
+             toast({ variant: 'destructive', title: "Account Issue", description: "Your account is not active. Please contact support." });
+        }
+    } catch (error: any) {
+         let errorMessage = T.errorInvalidCreds;
+         if (error.code === 'auth/invalid-credential') errorMessage = "Invalid credentials.";
+         toast({ variant: 'destructive', title: 'Login Failed', description: errorMessage });
     } finally {
         setIsSubmitting(false);
     }
@@ -336,20 +508,25 @@ export function AuthForm() {
       </CardHeader>
       <CardContent className="p-0">
         <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as any)} className="w-full">
-            <TabsList className="grid w-full grid-cols-2">
+            <TabsList className="grid w-full grid-cols-3">
                 <TabsTrigger value="farmer">{T.farmer}</TabsTrigger>
                 <TabsTrigger value="company">{T.company}</TabsTrigger>
+                <TabsTrigger value="seller">{T.seller}</TabsTrigger>
             </TabsList>
         </Tabs>
         
         {authMode === 'login' ? (
             activeTab === 'farmer' 
                 ? <FarmerLoginForm onSubmit={handleFarmerLogin} isSubmitting={isSubmitting} T={T} /> 
-                : <CompanyLoginForm onSubmit={handleCompanyLogin} isSubmitting={isSubmitting} T={T} />
+                : activeTab === 'company'
+                ? <CompanyLoginForm onSubmit={handleCompanyLogin} isSubmitting={isSubmitting} T={T} />
+                : <SellerLoginForm onSubmit={handleSellerLogin} isSubmitting={isSubmitting} T={T} />
         ) : (
             activeTab === 'farmer' 
                 ? <FarmerRegisterForm onSubmit={handleFarmerRegistration} isSubmitting={isSubmitting} T={T} />
-                : <CompanyRegisterForm onSubmit={handleCompanyRegistration} isSubmitting={isSubmitting} T={T} />
+                : activeTab === 'company'
+                ? <CompanyRegisterForm onSubmit={handleCompanyRegistration} isSubmitting={isSubmitting} T={T} />
+                : <SellerRegisterForm onSubmit={handleSellerRegistration} isSubmitting={isSubmitting} T={T} />
         )}
         
         <Button variant="link" className="w-full mt-4" onClick={() => setAuthMode(authMode === 'login' ? 'register' : 'login')}>
@@ -359,5 +536,3 @@ export function AuthForm() {
     </Card>
   );
 }
-
-    

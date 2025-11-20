@@ -1,0 +1,28 @@
+
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+    // Rule for Farmer Contract Photos
+    match /contract_photos/{contractId}/{fileName} {
+      allow read: if request.auth != null; // Allow authenticated users to read photos
+      allow write: if request.auth != null; // Allow authenticated users to write photos
+    }
+
+    // Rule for Seller Licenses
+    match /licenses/{userId}/{fileName} {
+      // Allow a user to upload their own license.
+      // This is write-only. No one except an Admin can read this file back.
+      allow write: if request.auth != null && request.auth.uid == userId;
+
+      // Deny all reads for non-admins to protect privacy.
+      // Admin access would be granted via Firebase Admin SDK which bypasses these rules.
+      allow read: if false;
+    }
+
+    // Default deny all other paths
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

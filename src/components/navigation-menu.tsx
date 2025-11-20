@@ -18,6 +18,7 @@ import {
   MessagesSquare,
   BarChart3,
   Share2,
+  LayoutDashboard,
 } from 'lucide-react';
 import { useSidebar } from './ui/sidebar';
 import { useState, useEffect } from 'react';
@@ -26,7 +27,7 @@ import { useRouter } from 'next/navigation';
 import { useAuth } from '@/context/auth-context';
 import { useAIAssistant } from '@/context/ai-assistant-context';
 
-type UserRole = 'farmer' | 'company' | 'admin';
+type UserRole = 'farmer' | 'company' | 'admin' | 'seller';
 
 const navItems: Record<UserRole, { href?: string; label: string; icon: React.ReactNode; action?: () => void; }[]> = {
   farmer: [
@@ -47,6 +48,10 @@ const navItems: Record<UserRole, { href?: string; label: string; icon: React.Rea
     { href: '/marketplace', label: 'Marketplace', icon: <Store className="h-5 w-5" /> },
     { href: '/contracts', label: 'Contracts', icon: <Briefcase className="h-5 w-5" /> },
     { href: '/guidelines', label: 'Usage Guidelines', icon: <BookOpen className="h-5 w-5" /> },
+  ],
+  seller: [
+      { href: '/seller-dashboard', label: 'Dashboard', icon: <LayoutDashboard className="h-5 w-5" /> },
+      { href: '/chats', label: 'My Chats', icon: <MessagesSquare className="h-5 w-5" /> },
   ],
   admin: [],
 };

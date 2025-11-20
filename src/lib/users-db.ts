@@ -1,3 +1,4 @@
+
 'use client';
 
 import { collection, getDocs, query, where, addDoc, doc, getDoc, setDoc, updateDoc, deleteDoc } from 'firebase/firestore';
@@ -12,6 +13,8 @@ export interface User {
 }
 
 const usersCollection = collection(firestore, 'users');
+const sellersCollection = collection(firestore, 'sellers');
+
 
 // --- Client-side functions ---
 
@@ -32,8 +35,9 @@ export const fetchAllUsers = async (): Promise<User[]> => {
     }
 }
 
-export const findUserById = async (id: string): Promise<User | null> => {
-    const userDocRef = doc(firestore, 'users', id);
+export const findUserById = async (id: string, collectionName: 'users' | 'sellers' = 'users'): Promise<User | null> => {
+    const targetCollection = collectionName === 'sellers' ? sellersCollection : usersCollection;
+    const userDocRef = doc(firestore, targetCollection.path, id);
     const userDoc = await getDoc(userDocRef);
     if (userDoc.exists()) {
         return { id: userDoc.id, ...userDoc.data() } as User;

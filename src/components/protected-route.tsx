@@ -8,7 +8,7 @@ import { Loader2 } from 'lucide-react';
 
 interface ProtectedRouteProps {
   children: React.ReactNode;
-  allowedRoles: Array<'farmer' | 'company' | 'admin'>;
+  allowedRoles: Array<'farmer' | 'company' | 'admin' | 'seller'>;
   loginPath: string;
 }
 
@@ -26,7 +26,18 @@ export function ProtectedRoute({ children, allowedRoles, loginPath }: ProtectedR
       router.replace(loginPath);
     } else if (!allowedRoles.includes(user.role)) {
       // If logged in but with the wrong role, redirect to their default home
-      router.replace(user.role === 'admin' ? '/admin/dashboard' : '/home');
+      if (user.role === 'admin') {
+          router.replace('/admin/dashboard');
+      } else if (user.role === 'seller') {
+          router.replace(user.status === 'pending' ? '/seller-verification' : '/seller-dashboard');
+      } else {
+          router.replace('/home');
+      }
+    } else if (user.role === 'seller' && user.status === 'pending') {
+        // If an approved seller tries to access a pending-only page (or vice versa), handle it.
+        // This logic assumes a seller trying to access a non-verification page should be approved.
+        // The /seller-verification page itself handles redirecting approved users.
+        router.replace('/seller-verification');
     }
   }, [user, loading, router, allowedRoles, loginPath]);
 

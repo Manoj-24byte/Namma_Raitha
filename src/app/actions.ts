@@ -11,8 +11,8 @@ import { diagnoseImage, type DiagnoseImageInput as GenImageInput } from '@/ai/fl
 import { summarizeHistory } from '@/ai/flows/summarize-history';
 import { fetchGuidelines, type Guideline } from '@/lib/guidelines-db';
 import { createContract, type Contract, updateContractStatus, addFarmerUpdate, FarmerUpdate, addCompanyGuideline, CompanyGuideline, deleteContract, acceptContract, getContract } from '@/lib/contracts-db';
-import { fetchAllUsers, type User, updateUserInDb, deleteUserFromDb } from '@/lib/users-db';
-import { Timestamp, doc, setDoc, writeBatch, collection, addDoc } from 'firebase/firestore';
+import { fetchAllUsers, type User, updateUserInDb, deleteUserFromDb, findUserByEmail } from '@/lib/users-db';
+import { Timestamp, doc, setDoc, writeBatch, collection, addDoc, getDoc } from 'firebase/firestore';
 import { firestore } from '@/lib/firebase';
 import { getPosts, addPostToDb, ForumPost, getPost, getCommentsForPost, addCommentToDb, ForumComment, togglePostLike, updatePost, deletePost } from '@/lib/forum-db';
 import { Listing, deleteListingFromDb, updateListingInDb } from '@/lib/listings-db';
@@ -24,12 +24,12 @@ import { createNotification, getNotificationsForUser, markNotificationsAsRead, t
  * SERVER-ONLY function to find a user by ID.
  * This uses the admin SDK and can be called from Server Actions.
  */
-const findUserByIdOnServer = async (id: string): Promise<User | null> => {
+const findUserByIdOnServer = async (id: string): Promise<any | null> => {
     try {
         const userDocRef = admin.firestore().collection('users').doc(id);
         const userDoc = await userDocRef.get();
         if (userDoc.exists) {
-            return { id: userDoc.id, ...userDoc.data() } as User;
+            return { id: userDoc.id, ...userDoc.data() };
         }
         return null;
     } catch (error) {
@@ -615,5 +615,99 @@ export async function markNotificationsReadAction(userId: string): Promise<{ suc
     } catch (error) {
         console.error('Error marking notifications as read:', error);
         return { success: false, error: 'Failed to mark notifications as read.' };
+    }
+}
+
+// Seller Registration Action (New)
+export async function registerSellerAction(data: { email: string, businessName: string, phone: string, licenseNumber: string, licenseUrl: string }): Promise<{ success: boolean, error?: string }> {
+    const { email, businessName, phone, licenseNumber, licenseUrl } = data;
+    const db = admin.firestore();
+
+    try {
+        // Step 1: Check for email uniqueness across all user types
+        const collections = ['users', 'sellers'];
+        for (const collectionName of collections) {
+            const q = db.collection(collectionName).where('email', '==', email.toLowerCase());
+            const snapshot = await q.get();
+            if (!snapshot.empty) {
+                return { success: false, error: `This email is already registered as a ${collectionName === 'users' ? 'farmer or company' : 'seller'}.` };
+            }
+        }
+
+        // Step 2: Create Firebase Auth user
+        const authUser = await admin.auth().createUser({
+            email: email.toLowerCase(),
+            password: Math.random().toString(36).slice(-8), // Generate a random temporary password
+            displayName: businessName,
+        });
+
+        // Step 3: Create seller document in Firestore
+        const sellerData = {
+            businessName,
+            email: email.toLowerCase(),
+            phone,
+            licenseNumber,
+            licenseUrl,
+            status: 'pending',
+            verificationAttempts: 0,
+            rejectionReason: null,
+            role: 'seller',
+            createdAt: admin.firestore.FieldValue.serverTimestamp(),
+        };
+
+        await db.collection('sellers').doc(authUser.uid).set(sellerData);
+        
+        // Optional: Send a password reset email so the user can set their own password
+        await admin.auth().generatePasswordResetLink(email);
+
+        return { success: true };
+
+    } catch (error: any) {
+        console.error("Error registering seller:", error);
+        return { success: false, error: error.message || 'An unexpected error occurred during seller registration.' };
+    }
+}
+
+// Admin actions for seller approval
+export async function approveSellerAction(sellerId: string): Promise<{ success: boolean, error?: string }> {
+    try {
+        await admin.auth().setCustomUserClaims(sellerId, { role: 'seller', status: 'approved' });
+        await admin.firestore().collection('sellers').doc(sellerId).update({
+            status: 'approved',
+            rejectionReason: null
+        });
+        return { success: true };
+    } catch (error: any) {
+        return { success: false, error: error.message };
+    }
+}
+
+export async function rejectSellerAction(sellerId: string, reason: string): Promise<{ success: boolean, error?: string }> {
+    try {
+        const sellerRef = admin.firestore().collection('sellers').doc(sellerId);
+        const sellerDoc = await sellerRef.get();
+        if (!sellerDoc.exists) {
+            return { success: false, error: "Seller not found." };
+        }
+
+        const currentAttempts = sellerDoc.data()?.verificationAttempts || 0;
+        const newAttempts = currentAttempts + 1;
+        
+        let newStatus = 'needs_correction';
+        if (newAttempts >= 3) {
+            newStatus = 'banned';
+        }
+
+        await sellerRef.update({
+            status: newStatus,
+            verificationAttempts: newAttempts,
+            rejectionReason: reason,
+        });
+
+        await admin.auth().setCustomUserClaims(sellerId, { role: 'seller', status: newStatus });
+
+        return { success: true };
+    } catch (error: any) {
+         return { success: false, error: error.message };
     }
 }
