@@ -1,7 +1,7 @@
 
 'use server';
 
-import '@/lib/firebase-admin'; // Ensure admin app is initialized
+import { admin } from '@/lib/firebase-admin'; // Ensure admin app is initialized
 import { generateRemedies, type GenerateRemediesInput as GenRemediesInput } from '@/ai/flows/generate-remedies';
 import { diagnoseTextQuery, type DiagnoseTextQueryOutput as GenTextQueryOutput } from '@/ai/flows/diagnose-text-query';
 import { translateText, type TranslateTextInput } from '@/ai/flows/translate-text';
@@ -11,14 +11,32 @@ import { diagnoseImage, type DiagnoseImageInput as GenImageInput } from '@/ai/fl
 import { summarizeHistory } from '@/ai/flows/summarize-history';
 import { fetchGuidelines, type Guideline } from '@/lib/guidelines-db';
 import { createContract, type Contract, updateContractStatus, addFarmerUpdate, FarmerUpdate, addCompanyGuideline, CompanyGuideline, deleteContract, acceptContract, getContract } from '@/lib/contracts-db';
-import { fetchAllUsers, type User, updateUserInDb, deleteUserFromDb, findUserById } from '@/lib/users-db';
-import { Timestamp, doc, setDoc, writeBatch } from 'firebase/firestore';
+import { fetchAllUsers, type User, updateUserInDb, deleteUserFromDb } from '@/lib/users-db';
+import { Timestamp, doc, setDoc, writeBatch, collection, addDoc } from 'firebase/firestore';
 import { firestore } from '@/lib/firebase';
 import { getPosts, addPostToDb, ForumPost, getPost, getCommentsForPost, addCommentToDb, ForumComment, togglePostLike, updatePost, deletePost } from '@/lib/forum-db';
 import { Listing, deleteListingFromDb, updateListingInDb } from '@/lib/listings-db';
 import { getChatSessionsForUser, getMessagesForSession, createNewChatSession, deleteChatSession } from '@/lib/chat-db';
 import type { ChatSession, ChatMessage } from '@/lib/chat-db';
 import { createNotification, getNotificationsForUser, markNotificationsAsRead, type Notification } from '@/lib/notifications-db';
+
+/**
+ * SERVER-ONLY function to find a user by ID.
+ * This uses the admin SDK and can be called from Server Actions.
+ */
+const findUserByIdOnServer = async (id: string): Promise<User | null> => {
+    try {
+        const userDocRef = admin.firestore().collection('users').doc(id);
+        const userDoc = await userDocRef.get();
+        if (userDoc.exists) {
+            return { id: userDoc.id, ...userDoc.data() } as User;
+        }
+        return null;
+    } catch (error) {
+        console.error("Error fetching user on server:", error);
+        return null;
+    }
+}
 
 
 // Helper to serialize any Firestore Timestamps in an object
@@ -335,7 +353,7 @@ export async function acceptContractAction(contractId: string, farmerId: string,
              // Also ensure a chat session exists
             const chatId = [result.companyId, farmerId].sort().join('_');
             const chatRef = doc(firestore, 'chatSessions', chatId);
-            const chatDoc = await chatRef.get();
+            const chatDoc = await getDoc(chatRef);
             if (!chatDoc.exists()) {
                 const batch = writeBatch(firestore);
                 batch.set(chatRef, {
@@ -373,7 +391,7 @@ export async function addFarmerUpdateAction(
     // After successfully adding an update, notify the company
     const contract = await getContract(contractId);
     if (contract && contract.farmerId) {
-      const farmer = await findUserById(contract.farmerId);
+      const farmer = await findUserByIdOnServer(contract.farmerId);
       if (farmer) {
         await createNotification({
           userId: contract.companyId,

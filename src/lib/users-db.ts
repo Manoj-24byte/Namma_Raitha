@@ -1,4 +1,3 @@
-
 'use client';
 
 import { collection, getDocs, query, where, addDoc, doc, getDoc, setDoc, updateDoc, deleteDoc } from 'firebase/firestore';
@@ -6,14 +5,15 @@ import { firestore } from './firebase';
 import { errorEmitter } from './error-emitter';
 import { FirestorePermissionError, type SecurityRuleContext } from './errors';
 
-
 export interface User {
     id: string;
-    role: 'farmer' | 'company' | 'admin';
+    role: 'farmer' | 'company' | 'admin' | 'seller';
     [key: string]: any;
 }
 
 const usersCollection = collection(firestore, 'users');
+
+// --- Client-side functions ---
 
 export const fetchAllUsers = async (): Promise<User[]> => {
     try {
