@@ -52,7 +52,7 @@ const sellerRegisterSchema = z.object({
   email: z.string().email("Please enter a valid email."),
   phone: z.string().length(10, "Phone must be 10 digits."),
   licenseNumber: z.string().min(5, "A valid license number is required."),
-  licenseFile: z.instanceof(File).refine(file => file.size > 0, 'License PDF is required.'),
+  licenseUrl: z.string().min(1, 'License PDF is required.'),
 });
 
 
@@ -179,8 +179,31 @@ const CompanyRegisterForm = ({ onSubmit, isSubmitting, T }) => {
 const SellerRegisterForm = ({ onSubmit, isSubmitting, T }) => {
     const form = useForm<SellerRegisterData>({
         resolver: zodResolver(sellerRegisterSchema),
-        defaultValues: { businessName: '', email: '', phone: '', licenseNumber: '' },
+        defaultValues: { businessName: '', email: '', phone: '', licenseNumber: '', licenseUrl: '' },
     });
+    const [isUploading, setIsUploading] = useState(false);
+    const {toast} = useToast();
+
+    const handleLicenseUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
+        const file = event.target.files?.[0];
+        if (!file) return;
+
+        setIsUploading(true);
+        try {
+            const storageRef = ref(storage, `licenses/${Date.now()}_${file.name}`);
+            const uploadTask = await uploadBytes(storageRef, file);
+            const downloadURL = await getDownloadURL(uploadTask.ref);
+            form.setValue('licenseUrl', downloadURL);
+            toast({title: "Upload Successful", description: "License PDF has been uploaded."});
+        } catch (error) {
+            console.error("Error uploading license:", error);
+            toast({variant: 'destructive', title: 'Upload Failed', description: 'Could not upload your license file.'});
+        } finally {
+            setIsUploading(false);
+        }
+    }
+
+
     return (
         <Form {...form}>
             <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4 pt-4">
@@ -198,7 +221,7 @@ const SellerRegisterForm = ({ onSubmit, isSubmitting, T }) => {
                 )} />
                 <FormField
                     control={form.control}
-                    name="licenseFile"
+                    name="licenseUrl"
                     render={({ field }) => (
                         <FormItem>
                         <FormLabel>{T.license}</FormLabel>
@@ -206,14 +229,17 @@ const SellerRegisterForm = ({ onSubmit, isSubmitting, T }) => {
                             <Input 
                                 type="file" 
                                 accept="application/pdf"
-                                onChange={(e) => field.onChange(e.target.files ? e.target.files[0] : null)}
+                                onChange={handleLicenseUpload}
+                                disabled={isUploading}
                             />
                         </FormControl>
+                        {isUploading && <div className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin"/> Uploading...</div>}
+                        {field.value && <p className="text-xs text-green-600">License uploaded successfully.</p>}
                         <FormMessage />
                         </FormItem>
                     )}
                 />
-                <Button type="submit" className="w-full mt-4" disabled={isSubmitting}>
+                <Button type="submit" className="w-full mt-4" disabled={isSubmitting || isUploading}>
                     {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                     {T.register}
                 </Button>
@@ -341,7 +367,6 @@ export function AuthForm() {
         const emailExists = await findUserByEmail(data.email);
         if (emailExists) {
             toast({ variant: 'destructive', title: T.error, description: T.errorEmailExists });
-            setIsSubmitting(false);
             return;
         }
         
@@ -372,27 +397,14 @@ export function AuthForm() {
   const handleSellerRegistration = async (data: SellerRegisterData) => {
     setIsSubmitting(true);
     try {
-      // Step 1: Upload the license file to Firebase Storage
-      const licenseFile = data.licenseFile;
-      const storageRef = ref(storage, `licenses/${Date.now()}_${licenseFile.name}`);
-      const uploadTask = await uploadBytes(storageRef, licenseFile);
-      const licenseUrl = await getDownloadURL(uploadTask.ref);
-
-      // Step 2: Call the server action to perform checks and create the user
-      const result = await registerSellerAction({
-        email: data.email,
-        businessName: data.businessName,
-        phone: data.phone,
-        licenseNumber: data.licenseNumber,
-        licenseUrl: licenseUrl,
-      });
+      const result = await registerSellerAction(data);
 
       if (result.success) {
         toast({
           title: 'Registration Submitted!',
           description: 'Your registration is under review. You will be notified upon approval.',
         });
-        setAuthMode('login'); // Switch to login view after successful submission
+        setAuthMode('login');
       } else {
         toast({ variant: 'destructive', title: 'Registration Failed', description: result.error });
       }
@@ -408,15 +420,17 @@ export function AuthForm() {
   const handleCompanyLogin = async (data: CompanyLoginData) => {
     setIsSubmitting(true);
     try {
-      const userProfile = await findUserByEmail(data.email);
+      // For companies, password check is done by signInWithEmailAndPassword
+      const userCredential = await signInWithEmailAndPassword(auth, data.email, data.password);
+      const authUser = userCredential.user;
+
+      const userProfile = await findUserById(authUser.uid);
 
       if (!userProfile || userProfile.role !== 'company') {
-        toast({ variant: 'destructive', title: T.login, description: T.errorInvalidCreds });
+        await auth.signOut();
+        toast({ variant: 'destructive', title: T.login, description: "No company account found for this email." });
         return;
       }
-      
-      // For companies, password check is done by signInWithEmailAndPassword
-      await signInWithEmailAndPassword(auth, data.email, data.password);
       
       login(userProfile as any);
       toast({ title: T.loginSuccess, description: T.loginSuccessDesc });
@@ -454,7 +468,7 @@ export function AuthForm() {
         login(sellerProfile as any); // The user object from db contains the status
         
         // Redirect based on status
-        if (sellerProfile.status === 'pending') {
+        if (sellerProfile.status === 'pending' || sellerProfile.status === 'needs_correction') {
             router.push('/seller-verification');
         } else if (sellerProfile.status === 'approved') {
             router.push('/seller-dashboard');

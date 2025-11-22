@@ -11,7 +11,7 @@ import { diagnoseImage, type DiagnoseImageInput as GenImageInput } from '@/ai/fl
 import { summarizeHistory } from '@/ai/flows/summarize-history';
 import { fetchGuidelines, type Guideline } from '@/lib/guidelines-db';
 import { createContract, type Contract, updateContractStatus, addFarmerUpdate, FarmerUpdate, addCompanyGuideline, CompanyGuideline, deleteContract, acceptContract, getContract } from '@/lib/contracts-db';
-import { fetchAllUsers, type User, updateUserInDb, deleteUserFromDb, findUserByEmail } from '@/lib/users-db';
+import { fetchAllUsers, type User, updateUserInDb, deleteUserFromDb } from '@/lib/users-db';
 import { Timestamp, doc, setDoc, writeBatch, collection, addDoc, getDoc } from 'firebase/firestore';
 import { firestore } from '@/lib/firebase';
 import { getPosts, addPostToDb, ForumPost, getPost, getCommentsForPost, addCommentToDb, ForumComment, togglePostLike, updatePost, deletePost } from '@/lib/forum-db';
