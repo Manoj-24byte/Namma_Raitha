@@ -20,7 +20,7 @@ import { addUser, findUserByAadhaar, findUserByEmail, findUserByPhone, findUserB
 import { auth, storage } from '@/lib/firebase';
 import { createUserWithEmailAndPassword, sendPasswordResetEmail, signInWithEmailAndPassword } from 'firebase/auth';
 import { Logo } from './logo';
-import { getDownloadURL, ref, uploadBytes } from "firebase/storage";
+import { getDownloadURL, ref, uploadBytesResumable } from "firebase/storage";
 import { RadioGroup, RadioGroupItem } from './ui/radio-group';
 import { collection, getDocs, query, where } from 'firebase/firestore';
 import { firestore } from '@/lib/firebase';
@@ -52,9 +52,6 @@ const businessRegisterSchema = z.object({
 }).refine(data => data.role !== 'seller' || (data.licenseNumber && data.licenseNumber.length >= 5), {
     message: "A valid license number is required for sellers.",
     path: ["licenseNumber"],
-}).refine(data => data.role !== 'seller' || (data.licenseUrl && data.licenseUrl.length > 1), {
-    message: "License PDF is required for sellers.",
-    path: ["licenseUrl"],
 });
 
 
@@ -126,26 +123,33 @@ const BusinessRegisterForm = ({ onSubmit, isSubmitting, T }) => {
     const {toast} = useToast();
     const role = form.watch('role');
 
-    const handleLicenseUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const handleLicenseUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
         const file = event.target.files?.[0];
         if (!file) return;
 
         setIsUploading(true);
-        // Generate a unique path for the file in a "pending" area.
         const uniqueFileName = `${uuidv4()}-${file.name}`;
         const storageRef = ref(storage, `licenses/pending/${uniqueFileName}`);
+        
+        const uploadTask = uploadBytesResumable(storageRef, file);
 
-        try {
-            const uploadTask = await uploadBytes(storageRef, file);
-            const downloadURL = await getDownloadURL(uploadTask.ref);
-            form.setValue('licenseUrl', downloadURL, { shouldValidate: true });
-            toast({title: "Upload Successful", description: "License PDF has been uploaded."});
-        } catch (error: any) {
-            console.error("Error uploading license:", error);
-            toast({variant: 'destructive', title: 'Upload Failed', description: error.message || 'Could not upload your license file.'});
-        } finally {
-            setIsUploading(false);
-        }
+        uploadTask.on('state_changed',
+            (snapshot) => {
+                // Can be used to display progress
+            },
+            (error) => {
+                console.error("Error uploading license:", error);
+                toast({variant: 'destructive', title: 'Upload Failed', description: error.message || 'Could not upload your license file.'});
+                setIsUploading(false);
+            },
+            () => {
+                getDownloadURL(uploadTask.snapshot.ref).then((downloadURL) => {
+                    form.setValue('licenseUrl', downloadURL, { shouldValidate: true });
+                    toast({title: "Upload Successful", description: "License PDF has been uploaded."});
+                    setIsUploading(false);
+                });
+            }
+        );
     }
 
 
@@ -222,7 +226,7 @@ const BusinessRegisterForm = ({ onSubmit, isSubmitting, T }) => {
                                     />
                                 </FormControl>
                                 {isUploading && <div className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin"/> Uploading...</div>}
-                                {field.value && <p className="text-xs text-green-600">License uploaded successfully.</p>}
+                                {field.value && !isUploading && <p className="text-xs text-green-600">License uploaded successfully.</p>}
                                 <FormMessage />
                                 </FormItem>
                             )}
@@ -309,18 +313,6 @@ export function AuthForm() {
     }
   }, [user, router]);
   
-  const isEmailRegistered = async (email: string) => {
-    const lowercasedEmail = email.toLowerCase();
-    const collectionsToSearch = ['users', 'sellers'];
-    for (const collectionName of collectionsToSearch) {
-        const q = query(collection(firestore, collectionName), where('email', '==', lowercasedEmail));
-        const snapshot = await getDocs(q);
-        if (!snapshot.empty) {
-            return true;
-        }
-    }
-    return false;
-  }
 
   const handleFarmerRegistration = async (data: FarmerRegisterData) => {
     setIsSubmitting(true);
@@ -358,45 +350,53 @@ export function AuthForm() {
   const handleBusinessRegistration = async (data: BusinessRegisterData) => {
     setIsSubmitting(true);
     try {
-        const emailExists = await isEmailRegistered(data.email);
-        if (emailExists) {
-            toast({ variant: 'destructive', title: T.error, description: T.errorEmailExists });
-            setIsSubmitting(false);
-            return;
-        }
+      const emailExists = await findUserByEmail(data.email);
+      if (emailExists) {
+        toast({ variant: 'destructive', title: T.error, description: T.errorEmailExists });
+        return;
+      }
 
-        const userCredential = await createUserWithEmailAndPassword(auth, data.email, data.password);
-        const authUser = userCredential.user;
+      if (data.role === 'seller' && !data.licenseUrl) {
+          toast({ variant: 'destructive', title: T.error, description: 'Please upload a license PDF to register as a seller.' });
+          return;
+      }
 
-        if (data.role === 'company') {
-            await addUser({ 
-                id: authUser.uid,
-                companyName: data.name,
-                email: data.email,
-                role: 'company', 
-                name: data.name 
-            });
-        } else { // It's a seller
-             await addUser({
-                id: authUser.uid,
-                role: 'seller',
-                businessName: data.name,
-                email: data.email,
-                phone: data.phone,
-                licenseNumber: data.licenseNumber,
-                licenseUrl: data.licenseUrl,
-                status: 'pending',
-                verificationAttempts: 0,
-                rejectionReason: null,
-            }, 'sellers');
-        }
+      const userCredential = await createUserWithEmailAndPassword(auth, data.email, data.password);
+      const authUser = userCredential.user;
 
-        toast({ title: T.regSuccess, description: T.regSuccessDesc });
-        setAuthMode('login');
+      let dbData: any;
+      if (data.role === 'company') {
+        dbData = {
+          id: authUser.uid,
+          role: 'company',
+          companyName: data.name,
+          email: data.email,
+        };
+        await addUser(dbData, 'users');
+      } else { // Seller
+        dbData = {
+          id: authUser.uid,
+          role: 'seller',
+          businessName: data.name,
+          email: data.email,
+          phone: data.phone,
+          licenseNumber: data.licenseNumber,
+          licenseUrl: data.licenseUrl,
+          status: 'pending',
+          verificationAttempts: 0,
+        };
+        await addUser(dbData, 'sellers');
+      }
+      
+      toast({ title: T.regSuccess, description: T.regSuccessDesc });
+      setAuthMode('login');
 
     } catch (error: any) {
-        console.error("Error adding document: ", error);
-        toast({ variant: 'destructive', title: T.error, description: error.message || T.errorCouldNotRegister });
+        toast({
+            variant: 'destructive',
+            title: T.error,
+            description: error.message || T.errorCouldNotRegister,
+        });
     } finally {
         setIsSubmitting(false);
     }
