@@ -60,20 +60,32 @@ export const findUserByAadhaar = async (aadhaarNumber: string): Promise<User | n
 }
 
 export const findUserByEmail = async (email: string): Promise<User | null> => {
-    // Firebase queries are case-sensitive. It's good practice to store and query emails in a consistent case.
-    const q = query(usersCollection, where('email', '==', email.toLowerCase()));
-    const snapshot = await getDocs(q);
-    if (snapshot.empty) {
-        return null;
+    const lowercasedEmail = email.toLowerCase();
+    
+    // Check users collection
+    const userQuery = query(usersCollection, where('email', '==', lowercasedEmail));
+    const userSnapshot = await getDocs(userQuery);
+    if (!userSnapshot.empty) {
+        const userDoc = userSnapshot.docs[0];
+        return { id: userDoc.id, ...userDoc.data() } as User;
     }
-    const userDoc = snapshot.docs[0];
-    return { id: userDoc.id, ...userDoc.data() } as User;
+
+    // Check sellers collection
+    const sellerQuery = query(sellersCollection, where('email', '==', lowercasedEmail));
+    const sellerSnapshot = await getDocs(sellerQuery);
+    if (!sellerSnapshot.empty) {
+        const sellerDoc = sellerSnapshot.docs[0];
+        return { id: sellerDoc.id, ...sellerDoc.data() } as User;
+    }
+    
+    return null;
 }
 
-export const addUser = async (userData: Omit<User, 'id'> & { id?: string }): Promise<User> => {
+export const addUser = async (userData: Omit<User, 'id'> & { id?: string }, collectionName: 'users' | 'sellers' = 'users'): Promise<User> => {
+    const targetCollection = collectionName === 'sellers' ? sellersCollection : usersCollection;
+
     if (userData.id) {
-        // If an ID is provided (from Firebase Auth), use it to set the document ID
-        const userRef = doc(firestore, 'users', userData.id);
+        const userRef = doc(firestore, targetCollection.path, userData.id);
         const { id, ...dataToSet } = userData;
         if (dataToSet.email) {
             (dataToSet as any).email = (dataToSet.email as string).toLowerCase();
@@ -83,8 +95,7 @@ export const addUser = async (userData: Omit<User, 'id'> & { id?: string }): Pro
             
         return { id: userData.id, ...dataToSet } as User;
     } else {
-        // Otherwise, let Firestore generate the ID
-        const docRef = await addDoc(usersCollection, userData);
+        const docRef = await addDoc(targetCollection, userData);
         return { id: docRef.id, ...userData } as User;
     }
 }

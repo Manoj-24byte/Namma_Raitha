@@ -618,56 +618,6 @@ export async function markNotificationsReadAction(userId: string): Promise<{ suc
     }
 }
 
-// Seller Registration Action (New)
-export async function registerSellerAction(data: { email: string, businessName: string, phone: string, licenseNumber: string, licenseUrl: string }): Promise<{ success: boolean, error?: string }> {
-    const { email, businessName, phone, licenseNumber, licenseUrl } = data;
-    const db = admin.firestore();
-
-    try {
-        // Step 1: Check for email uniqueness across all user types
-        const collections = ['users', 'sellers'];
-        for (const collectionName of collections) {
-            const q = db.collection(collectionName).where('email', '==', email.toLowerCase());
-            const snapshot = await q.get();
-            if (!snapshot.empty) {
-                return { success: false, error: `This email is already registered as a ${collectionName === 'users' ? 'farmer or company' : 'seller'}.` };
-            }
-        }
-
-        // Step 2: Create Firebase Auth user
-        const authUser = await admin.auth().createUser({
-            email: email.toLowerCase(),
-            password: Math.random().toString(36).slice(-8), // Generate a random temporary password
-            displayName: businessName,
-        });
-
-        // Step 3: Create seller document in Firestore
-        const sellerData = {
-            businessName,
-            email: email.toLowerCase(),
-            phone,
-            licenseNumber,
-            licenseUrl,
-            status: 'pending',
-            verificationAttempts: 0,
-            rejectionReason: null,
-            role: 'seller',
-            createdAt: admin.firestore.FieldValue.serverTimestamp(),
-        };
-
-        await db.collection('sellers').doc(authUser.uid).set(sellerData);
-        
-        // Optional: Send a password reset email so the user can set their own password
-        await admin.auth().generatePasswordResetLink(email);
-
-        return { success: true };
-
-    } catch (error: any) {
-        console.error("Error registering seller:", error);
-        return { success: false, error: error.message || 'An unexpected error occurred during seller registration.' };
-    }
-}
-
 // Admin actions for seller approval
 export async function approveSellerAction(sellerId: string): Promise<{ success: boolean, error?: string }> {
     try {
