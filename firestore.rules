@@ -31,8 +31,8 @@ service cloud.firestore {
     
     // Sellers collection
     match /sellers/{sellerId} {
-      // Allow creation for any signed-in user (for pending registration)
-      allow create: if isSignedIn();
+      // Allow server-side creation for pending registration
+      allow create: if request.auth == null;
       // Only the owner or an admin can read the full seller profile
       allow read: if isOwner(sellerId) || isAdmin();
       // Only an admin can update a seller's profile (e.g., for approval)
