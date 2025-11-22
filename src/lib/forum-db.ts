@@ -3,8 +3,6 @@
 
 import { collection, addDoc, getDocs, getDoc, query, orderBy, serverTimestamp, doc, where, updateDoc, arrayUnion, arrayRemove, deleteDoc } from 'firebase/firestore';
 import { firestore } from './firebase';
-import { errorEmitter } from './error-emitter';
-import { FirestorePermissionError, type SecurityRuleContext } from './errors';
 
 export type ForumPost = {
   postId: string;
@@ -64,19 +62,9 @@ export const addPostToDb = async (postData: Omit<ForumPost, 'postId' | 'timestam
         timestamp: serverTimestamp(),
     };
     
-    const docRef = await addDoc(postsCollection, dataToSave)
-        .catch((serverError) => {
-            if (serverError.code === 'permission-denied') {
-                const permissionError = new FirestorePermissionError({
-                    path: postsCollection.path,
-                    operation: 'create',
-                    requestResourceData: postData,
-                } satisfies SecurityRuleContext);
-                errorEmitter.emit('permission-error', permissionError);
-            }
-            // Re-throw to allow the calling action to handle UI-level errors
-            throw serverError;
-        });
+    // This will now throw a standard Firestore error on permission failure,
+    // which will be caught by the server action.
+    const docRef = await addDoc(postsCollection, dataToSave);
 
     const newPost = await getDoc(docRef);
     const data = newPost.data();
@@ -90,25 +78,12 @@ export const addPostToDb = async (postData: Omit<ForumPost, 'postId' | 'timestam
 export const updatePost = async (postId: string, postData: { title: string; content: string }): Promise<ForumPost> => {
     const postRef = doc(firestore, 'forumPosts', postId);
     
-    try {
-        await updateDoc(postRef, postData);
-        const updatedPostSnap = await getDoc(postRef);
-        if (!updatedPostSnap.exists()) {
-            throw new Error("Post not found after update");
-        }
-        return { ...updatedPostSnap.data(), postId: updatedPostSnap.id } as ForumPost;
-    } catch (serverError: any) {
-        if (serverError.code === 'permission-denied') {
-            const permissionError = new FirestorePermissionError({
-                path: postRef.path,
-                operation: 'update',
-                requestResourceData: postData,
-            } satisfies SecurityRuleContext);
-            errorEmitter.emit('permission-error', permissionError);
-        }
-        // Re-throw the original error to ensure the calling function's catch block is triggered
-        throw serverError;
+    await updateDoc(postRef, postData);
+    const updatedPostSnap = await getDoc(postRef);
+    if (!updatedPostSnap.exists()) {
+        throw new Error("Post not found after update");
     }
+    return { ...updatedPostSnap.data(), postId: updatedPostSnap.id } as ForumPost;
 }
 
 export const deletePost = async (postId: string): Promise<void> => {
@@ -135,30 +110,18 @@ export const getCommentsForPost = async (postId: string): Promise<ForumComment[]
 
 export const addCommentToDb = async (postId: string, commentData: Omit<ForumComment, 'commentId' | 'postId' | 'timestamp'>): Promise<ForumComment> => {
     const commentsCollection = collection(firestore, 'forumPosts', postId, 'comments');
-    try {
-        const docRef = await addDoc(commentsCollection, {
-            ...commentData,
-            postId,
-            timestamp: serverTimestamp(),
-        });
-        const newComment = await getDoc(docRef);
-        const data = newComment.data();
-        return {
-            ...data,
-            commentId: docRef.id,
-            timestamp: data?.timestamp?.toDate ? data.timestamp.toDate().toISOString() : new Date().toISOString(),
-        } as ForumComment;
-    } catch (serverError: any) {
-        if (serverError.code === 'permission-denied') {
-             const permissionError = new FirestorePermissionError({
-                path: commentsCollection.path,
-                operation: 'create',
-                requestResourceData: commentData,
-            } satisfies SecurityRuleContext);
-            errorEmitter.emit('permission-error', permissionError);
-        }
-        throw serverError;
-    }
+    const docRef = await addDoc(commentsCollection, {
+        ...commentData,
+        postId,
+        timestamp: serverTimestamp(),
+    });
+    const newComment = await getDoc(docRef);
+    const data = newComment.data();
+    return {
+        ...data,
+        commentId: docRef.id,
+        timestamp: data?.timestamp?.toDate ? data.timestamp.toDate().toISOString() : new Date().toISOString(),
+    } as ForumComment;
 }
 
 export const togglePostLike = async (postId: string, userId: string): Promise<ForumPost> => {
@@ -172,24 +135,10 @@ export const togglePostLike = async (postId: string, userId: string): Promise<Fo
     const postData = postSnap.data() as ForumPost;
     const isLiked = postData.likes.includes(userId);
     
-    const updateData = {
+    await updateDoc(postRef, {
         likes: isLiked ? arrayRemove(userId) : arrayUnion(userId)
-    };
+    });
 
-    try {
-        await updateDoc(postRef, updateData);
-        const updatedPostSnap = await getDoc(postRef);
-        return { ...updatedPostSnap.data(), postId: updatedPostSnap.id } as ForumPost;
-    } catch (serverError: any) {
-        if (serverError.code === 'permission-denied') {
-            const permissionError = new FirestorePermissionError({
-                path: postRef.path,
-                operation: 'update',
-                requestResourceData: updateData,
-            } satisfies SecurityRuleContext);
-            errorEmitter.emit('permission-error', permissionError);
-        }
-        throw serverError;
-    }
-    
+    const updatedPostSnap = await getDoc(postRef);
+    return { ...updatedPostSnap.data(), postId: updatedPostSnap.id } as ForumPost;
 };

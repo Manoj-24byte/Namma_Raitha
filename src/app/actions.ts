@@ -508,9 +508,9 @@ export async function addPostAction(postData: Omit<ForumPost, 'postId' | 'timest
     try {
         const result = await addPostToDb(postData);
         return { success: true, data: serializeTimestamps(result) };
-    } catch (error) {
+    } catch (error: any) {
         console.error('Error adding post:', error);
-        return { success: false, error: 'Failed to add post.' };
+        return { success: false, error: error.message || 'Failed to add post.' };
     }
 }
 
@@ -548,9 +548,9 @@ export async function addCommentAction(postId: string, commentData: Omit<ForumCo
     try {
         const result = await addCommentToDb(postId, commentData);
         return { success: true, data: serializeTimestamps(result) };
-    } catch (error) {
+    } catch (error: any) {
         console.error('Error adding comment:', error);
-        return { success: false, error: 'Failed to add comment.' };
+        return { success: false, error: error.message || 'Failed to add comment.' };
     }
 }
 
