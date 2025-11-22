@@ -9,15 +9,22 @@ service firebase.storage {
       allow write: if request.auth != null; // Allow authenticated users to write photos
     }
 
-    // Rule for Seller Licenses
-    match /licenses/{userId}/{fileName} {
-      // Allow a user to upload their own license.
-      // This is write-only. No one except an Admin can read this file back.
-      allow write: if request.auth != null && request.auth.uid == userId;
+    // Rule for Seller Licenses during registration (unauthenticated)
+    match /licenses/pending/{fileName} {
+        // Allow anyone to create a file here. This is for pre-registration.
+        // We make this path unpredictable with a UUID to prevent abuse.
+        allow create: if request.auth == null;
 
-      // Deny all reads for non-admins to protect privacy.
-      // Admin access would be granted via Firebase Admin SDK which bypasses these rules.
-      allow read: if false;
+        // Disallow reading, updating, or deleting by anyone.
+        allow read, update, delete: if false;
+    }
+
+    // Rule for accessing licenses after registration by an Admin.
+    // This assumes an Admin would use the Admin SDK which bypasses these rules.
+    // To allow client-side admin access (not recommended), you'd add:
+    // allow read: if get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+    match /licenses/{userId}/{fileName} {
+        allow read, write: if false; 
     }
 
     // Default deny all other paths

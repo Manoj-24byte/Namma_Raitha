@@ -21,11 +21,10 @@ import { auth, storage } from '@/lib/firebase';
 import { createUserWithEmailAndPassword, sendPasswordResetEmail, signInWithEmailAndPassword } from 'firebase/auth';
 import { Logo } from './logo';
 import { getDownloadURL, ref, uploadBytes } from "firebase/storage";
-import { errorEmitter } from '@/lib/error-emitter';
-import { FirestorePermissionError, type SecurityRuleContext } from '@/lib/errors';
 import { RadioGroup, RadioGroupItem } from './ui/radio-group';
 import { collection, getDocs, query, where } from 'firebase/firestore';
 import { firestore } from '@/lib/firebase';
+import { v4 as uuidv4 } from 'uuid';
 
 const farmerRegisterSchema = z.object({
   name: z.string().min(2, "Name must be at least 2 characters."),
@@ -44,7 +43,7 @@ const businessRegisterSchema = z.object({
   email: z.string().email("Please enter a valid email."),
   password: z.string().min(6, "Password must be at least 6 characters."),
   confirmPassword: z.string(),
-  phone: z.string().length(10, "Phone must be 10 digits.").optional(),
+  phone: z.string().optional(),
   licenseNumber: z.string().optional(),
   licenseUrl: z.string().optional(),
 }).refine(data => data.password === data.confirmPassword, {
@@ -132,15 +131,18 @@ const BusinessRegisterForm = ({ onSubmit, isSubmitting, T }) => {
         if (!file) return;
 
         setIsUploading(true);
+        // Generate a unique path for the file in a "pending" area.
+        const uniqueFileName = `${uuidv4()}-${file.name}`;
+        const storageRef = ref(storage, `licenses/pending/${uniqueFileName}`);
+
         try {
-            const storageRef = ref(storage, `licenses/${Date.now()}_${file.name}`);
             const uploadTask = await uploadBytes(storageRef, file);
             const downloadURL = await getDownloadURL(uploadTask.ref);
-            form.setValue('licenseUrl', downloadURL);
+            form.setValue('licenseUrl', downloadURL, { shouldValidate: true });
             toast({title: "Upload Successful", description: "License PDF has been uploaded."});
-        } catch (error) {
+        } catch (error: any) {
             console.error("Error uploading license:", error);
-            toast({variant: 'destructive', title: 'Upload Failed', description: 'Could not upload your license file.'});
+            toast({variant: 'destructive', title: 'Upload Failed', description: error.message || 'Could not upload your license file.'});
         } finally {
             setIsUploading(false);
         }
@@ -343,20 +345,11 @@ export function AuthForm() {
         router.push('/home');
 
     } catch (error: any) {
-       if (error.code === 'permission-denied') {
-            const permissionError = new FirestorePermissionError({
-                path: 'users',
-                operation: 'create',
-                requestResourceData: data,
-            } satisfies SecurityRuleContext);
-            errorEmitter.emit('permission-error', permissionError);
-        } else {
-            toast({
-              variant: 'destructive',
-              title: T.error,
-              description: error.message || T.errorCouldNotRegister,
-            });
-       }
+        toast({
+            variant: 'destructive',
+            title: T.error,
+            description: error.message || T.errorCouldNotRegister,
+        });
     } finally {
         setIsSubmitting(false);
     }
@@ -491,7 +484,7 @@ export function AuthForm() {
       <CardHeader className="text-center p-0 mb-6">
         <Logo className="justify-center" textClassName="text-3xl text-card-foreground" />
         <CardDescription className="pt-2">
-            {authMode === 'login' ? T.loginTitle(T[activeTab]) : T.registerTitle(T[activeTab])}
+            {authMode === 'login' ? T.loginTitle(T[activeTab] || 'Business') : T.registerTitle(T[activeTab] || 'Business')}
         </CardDescription>
       </CardHeader>
       <CardContent className="p-0">
@@ -519,5 +512,3 @@ export function AuthForm() {
     </Card>
   );
 }
-
-    
