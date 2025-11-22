@@ -121,7 +121,7 @@ const BusinessLoginForm = ({ onSubmit, isSubmitting, T }) => {
 const BusinessRegisterForm = ({ onSubmit, isSubmitting, T }) => {
     const form = useForm<BusinessRegisterData>({
         resolver: zodResolver(businessRegisterSchema),
-        defaultValues: { role: 'company', name: '', email: '', password: '', confirmPassword: '' },
+        defaultValues: { role: 'company', name: '', email: '', password: '', confirmPassword: '', phone: '', licenseNumber: '', licenseUrl: '' },
     });
     const [isUploading, setIsUploading] = useState(false);
     const {toast} = useToast();
@@ -519,3 +519,5 @@ export function AuthForm() {
     </Card>
   );
 }
+
+    
