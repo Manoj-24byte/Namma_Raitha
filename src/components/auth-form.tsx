@@ -132,22 +132,29 @@ const BusinessRegisterForm = ({ onSubmit, isSubmitting, T }) => {
         const storageRef = ref(storage, `licenses/pending/${uniqueFileName}`);
         
         const uploadTask = uploadBytesResumable(storageRef, file);
+        
+        // Optimistically set a placeholder URL
+        const placeholderUrl = `gs://${storage.app.options.storageBucket}/licenses/pending/${uniqueFileName}`;
+        form.setValue('licenseUrl', placeholderUrl, { shouldValidate: true });
+        toast({title: "Upload Started", description: "Your license is uploading in the background."});
+        setIsUploading(false); // Allow form submission immediately
 
         uploadTask.on('state_changed',
             (snapshot) => {
-                // Can be used to display progress
+                // Optional: handle progress
             },
             (error) => {
                 console.error("Error uploading license:", error);
                 toast({variant: 'destructive', title: 'Upload Failed', description: error.message || 'Could not upload your license file.'});
-                setIsUploading(false);
+                // Clear the optimistic URL on failure
+                if (form.getValues('licenseUrl') === placeholderUrl) {
+                    form.setValue('licenseUrl', '', { shouldValidate: true });
+                }
             },
             () => {
-                getDownloadURL(uploadTask.snapshot.ref).then((downloadURL) => {
-                    form.setValue('licenseUrl', downloadURL, { shouldValidate: true });
-                    toast({title: "Upload Successful", description: "License PDF has been uploaded."});
-                    setIsUploading(false);
-                });
+                // The upload is complete, but we don't need to block the user.
+                // The final URL is already determined. The gs:// URL works for server-side access.
+                console.log("Upload of " + uniqueFileName + " complete.");
             }
         );
     }
@@ -226,7 +233,7 @@ const BusinessRegisterForm = ({ onSubmit, isSubmitting, T }) => {
                                     />
                                 </FormControl>
                                 {isUploading && <div className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin"/> Uploading...</div>}
-                                {field.value && !isUploading && <p className="text-xs text-green-600">License uploaded successfully.</p>}
+                                {field.value && !isUploading && <p className="text-xs text-green-600">License upload started.</p>}
                                 <FormMessage />
                                 </FormItem>
                             )}
@@ -353,11 +360,13 @@ export function AuthForm() {
       const emailExists = await findUserByEmail(data.email);
       if (emailExists) {
         toast({ variant: 'destructive', title: T.error, description: T.errorEmailExists });
+        setIsSubmitting(false);
         return;
       }
 
       if (data.role === 'seller' && !data.licenseUrl) {
           toast({ variant: 'destructive', title: T.error, description: 'Please upload a license PDF to register as a seller.' });
+          setIsSubmitting(false);
           return;
       }
 
@@ -420,6 +429,7 @@ export function AuthForm() {
       if (!userProfile || (userProfile.role !== 'company' && userProfile.role !== 'seller')) {
         await auth.signOut();
         toast({ variant: 'destructive', title: T.login, description: "No business account found for this email." });
+        setIsSubmitting(false);
         return;
       }
       

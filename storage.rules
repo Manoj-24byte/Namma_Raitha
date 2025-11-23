@@ -13,7 +13,7 @@ service firebase.storage {
     match /licenses/pending/{fileName} {
         // Allow anyone to create a file here. This is for pre-registration.
         // We make this path unpredictable with a UUID to prevent abuse.
-        allow create: if request.auth == null;
+        allow create: if true;
 
         // Disallow reading, updating, or deleting by anyone.
         allow read, update, delete: if false;
