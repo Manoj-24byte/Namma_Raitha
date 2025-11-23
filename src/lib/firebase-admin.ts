@@ -10,30 +10,13 @@ const initializeAdminApp = () => {
     return admin.app();
   }
 
-  // When running locally, especially with `next dev`, the service account key
-  // needs to be explicitly provided. In a deployed App Hosting environment,
-  // Application Default Credentials (ADC) would work automatically.
-  try {
-    const serviceAccountKey = process.env.FIREBASE_SERVICE_ACCOUNT_KEY;
-    if (serviceAccountKey) {
-      const serviceAccount = JSON.parse(serviceAccountKey);
-      
-      console.log("Initializing Firebase Admin SDK with Service Account...");
-      return admin.initializeApp({
-        credential: admin.credential.cert(serviceAccount),
-        storageBucket: firebaseConfig.storageBucket,
-      });
-    }
-  } catch (e: any) {
-    console.error(
-      'Failed to initialize Firebase Admin SDK with Service Account Key:', e.message
-    );
-  }
-
-  // Fallback to ADC for deployed environments or if the key is not set/invalid
-  console.log("Initializing Firebase Admin SDK with Application Default Credentials...");
+  console.log("Initializing Firebase Admin SDK...");
+  
+  // In a managed Google Cloud environment (like App Hosting), ADC is the standard.
+  // We specify the projectId to ensure the SDK connects to the correct project.
   return admin.initializeApp({
       credential: admin.credential.applicationDefault(),
+      projectId: firebaseConfig.projectId,
       storageBucket: firebaseConfig.storageBucket,
   });
 };
