@@ -2,7 +2,7 @@
 'use client';
 
 import React, { useEffect } from 'react';
-import { useForm } from 'react-hook-form';
+import { useForm, useFormContext } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Button } from '@/components/ui/button';
@@ -22,21 +22,21 @@ const productSchema = z.object({
   category: z.enum(['Fertilizers', 'Pesticides', 'Tools', 'Seeds'], { required_error: 'Category is required' }),
   manufacturer: z.string().min(1, "Manufacturer is required"),
   cost: z.coerce.number().min(0, "Cost must be a positive number"),
-  mfgDate: z.string().refine(val => !isNaN(Date.parse(val)), { message: "Invalid date" }),
-  expiryDate: z.string().refine(val => !isNaN(Date.parse(val)), { message: "Invalid date" }),
   photoUrls: z.array(z.string()).min(1, "At least one photo is required.").max(5, "You can upload a maximum of 5 photos."),
 });
 
-type ProductFormData = z.infer<typeof productSchema>;
+export type ProductFormData = z.infer<typeof productSchema>;
 
 interface ProductFormProps {
   product?: VendorProduct | null;
   onSubmit: (values: ProductFormData) => Promise<void>;
   onCancel: () => void;
   onOpenCamera: () => void;
+  photoUrls: string[];
+  setPhotoUrls: (urls: string[]) => void;
 }
 
-export function ProductForm({ product, onSubmit, onCancel, onOpenCamera }: ProductFormProps) {
+export function ProductForm({ product, onSubmit, onCancel, onOpenCamera, photoUrls, setPhotoUrls }: ProductFormProps) {
   const form = useForm<ProductFormData>({
     resolver: zodResolver(productSchema),
     defaultValues: {
@@ -45,40 +45,23 @@ export function ProductForm({ product, onSubmit, onCancel, onOpenCamera }: Produ
       category: product?.category || 'Fertilizers',
       manufacturer: product?.manufacturer || '',
       cost: product?.cost || 0,
-      mfgDate: product?.mfgDate ? new Date(product.mfgDate).toISOString().split('T')[0] : '',
-      expiryDate: product?.expiryDate ? new Date(product.expiryDate).toISOString().split('T')[0] : '',
       photoUrls: product?.photoUrls || [],
     },
   });
 
   const { formState, setValue, watch, trigger } = form;
-  const photoUrls = watch('photoUrls');
   const fileInputRef = React.useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    const handlePhotoCaptured = (event: Event) => {
-        const customEvent = event as CustomEvent<string>;
-        const newPhoto = customEvent.detail;
-        const currentPhotos = form.getValues('photoUrls');
-        if (currentPhotos.length < 5) {
-            setValue('photoUrls', [...currentPhotos, newPhoto], { shouldValidate: true });
-        } else {
-            // Optionally, show a toast message here
-        }
-    };
+    setValue('photoUrls', photoUrls);
+  }, [photoUrls, setValue]);
 
-    document.addEventListener('photo-captured', handlePhotoCaptured);
-    return () => {
-        document.removeEventListener('photo-captured', handlePhotoCaptured);
-    };
-  }, [form, setValue]);
 
   const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const files = event.target.files;
     if (!files) return;
 
-    const currentPhotos = form.getValues('photoUrls');
-    const remainingSlots = 5 - currentPhotos.length;
+    const remainingSlots = 5 - photoUrls.length;
     
     if (remainingSlots <= 0) {
         // Optionally, show a toast that max limit is reached
@@ -91,8 +74,7 @@ export function ProductForm({ product, onSubmit, onCancel, onOpenCamera }: Produ
         const reader = new FileReader();
         reader.onload = (e) => {
             if (typeof e.target?.result === 'string') {
-                const updatedPhotos = [...form.getValues('photoUrls'), e.target.result];
-                setValue('photoUrls', updatedPhotos, { shouldValidate: true });
+                setPhotoUrls([...photoUrls, e.target.result]);
             }
         };
         reader.readAsDataURL(file);
@@ -105,9 +87,8 @@ export function ProductForm({ product, onSubmit, onCancel, onOpenCamera }: Produ
   };
 
   const removePhoto = (index: number) => {
-    const currentPhotos = form.getValues('photoUrls');
-    const newPhotos = currentPhotos.filter((_, i) => i !== index);
-    setValue('photoUrls', newPhotos, { shouldValidate: true });
+    const newPhotos = photoUrls.filter((_, i) => i !== index);
+    setPhotoUrls(newPhotos);
   }
 
   return (
@@ -175,49 +156,21 @@ export function ProductForm({ product, onSubmit, onCancel, onOpenCamera }: Produ
             </FormItem>
           )}
         />
-        <div className="grid grid-cols-2 gap-4">
-             <FormField
-              control={form.control}
-              name="cost"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Cost (Rs)</FormLabel>
-                  <FormControl>
-                    <Input type="number" {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-        </div>
-        <div className="grid grid-cols-2 gap-4">
-            <FormField
-              control={form.control}
-              name="mfgDate"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Manufacturing Date</FormLabel>
-                  <FormControl>
-                    <Input type="date" {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-             <FormField
-              control={form.control}
-              name="expiryDate"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Expiry Date</FormLabel>
-                  <FormControl>
-                    <Input type="date" {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-        </div>
+
+        <FormField
+          control={form.control}
+          name="cost"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Cost (Rs)</FormLabel>
+              <FormControl>
+                <Input type="number" {...field} />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+        
         <FormField
           control={form.control}
           name="photoUrls"

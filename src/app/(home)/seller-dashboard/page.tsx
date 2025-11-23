@@ -14,7 +14,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
-import { ProductForm } from '@/components/product-form';
+import { ProductForm, type ProductFormData } from '@/components/product-form';
 import Image from 'next/image';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 
@@ -29,6 +29,9 @@ function SellerDashboardClient() {
 
     const [productToEdit, setProductToEdit] = useState<VendorProduct | null>(null);
     const [productToDelete, setProductToDelete] = useState<VendorProduct | null>(null);
+    
+    // State lifted up for photos
+    const [photoUrls, setPhotoUrls] = useState<string[]>([]);
 
     // Camera and GPS state
     const videoRef = useRef<HTMLVideoElement>(null);
@@ -75,7 +78,6 @@ function SellerDashboardClient() {
                 } catch (error) {
                     console.error('Error accessing camera:', error);
                     setHasCameraPermission(false);
-                    // The toast is now replaced by the inline Alert component
                 }
             };
             getCameraPermission();
@@ -86,9 +88,9 @@ function SellerDashboardClient() {
                 videoRef.current.srcObject = null;
             }
         }
-    }, [isCameraDialogOpen, toast]);
+    }, [isCameraDialogOpen]);
 
-    const handleFormSubmit = async (values: Omit<VendorProduct, 'productId' | 'sellerId'>) => {
+    const handleFormSubmit = async (values: ProductFormData) => {
         if (!user) return;
         
         const action = productToEdit 
@@ -122,17 +124,34 @@ function SellerDashboardClient() {
 
     const openFormForEdit = (product: VendorProduct) => {
         setProductToEdit(product);
+        setPhotoUrls(product.photoUrls || []);
         setIsFormOpen(true);
     };
     
     const openFormForCreate = () => {
         setProductToEdit(null);
+        setPhotoUrls([]);
         setIsFormOpen(true);
     }
     
     const openDeleteDialog = (product: VendorProduct) => {
         setProductToDelete(product);
         setIsDeleteDialogOpen(true);
+    };
+
+    const handleCapturePhoto = () => {
+        if (videoRef.current && canvasRef.current && hasCameraPermission) {
+            const video = videoRef.current;
+            const canvas = canvasRef.current;
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+            canvas.getContext('2d')?.drawImage(video, 0, 0, canvas.width, canvas.height);
+            const dataUri = canvas.toDataURL('image/jpeg');
+            if (photoUrls.length < 5) {
+                setPhotoUrls([...photoUrls, dataUri]);
+            }
+            setIsCameraDialogOpen(false);
+        }
     };
 
     return (
@@ -218,6 +237,8 @@ function SellerDashboardClient() {
                         onSubmit={handleFormSubmit}
                         onCancel={() => setIsFormOpen(false)}
                         onOpenCamera={() => setIsCameraDialogOpen(true)}
+                        photoUrls={photoUrls}
+                        setPhotoUrls={setPhotoUrls}
                     />
                 </DialogContent>
             </Dialog>
@@ -256,20 +277,7 @@ function SellerDashboardClient() {
                      <DialogFooter>
                         <Button variant="ghost" onClick={() => setIsCameraDialogOpen(false)}>Cancel</Button>
                         <Button
-                            onClick={() => {
-                                if (videoRef.current && canvasRef.current && hasCameraPermission) {
-                                    const video = videoRef.current;
-                                    const canvas = canvasRef.current;
-                                    canvas.width = video.videoWidth;
-                                    canvas.height = video.videoHeight;
-                                    canvas.getContext('2d')?.drawImage(video, 0, 0, canvas.width, canvas.height);
-                                    const dataUri = canvas.toDataURL('image/jpeg');
-                                    // This is a bit of a hack, assumes the form is still mounted
-                                    // A better solution would use a shared state manager (e.g., zustand or context)
-                                    document.dispatchEvent(new CustomEvent('photo-captured', { detail: dataUri }));
-                                    setIsCameraDialogOpen(false);
-                                }
-                            }}
+                            onClick={handleCapturePhoto}
                             disabled={!hasCameraPermission}
                         >
                             <Camera className="mr-2 h-4 w-4" />

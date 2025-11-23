@@ -7,8 +7,6 @@ export interface VendorProduct {
   category: 'Fertilizers' | 'Pesticides' | 'Tools' | 'Seeds';
   manufacturer: string;
   cost: number;
-  mfgDate: string; 
-  expiryDate: string;
   photoUrls: string[];
   manualUrl?: string;
 }
