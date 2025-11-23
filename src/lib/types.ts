@@ -8,5 +8,7 @@ export interface VendorProduct {
   manufacturer: string;
   cost: number;
   photoUrls: string[];
+  mfgDate?: string;
+  expiryDate?: string;
   manualUrl?: string;
 }

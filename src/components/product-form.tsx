@@ -23,7 +23,27 @@ const productSchema = z.object({
   manufacturer: z.string().min(1, "Manufacturer is required"),
   cost: z.coerce.number().min(0, "Cost must be a positive number"),
   photoUrls: z.array(z.string()).min(1, "At least one photo is required.").max(5, "You can upload a maximum of 5 photos."),
+  mfgDate: z.string().optional(),
+  expiryDate: z.string().optional(),
+}).superRefine((data, ctx) => {
+    if (data.category !== 'Tools') {
+        if (!data.mfgDate) {
+            ctx.addIssue({
+                code: z.ZodIssueCode.custom,
+                path: ['mfgDate'],
+                message: 'Manufacturing date is required for this category.',
+            });
+        }
+        if (!data.expiryDate) {
+            ctx.addIssue({
+                code: z.ZodIssueCode.custom,
+                path: ['expiryDate'],
+                message: 'Expiry date is required for this category.',
+            });
+        }
+    }
 });
+
 
 export type ProductFormData = z.infer<typeof productSchema>;
 
@@ -46,6 +66,8 @@ export function ProductForm({ product, onSubmit, onCancel, onOpenCamera, photoUr
       manufacturer: product?.manufacturer || '',
       cost: product?.cost || 0,
       photoUrls: product?.photoUrls || [],
+      mfgDate: product?.mfgDate || '',
+      expiryDate: product?.expiryDate || '',
     },
   });
 
@@ -170,6 +192,35 @@ export function ProductForm({ product, onSubmit, onCancel, onOpenCamera, photoUr
             </FormItem>
           )}
         />
+        
+        <div className="grid grid-cols-2 gap-4">
+            <FormField
+                control={form.control}
+                name="mfgDate"
+                render={({ field }) => (
+                    <FormItem>
+                        <FormLabel>Manufacturing Date</FormLabel>
+                        <FormControl>
+                           <Input type="date" {...field} />
+                        </FormControl>
+                        <FormMessage />
+                    </FormItem>
+                )}
+            />
+            <FormField
+                control={form.control}
+                name="expiryDate"
+                render={({ field }) => (
+                    <FormItem>
+                        <FormLabel>Expiry Date</FormLabel>
+                        <FormControl>
+                           <Input type="date" {...field} />
+                        </FormControl>
+                        <FormMessage />
+                    </FormItem>
+                )}
+            />
+        </div>
         
         <FormField
           control={form.control}
