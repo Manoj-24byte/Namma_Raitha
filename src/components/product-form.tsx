@@ -11,6 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { useToast } from '@/hooks/use-toast';
 import type { VendorProduct } from '@/lib/types';
 import { Loader2 } from 'lucide-react';
+import { DialogFooter } from './ui/dialog';
 
 const productSchema = z.object({
   productName: z.string().min(1, "Product name is required"),
