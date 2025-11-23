@@ -6,9 +6,9 @@ import { useEffect, useState, useMemo } from "react";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "./ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "./ui/table";
 import { Badge } from "./ui/badge";
-import { deleteUserAction, getUsersAction } from "@/app/actions";
-import { type User } from "@/lib/users-db";
-import { Loader2, Users, Building, Wheat, Eye, Trash2, User as UserIcon } from "lucide-react";
+import { deleteUserAction, getUsersAction, approveSellerAction, rejectSellerAction } from "@/app/actions";
+import { type User, fetchAllSellers, Seller } from "@/lib/users-db";
+import { Loader2, Users, Building, Wheat, Eye, Trash2, User as UserIcon, CheckCircle, XCircle } from "lucide-react";
 import { Button } from "./ui/button";
 import { ArrowUpDown } from "lucide-react";
 import {
@@ -19,13 +19,149 @@ import {
     SortingState,
     useReactTable,
 } from "@tanstack/react-table";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 import { Contract, fetchContractsForUser } from "@/lib/contracts-db";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "./ui/alert-dialog";
 import { useToast } from "@/hooks/use-toast";
 import { useLanguage } from "@/context/language-context";
+import { Input } from "./ui/input";
 
 type UserData = User & { displayName: string };
+
+
+function SellerVerificationTable() {
+    const [sellers, setSellers] = useState<Seller[]>([]);
+    const [isLoading, setIsLoading] = useState(true);
+    const [actioningSellerId, setActioningSellerId] = useState<string | null>(null);
+    const [rejectionReason, setRejectionReason] = useState('');
+    const [sellerToReject, setSellerToReject] = useState<Seller | null>(null);
+
+    const { toast } = useToast();
+
+    const loadSellers = async () => {
+        setIsLoading(true);
+        try {
+            const allSellers = await fetchAllSellers();
+            setSellers(allSellers.filter(s => s.status === 'pending'));
+        } catch (e) {
+            toast({ variant: 'destructive', title: "Error", description: "Failed to load sellers for verification."})
+        }
+        setIsLoading(false);
+    };
+
+    useEffect(() => {
+        loadSellers();
+    }, []);
+
+    const handleApprove = async (sellerId: string) => {
+        setActioningSellerId(sellerId);
+        const result = await approveSellerAction(sellerId);
+        if (result.success) {
+            toast({ title: 'Seller Approved', description: 'The seller can now log in to their dashboard.' });
+            await loadSellers(); // Refresh list
+        } else {
+            toast({ variant: 'destructive', title: 'Approval Failed', description: result.error });
+        }
+        setActioningSellerId(null);
+    };
+
+    const handleReject = async () => {
+        if (!sellerToReject || !rejectionReason) return;
+        setActioningSellerId(sellerToReject.id);
+        const result = await rejectSellerAction(sellerToReject.id, rejectionReason);
+        if (result.success) {
+            toast({ title: 'Seller Rejected', description: 'The seller has been notified.' });
+            setSellerToReject(null);
+            setRejectionReason('');
+            await loadSellers(); // Refresh list
+        } else {
+            toast({ variant: 'destructive', title: 'Rejection Failed', description: result.error });
+        }
+        setActioningSellerId(null);
+    }
+    
+    if (isLoading) {
+        return <div className="flex justify-center p-4"><Loader2 className="h-6 w-6 animate-spin" /></div>
+    }
+
+    if (sellers.length === 0) {
+        return (
+            <Card>
+                <CardHeader>
+                    <CardTitle>Seller Verification</CardTitle>
+                </CardHeader>
+                <CardContent>
+                    <p className="text-muted-foreground text-center py-4">No pending seller registrations.</p>
+                </CardContent>
+            </Card>
+        )
+    }
+
+    return (
+        <Card className="border-amber-500">
+            <CardHeader>
+                <CardTitle>Seller Verification Queue</CardTitle>
+                <CardDescription>Review and approve new seller registrations.</CardDescription>
+            </CardHeader>
+            <CardContent>
+                 <Table>
+                    <TableHeader>
+                        <TableRow>
+                            <TableHead>Business Name</TableHead>
+                            <TableHead>Contact</TableHead>
+                            <TableHead>License</TableHead>
+                            <TableHead className="text-right">Actions</TableHead>
+                        </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                        {sellers.map(seller => (
+                            <TableRow key={seller.id}>
+                                <TableCell className="font-medium">{seller.businessName}</TableCell>
+                                <TableCell>{seller.email}<br/>{seller.phone}</TableCell>
+                                <TableCell>
+                                    <Button asChild variant="link" className="p-0 h-auto">
+                                        <a href={seller.licenseUrl} target="_blank" rel="noopener noreferrer">View License</a>
+                                    </Button>
+                                </TableCell>
+                                <TableCell className="text-right">
+                                    {actioningSellerId === seller.id ? <Loader2 className="h-4 w-4 animate-spin ml-auto" /> : (
+                                        <div className="flex gap-2 justify-end">
+                                            <Button size="sm" variant="outline" className="text-red-600 hover:text-red-700" onClick={() => setSellerToReject(seller)}>
+                                                <XCircle className="mr-2 h-4 w-4" /> Reject
+                                            </Button>
+                                            <Button size="sm" onClick={() => handleApprove(seller.id)}>
+                                                <CheckCircle className="mr-2 h-4 w-4" /> Approve
+                                            </Button>
+                                        </div>
+                                    )}
+                                </TableCell>
+                            </TableRow>
+                        ))}
+                    </TableBody>
+                </Table>
+            </CardContent>
+             <Dialog open={!!sellerToReject} onOpenChange={() => setSellerToReject(null)}>
+                <DialogContent>
+                    <DialogHeader>
+                        <DialogTitle>Reject Seller: {sellerToReject?.businessName}</DialogTitle>
+                        <DialogDescription>Please provide a reason for rejection. This will be shown to the seller.</DialogDescription>
+                    </DialogHeader>
+                    <div className="py-4">
+                        <Input 
+                            value={rejectionReason}
+                            onChange={(e) => setRejectionReason(e.target.value)}
+                            placeholder="e.g., License is expired or invalid."
+                        />
+                    </div>
+                    <DialogFooter>
+                        <Button variant="ghost" onClick={() => setSellerToReject(null)}>Cancel</Button>
+                        <Button variant="destructive" onClick={handleReject} disabled={!rejectionReason}>Confirm Rejection</Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
+        </Card>
+    )
+}
 
 export function AdminDashboard() {
   const [farmers, setFarmers] = useState<UserData[]>([]);
@@ -250,6 +386,9 @@ export function AdminDashboard() {
 
   return (
     <div className="p-4 md:p-8 space-y-8">
+        
+      <SellerVerificationTable />
+
       <Card>
         <CardHeader>
           <div className="flex items-center gap-4">

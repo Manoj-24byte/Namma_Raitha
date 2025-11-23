@@ -8,10 +8,35 @@ export interface User {
     [key: string]: any;
 }
 
+export interface Seller {
+    id: string;
+    role: 'seller';
+    businessName: string;
+    email: string;
+    phone: string;
+    licenseNumber: string;
+    licenseUrl: string;
+    status: 'pending' | 'approved' | 'rejected' | 'needs_correction' | 'banned';
+    verificationAttempts: number;
+    rejectionReason?: string;
+}
+
+
 const usersCollection = collection(firestore, 'users');
 const sellersCollection = collection(firestore, 'sellers');
 
 // --- Functions that can run on client or server ---
+
+export const fetchAllSellers = async (): Promise<Seller[]> => {
+    try {
+        const sellerSnapshot = await getDocs(sellersCollection);
+        return sellerSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Seller));
+    } catch (error) {
+        console.error("Error fetching sellers from Firestore:", error);
+        return [];
+    }
+}
+
 
 export const fetchAllUsers = async (): Promise<User[]> => {
     try {
