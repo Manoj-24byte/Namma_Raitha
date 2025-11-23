@@ -1,12 +1,12 @@
 
 'use client';
 
-import React, { createContext, useContext, useState, useEffect, useCallback, ReactNode } from 'react';
+import * as React from 'react';
 import { useRouter } from 'next/navigation';
 
 interface User {
   id: string;
-  role: 'farmer' | 'company' | 'admin';
+  role: 'farmer' | 'company' | 'admin' | 'seller';
   [key: string]: any;
 }
 
@@ -19,22 +19,22 @@ interface AuthContextType {
   updateUser: (newUserData: Partial<User>) => void;
 }
 
-const AuthContext = createContext<AuthContextType | undefined>(undefined);
+const AuthContext = React.createContext<AuthContextType | undefined>(undefined);
 
 export function useAuth() {
-  const context = useContext(AuthContext);
+  const context = React.useContext(AuthContext);
   if (!context) {
     throw new Error('useAuth must be used within an AuthProvider');
   }
   return context;
 }
 
-export function AuthProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<User | null>(null);
-  const [loading, setLoading] = useState(true);
+export function AuthProvider({ children }: { children: React.ReactNode }) {
+  const [user, setUser] = React.useState<User | null>(null);
+  const [loading, setLoading] = React.useState(true);
   const router = useRouter();
 
-  useEffect(() => {
+  React.useEffect(() => {
     try {
       const storedUser = localStorage.getItem('loggedInUser');
       if (storedUser) {
@@ -48,18 +48,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  const login = useCallback((userData: User) => {
+  const login = React.useCallback((userData: User) => {
     localStorage.setItem('loggedInUser', JSON.stringify(userData));
     setUser(userData);
   }, []);
   
-  const adminLogin = useCallback(() => {
+  const adminLogin = React.useCallback(() => {
     const adminUser: User = { id: 'admin-user', role: 'admin', name: 'Admin' };
     localStorage.setItem('loggedInUser', JSON.stringify(adminUser));
     setUser(adminUser);
   }, []);
 
-  const logout = useCallback(() => {
+  const logout = React.useCallback(() => {
     const role = user?.role;
     localStorage.removeItem('loggedInUser');
     setUser(null);
@@ -76,7 +76,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   }, [user, router]);
 
-  const updateUser = useCallback((newUserData: Partial<User>) => {
+  const updateUser = React.useCallback((newUserData: Partial<User>) => {
     setUser(prevUser => {
         if (!prevUser) return null;
         const updatedUser = { ...prevUser, ...newUserData };
