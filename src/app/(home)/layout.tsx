@@ -41,6 +41,7 @@ export default function HomeLayout({
   children: React.ReactNode;
 }>) {
     return (
+      <AIAssistantProvider>
         <SidebarProvider>
           <CartSheet>
               <div className="flex min-h-screen flex-col">
@@ -55,11 +56,10 @@ export default function HomeLayout({
                           </main>
                       </SidebarInset>
                   </div>
-                  <AIAssistantProvider>
-                    <AIAssistantContainer />
-                  </AIAssistantProvider>
+                  <AIAssistantContainer />
               </div>
           </CartSheet>
         </SidebarProvider>
+      </AIAssistantProvider>
     );
 }
