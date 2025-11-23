@@ -20,7 +20,7 @@ const productSchema = z.object({
   cost: z.coerce.number().min(0, "Cost must be a positive number"),
   mfgDate: z.string().refine(val => !isNaN(Date.parse(val)), { message: "Invalid date" }),
   expiryDate: z.string().refine(val => !isNaN(Date.parse(val)), { message: "Invalid date" }),
-  photoUrl: z.string().url().optional().or(z.literal('')),
+  photoUrl: z.string().url({ message: "Please enter a valid URL for the product photo." }).min(1, "Photo URL is required."),
 });
 
 type ProductFormData = z.infer<typeof productSchema>;
@@ -147,7 +147,7 @@ export function ProductForm({ product, onSubmit, onCancel }: ProductFormProps) {
           name="photoUrl"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>Photo URL (Optional)</FormLabel>
+              <FormLabel>Photo URL</FormLabel>
               <FormControl>
                 <Input {...field} placeholder="https://example.com/image.png" />
               </FormControl>
