@@ -5,8 +5,8 @@ import { ProtectedRoute } from '@/components/protected-route';
 import { Card, CardHeader, CardTitle, CardContent, CardDescription } from '@/components/ui/card';
 import { useAuth } from '@/context/auth-context';
 import { Button } from '@/components/ui/button';
-import { PlusCircle, MoreVertical, Pencil, Trash2, Loader2, Image as ImageIcon } from 'lucide-react';
-import { useEffect, useState, useMemo } from 'react';
+import { PlusCircle, MoreVertical, Pencil, Trash2, Loader2, Image as ImageIcon, Camera, MapPin, XIcon } from 'lucide-react';
+import { useEffect, useState, useMemo, useRef } from 'react';
 import type { VendorProduct } from '@/lib/types';
 import { getVendorProductsAction, addVendorProductAction, updateVendorProductAction, deleteVendorProductAction } from '@/app/actions';
 import { useToast } from '@/hooks/use-toast';
@@ -16,6 +16,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { ProductForm } from '@/components/product-form';
 import Image from 'next/image';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 
 function SellerDashboardClient() {
     const { user } = useAuth();
@@ -24,8 +25,18 @@ function SellerDashboardClient() {
     const [isLoading, setIsLoading] = useState(true);
     const [isFormOpen, setIsFormOpen] = useState(false);
     const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
+    const [isCameraDialogOpen, setIsCameraDialogOpen] = useState(false);
+
     const [productToEdit, setProductToEdit] = useState<VendorProduct | null>(null);
     const [productToDelete, setProductToDelete] = useState<VendorProduct | null>(null);
+
+    // Camera and GPS state
+    const videoRef = useRef<HTMLVideoElement>(null);
+    const canvasRef = useRef<HTMLCanvasElement>(null);
+    const [hasCameraPermission, setHasCameraPermission] = useState<boolean | null>(null);
+    const [gpsPosition, setGpsPosition] = useState<GeolocationPosition | null>(null);
+    const [gpsError, setGpsError] = useState<string | null>(null);
+    const [locationName, setLocationName] = useState<string | null>('Acquiring GPS...');
 
     const T = useMemo(() => ({
         title: "Seller Dashboard",
@@ -54,8 +65,70 @@ function SellerDashboardClient() {
     useEffect(() => {
         loadProducts();
     }, [user]);
+    
+    const reverseGeocode = async (lat: number, lon: number) => {
+        try {
+            const response = await fetch(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lon}&localityLanguage=en`);
+            const data = await response.json();
+            if (data && (data.locality || data.city)) {
+                const locationParts = [ data.locality, data.city, data.principalSubdivision, data.countryName ].filter(Boolean);
+                setLocationName(locationParts.join(', '));
+            } else {
+                setLocationName('Place name not found');
+            }
+        } catch (e) {
+            console.error('Reverse geocoding failed', e);
+            setLocationName('Place name lookup failed');
+        }
+    };
 
-    const handleFormSubmit = async (values: Omit<VendorProduct, 'productId' | 'sellerId'>) => {
+    useEffect(() => {
+        if (isCameraDialogOpen) {
+            const getCameraPermission = async () => {
+                try {
+                    const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+                    setHasCameraPermission(true);
+                    if (videoRef.current) videoRef.current.srcObject = stream;
+                } catch (error) {
+                    console.error('Error accessing camera:', error);
+                    setHasCameraPermission(false);
+                    toast({ variant: 'destructive', title: 'Camera Access Denied', description: 'Please enable camera permissions in your browser settings.' });
+                }
+            };
+            getCameraPermission();
+
+            const getGpsPosition = () => {
+                setLocationName('Acquiring GPS...');
+                setGpsError(null);
+                setGpsPosition(null);
+                if (navigator.geolocation) {
+                    navigator.geolocation.getCurrentPosition(
+                        (position) => {
+                            setGpsPosition(position);
+                            reverseGeocode(position.coords.latitude, position.coords.longitude);
+                            setGpsError(null);
+                        },
+                        (error) => {
+                            setGpsError(`GPS Error: ${error.message}. Please ensure location services are enabled.`);
+                            setLocationName(null);
+                        },
+                        { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+                    );
+                } else {
+                    setGpsError('Geolocation is not supported by this browser.');
+                }
+            };
+            getGpsPosition();
+        } else {
+             if (videoRef.current && videoRef.current.srcObject) {
+                const stream = videoRef.current.srcObject as MediaStream;
+                stream.getTracks().forEach(track => track.stop());
+                videoRef.current.srcObject = null;
+            }
+        }
+    }, [isCameraDialogOpen, toast]);
+
+    const handleFormSubmit = async (values: Omit<VendorProduct, 'productId' | 'sellerId'> & { photoDataUri?: string }) => {
         if (!user) return;
         
         const action = productToEdit 
@@ -184,6 +257,7 @@ function SellerDashboardClient() {
                         product={productToEdit}
                         onSubmit={handleFormSubmit}
                         onCancel={() => setIsFormOpen(false)}
+                        onOpenCamera={() => setIsCameraDialogOpen(true)}
                     />
                 </DialogContent>
             </Dialog>
@@ -200,6 +274,60 @@ function SellerDashboardClient() {
                     </AlertDialogFooter>
                 </AlertDialogContent>
             </AlertDialog>
+
+            <Dialog open={isCameraDialogOpen} onOpenChange={setIsCameraDialogOpen}>
+                <DialogContent>
+                     <DialogHeader>
+                        <DialogTitle>Capture Live Photo</DialogTitle>
+                        <DialogDescription>Point your camera at the product and press capture.</DialogDescription>
+                    </DialogHeader>
+                    <div className="relative my-4">
+                        <video ref={videoRef} className="w-full aspect-video rounded-md bg-muted" autoPlay muted playsInline />
+                        <canvas ref={canvasRef} className="hidden" />
+                         {hasCameraPermission === false && (
+                            <div className="absolute inset-0 flex items-center justify-center bg-black/50 rounded-md">
+                                <Alert variant="destructive" className="max-w-sm">
+                                    <AlertTitle>Camera Access Denied</AlertTitle>
+                                    <AlertDescription>Please allow camera access in your browser settings.</AlertDescription>
+                                </Alert>
+                            </div>
+                        )}
+                         <div className="absolute bottom-2 left-2 right-2">
+                            {gpsError && (
+                                 <Alert variant="destructive">
+                                    <MapPin className="h-4 w-4" />
+                                    <AlertTitle>GPS Error</AlertTitle>
+                                    <AlertDescription>{gpsError}</AlertDescription>
+                                </Alert>
+                            )}
+                        </div>
+                    </div>
+                     <DialogFooter>
+                        <Button variant="ghost" onClick={() => setIsCameraDialogOpen(false)}>Cancel</Button>
+                        <Button
+                            onClick={() => {
+                                if (videoRef.current && canvasRef.current && hasCameraPermission) {
+                                    const video = videoRef.current;
+                                    const canvas = canvasRef.current;
+                                    canvas.width = video.videoWidth;
+                                    canvas.height = video.videoHeight;
+                                    canvas.getContext('2d')?.drawImage(video, 0, 0, canvas.width, canvas.height);
+                                    const dataUri = canvas.toDataURL('image/jpeg');
+                                    // This is a bit of a hack, assumes the form is still mounted
+                                    // A better solution would use a shared state manager (e.g., zustand or context)
+                                    document.dispatchEvent(new CustomEvent('photo-captured', { detail: dataUri }));
+                                    setIsCameraDialogOpen(false);
+                                }
+                            }}
+                            disabled={!hasCameraPermission || !!gpsError}
+                        >
+                            <Camera className="mr-2 h-4 w-4" />
+                            Capture
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
+
         </div>
     );
 }
@@ -211,3 +339,5 @@ export default function SellerDashboardPage() {
         </ProtectedRoute>
     );
 }
+
+    

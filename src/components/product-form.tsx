@@ -1,6 +1,7 @@
 
 'use client';
 
+import React, { useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -10,8 +11,9 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
 import type { VendorProduct } from '@/lib/types';
-import { Loader2 } from 'lucide-react';
+import { Loader2, Camera, XIcon } from 'lucide-react';
 import { DialogFooter } from './ui/dialog';
+import Image from 'next/image';
 
 const productSchema = z.object({
   productName: z.string().min(1, "Product name is required"),
@@ -20,7 +22,7 @@ const productSchema = z.object({
   cost: z.coerce.number().min(0, "Cost must be a positive number"),
   mfgDate: z.string().refine(val => !isNaN(Date.parse(val)), { message: "Invalid date" }),
   expiryDate: z.string().refine(val => !isNaN(Date.parse(val)), { message: "Invalid date" }),
-  photoUrl: z.string().url({ message: "Please enter a valid URL for the product photo." }).min(1, "Photo URL is required."),
+  photoUrl: z.string().min(1, "A live photo is required."),
 });
 
 type ProductFormData = z.infer<typeof productSchema>;
@@ -29,9 +31,10 @@ interface ProductFormProps {
   product?: VendorProduct | null;
   onSubmit: (values: ProductFormData) => Promise<void>;
   onCancel: () => void;
+  onOpenCamera: () => void;
 }
 
-export function ProductForm({ product, onSubmit, onCancel }: ProductFormProps) {
+export function ProductForm({ product, onSubmit, onCancel, onOpenCamera }: ProductFormProps) {
   const form = useForm<ProductFormData>({
     resolver: zodResolver(productSchema),
     defaultValues: {
@@ -45,7 +48,21 @@ export function ProductForm({ product, onSubmit, onCancel }: ProductFormProps) {
     },
   });
 
-  const { formState } = form;
+  const { formState, setValue, watch } = form;
+  const photoUrl = watch('photoUrl');
+
+  useEffect(() => {
+    const handlePhotoCaptured = (event: Event) => {
+        const customEvent = event as CustomEvent<string>;
+        setValue('photoUrl', customEvent.detail, { shouldValidate: true });
+    };
+
+    document.addEventListener('photo-captured', handlePhotoCaptured);
+    return () => {
+        document.removeEventListener('photo-captured', handlePhotoCaptured);
+    };
+  }, [setValue]);
+
 
   return (
     <Form {...form}>
@@ -142,15 +159,26 @@ export function ProductForm({ product, onSubmit, onCancel }: ProductFormProps) {
               )}
             />
         </div>
-         <FormField
+        <FormField
           control={form.control}
           name="photoUrl"
           render={({ field }) => (
-            <FormItem>
-              <FormLabel>Photo URL</FormLabel>
-              <FormControl>
-                <Input {...field} placeholder="https://example.com/image.png" />
-              </FormControl>
+             <FormItem>
+              <FormLabel>Product Photo</FormLabel>
+               <FormControl>
+                  <Button type="button" variant="outline" className="w-full" onClick={onOpenCamera}>
+                    <Camera className="mr-2 h-4 w-4" />
+                    Capture Live Photo
+                </Button>
+               </FormControl>
+              {photoUrl && (
+                <div className="relative h-24 w-24 border p-1 rounded-md">
+                    <Image src={photoUrl} alt="Product preview" fill className="rounded-md object-cover" />
+                     <Button variant="destructive" size="icon" className="absolute -top-2 -right-2 h-6 w-6 rounded-full" onClick={() => setValue('photoUrl', '', { shouldValidate: true })}>
+                        <XIcon className="h-4 w-4" />
+                    </Button>
+                </div>
+              )}
               <FormMessage />
             </FormItem>
           )}
@@ -169,3 +197,5 @@ export function ProductForm({ product, onSubmit, onCancel }: ProductFormProps) {
     </Form>
   );
 }
+
+    
