@@ -1,4 +1,3 @@
-
 'use client';
 
 import { ProtectedRoute } from '@/components/protected-route';
@@ -17,6 +16,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { ProductForm, type ProductFormData } from '@/components/product-form';
 import Image from 'next/image';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { ScrollArea } from '@/components/ui/scroll-area';
 
 function SellerDashboardClient() {
     const { user } = useAuth();
@@ -232,14 +232,18 @@ function SellerDashboardClient() {
                     <DialogHeader>
                         <DialogTitle>{productToEdit ? 'Edit Product' : 'Add New Product'}</DialogTitle>
                     </DialogHeader>
-                    <ProductForm
-                        product={productToEdit}
-                        onSubmit={handleFormSubmit}
-                        onCancel={() => setIsFormOpen(false)}
-                        onOpenCamera={() => setIsCameraDialogOpen(true)}
-                        photoUrls={photoUrls}
-                        setPhotoUrls={setPhotoUrls}
-                    />
+                    <ScrollArea className="max-h-[70vh] -mx-6">
+                        <div className="px-6">
+                            <ProductForm
+                                product={productToEdit}
+                                onSubmit={handleFormSubmit}
+                                onCancel={() => setIsFormOpen(false)}
+                                onOpenCamera={() => setIsCameraDialogOpen(true)}
+                                photoUrls={photoUrls}
+                                setPhotoUrls={setPhotoUrls}
+                            />
+                        </div>
+                    </ScrollArea>
                 </DialogContent>
             </Dialog>
 
