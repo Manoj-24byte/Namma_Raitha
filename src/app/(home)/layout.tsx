@@ -1,3 +1,4 @@
+
 'use client';
 
 import { Sidebar, SidebarProvider, SidebarInset } from '@/components/ui/sidebar';
@@ -13,13 +14,32 @@ const AIAssistantWidget = dynamic(() =>
   import('@/components/ai-assistant-widget').then((mod) => mod.AIAssistantWidget)
 );
 
-function HomeLayoutContent({
+function AIAssistantContainer() {
+    const { isOpen, setOpen } = useAIAssistant();
+
+    return (
+        <div className="fixed bottom-6 right-6 z-50 flex flex-col gap-4">
+            {!isOpen && (
+                <Button
+                    size="lg"
+                    className="rounded-full h-16 w-16 shadow-lg"
+                    onClick={() => setOpen(true)}
+                >
+                    <Bot className="h-8 w-8" />
+                    <span className="sr-only">AI Assistant</span>
+                </Button>
+            )}
+            {isOpen && <AIAssistantWidget />}
+        </div>
+    );
+}
+
+
+export default function HomeLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-    const { isOpen, setOpen } = useAIAssistant();
-
     return (
         <SidebarProvider>
           <CartSheet>
@@ -35,36 +55,11 @@ function HomeLayoutContent({
                           </main>
                       </SidebarInset>
                   </div>
-                  <div className="fixed bottom-6 right-6 z-50 flex flex-col gap-4">
-                    {!isOpen && (
-                         <Button
-                            size="lg"
-                            className="rounded-full h-16 w-16 shadow-lg"
-                            onClick={() => setOpen(true)}
-                        >
-                            <Bot className="h-8 w-8" />
-                            <span className="sr-only">AI Assistant</span>
-                        </Button>
-                    )}
-                    {isOpen && <AIAssistantWidget />}
-                  </div>
+                  <AIAssistantProvider>
+                    <AIAssistantContainer />
+                  </AIAssistantProvider>
               </div>
           </CartSheet>
         </SidebarProvider>
     );
-}
-
-
-export default function HomeLayout({
-  children,
-}: Readonly<{
-  children: React.ReactNode;
-}>) {
-  return (
-    <AIAssistantProvider>
-      <HomeLayoutContent>
-        {children}
-      </HomeLayoutContent>
-    </AIAssistantProvider>
-  );
 }
