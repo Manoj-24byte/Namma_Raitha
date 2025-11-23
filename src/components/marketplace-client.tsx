@@ -410,7 +410,7 @@ export function MarketplaceClient() {
       </Card>
   )
 
-  const renderCompanyView = () => (
+  const renderCompanyOrSellerView = () => (
     <div className="space-y-6">
         <div>
             <h1 className="text-3xl font-bold">{T.title}</h1>
@@ -628,7 +628,7 @@ export function MarketplaceClient() {
 
   return (
     <div className="space-y-6">
-        {user?.role === 'farmer' ? renderFarmerView() : renderCompanyView()}
+        {user?.role === 'farmer' ? renderFarmerView() : renderCompanyOrSellerView()}
       
         <Dialog open={isContactDialogOpen} onOpenChange={setIsContactDialogOpen}>
             <DialogContent>
