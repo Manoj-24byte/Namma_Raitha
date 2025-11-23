@@ -1,7 +1,6 @@
 
 'use server';
 
-import { admin } from '@/lib/firebase-admin'; // Ensure admin app is initialized
 import { generateRemedies, type GenerateRemediesInput as GenRemediesInput } from '@/ai/flows/generate-remedies';
 import { diagnoseTextQuery, type DiagnoseTextQueryOutput as GenTextQueryOutput } from '@/ai/flows/diagnose-text-query';
 import { translateText, type TranslateTextInput } from '@/ai/flows/translate-text';
@@ -11,8 +10,8 @@ import { diagnoseImage, type DiagnoseImageInput as GenImageInput } from '@/ai/fl
 import { summarizeHistory } from '@/ai/flows/summarize-history';
 import { fetchGuidelines, type Guideline } from '@/lib/guidelines-db';
 import { createContract, type Contract, updateContractStatus, addFarmerUpdate, FarmerUpdate, addCompanyGuideline, CompanyGuideline, deleteContract, acceptContract, getContract } from '@/lib/contracts-db';
-import { fetchAllUsers, type User, updateUserInDb, deleteUserFromDb } from '@/lib/users-db';
-import { Timestamp, doc, setDoc, writeBatch, collection, addDoc, getDoc } from 'firebase/firestore';
+import { fetchAllUsers, type User, updateUserInDb, deleteUserFromDb, findUserById } from '@/lib/users-db';
+import { Timestamp, doc, setDoc, writeBatch, collection, addDoc, getDoc, updateDoc } from 'firebase/firestore';
 import { firestore } from '@/lib/firebase';
 import { getPosts, addPostToDb, ForumPost, getPost, getCommentsForPost, addCommentToDb, ForumComment, togglePostLike, updatePost, deletePost } from '@/lib/forum-db';
 import { Listing, deleteListingFromDb, updateListingInDb } from '@/lib/listings-db';
@@ -22,13 +21,13 @@ import { createNotification, getNotificationsForUser, markNotificationsAsRead, t
 
 /**
  * SERVER-ONLY function to find a user by ID.
- * This uses the admin SDK and can be called from Server Actions.
+ * This is now less critical without the admin SDK but can still be useful.
  */
 const findUserByIdOnServer = async (id: string): Promise<any | null> => {
     try {
-        const userDocRef = admin.firestore().collection('users').doc(id);
-        const userDoc = await userDocRef.get();
-        if (userDoc.exists) {
+        const userDocRef = doc(firestore, 'users', id);
+        const userDoc = await getDoc(userDocRef);
+        if (userDoc.exists()) {
             return { id: userDoc.id, ...userDoc.data() };
         }
         return null;
@@ -391,7 +390,7 @@ export async function addFarmerUpdateAction(
     // After successfully adding an update, notify the company
     const contract = await getContract(contractId);
     if (contract && contract.farmerId) {
-      const farmer = await findUserByIdOnServer(contract.farmerId);
+      const farmer = await findUserById(contract.farmerId);
       if (farmer) {
         await createNotification({
           userId: contract.companyId,
@@ -621,8 +620,7 @@ export async function markNotificationsReadAction(userId: string): Promise<{ suc
 // Admin actions for seller approval
 export async function approveSellerAction(sellerId: string): Promise<{ success: boolean, error?: string }> {
     try {
-        await admin.auth().setCustomUserClaims(sellerId, { role: 'seller', status: 'approved' });
-        await admin.firestore().collection('sellers').doc(sellerId).update({
+        await updateDoc(doc(firestore, 'sellers', sellerId), {
             status: 'approved',
             rejectionReason: null
         });
@@ -634,9 +632,9 @@ export async function approveSellerAction(sellerId: string): Promise<{ success: 
 
 export async function rejectSellerAction(sellerId: string, reason: string): Promise<{ success: boolean, error?: string }> {
     try {
-        const sellerRef = admin.firestore().collection('sellers').doc(sellerId);
-        const sellerDoc = await sellerRef.get();
-        if (!sellerDoc.exists) {
+        const sellerRef = doc(firestore, 'sellers', sellerId);
+        const sellerDoc = await getDoc(sellerRef);
+        if (!sellerDoc.exists()) {
             return { success: false, error: "Seller not found." };
         }
 
@@ -648,13 +646,11 @@ export async function rejectSellerAction(sellerId: string, reason: string): Prom
             newStatus = 'banned';
         }
 
-        await sellerRef.update({
+        await updateDoc(sellerRef, {
             status: newStatus,
             verificationAttempts: newAttempts,
             rejectionReason: reason,
         });
-
-        await admin.auth().setCustomUserClaims(sellerId, { role: 'seller', status: newStatus });
 
         return { success: true };
     } catch (error: any) {
