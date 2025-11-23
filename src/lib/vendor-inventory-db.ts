@@ -6,12 +6,15 @@ import type { VendorProduct } from './types';
 const inventoryCollection = collection(firestore, 'vendor_inventory');
 
 export const getVendorProducts = async (sellerId: string): Promise<VendorProduct[]> => {
-    const q = query(inventoryCollection, where('sellerId', '==', sellerId), orderBy('productName', 'asc'));
+    const q = query(inventoryCollection, where('sellerId', '==', sellerId));
     const snapshot = await getDocs(q);
     if (snapshot.empty) {
         return [];
     }
-    return snapshot.docs.map(doc => ({ ...doc.data(), productId: doc.id }) as VendorProduct);
+    const products = snapshot.docs.map(doc => ({ ...doc.data(), productId: doc.id }) as VendorProduct);
+    // Sort products by name on the client-side to avoid composite index requirement
+    products.sort((a, b) => a.productName.localeCompare(b.productName));
+    return products;
 };
 
 export const addVendorProduct = async (productData: Omit<VendorProduct, 'productId'>): Promise<VendorProduct> => {
