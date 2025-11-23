@@ -42,8 +42,10 @@ service cloud.firestore {
 
     // Vendor Inventory collection
     match /vendor_inventory/{productId} {
-      // Any signed-in user can browse products
-      allow read: if isSignedIn();
+      // Allow any signed-in user to GET a single product if they know the ID
+      allow get: if isSignedIn();
+      // Allow an approved seller to LIST products where they are the sellerId
+      allow list: if isApprovedSeller() && request.query.where.sellerId == request.auth.uid;
       // Only an approved seller can add, update, or delete their own products
       allow write: if isApprovedSeller() && resource.data.sellerId == request.auth.uid;
     }
