@@ -1,4 +1,3 @@
-
 'use client';
 
 import { ProtectedRoute } from '@/components/protected-route';
@@ -88,11 +87,13 @@ function SellerDashboardClient() {
                 try {
                     const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
                     setHasCameraPermission(true);
-                    if (videoRef.current) videoRef.current.srcObject = stream;
+                    if (videoRef.current) {
+                        videoRef.current.srcObject = stream;
+                    }
                 } catch (error) {
                     console.error('Error accessing camera:', error);
                     setHasCameraPermission(false);
-                    toast({ variant: 'destructive', title: 'Camera Access Denied', description: 'Please enable camera permissions in your browser settings.' });
+                    // The toast is now replaced by the inline Alert component
                 }
             };
             getCameraPermission();
@@ -285,10 +286,10 @@ function SellerDashboardClient() {
                         <video ref={videoRef} className="w-full aspect-video rounded-md bg-muted" autoPlay muted playsInline />
                         <canvas ref={canvasRef} className="hidden" />
                          {hasCameraPermission === false && (
-                            <div className="absolute inset-0 flex items-center justify-center bg-black/50 rounded-md">
+                            <div className="absolute inset-0 flex items-center justify-center bg-black/50 rounded-md p-4">
                                 <Alert variant="destructive" className="max-w-sm">
                                     <AlertTitle>Camera Access Denied</AlertTitle>
-                                    <AlertDescription>Please allow camera access in your browser settings.</AlertDescription>
+                                    <AlertDescription>Please allow camera access in your browser settings to use this feature.</AlertDescription>
                                 </Alert>
                             </div>
                         )}
@@ -339,5 +340,3 @@ export default function SellerDashboardPage() {
         </ProtectedRoute>
     );
 }
-
-    
