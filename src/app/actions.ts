@@ -18,6 +18,7 @@ import { Listing, deleteListingFromDb, updateListingInDb } from '@/lib/listings-
 import { getChatSessionsForUser, getMessagesForSession, createNewChatSession, deleteChatSession } from '@/lib/chat-db';
 import type { ChatSession, ChatMessage } from '@/lib/chat-db';
 import { createNotification, getNotificationsForUser, markNotificationsAsRead, type Notification } from '@/lib/notifications-db';
+import { getVendorProducts, addVendorProduct, updateVendorProduct, deleteVendorProduct, type VendorProduct } from '@/lib/vendor-inventory-db';
 
 /**
  * SERVER-ONLY function to find a user by ID.
@@ -655,5 +656,46 @@ export async function rejectSellerAction(sellerId: string, reason: string): Prom
         return { success: true };
     } catch (error: any) {
          return { success: false, error: error.message };
+    }
+}
+
+// Vendor Inventory Actions
+export async function getVendorProductsAction(sellerId: string): Promise<{ success: boolean; data?: VendorProduct[]; error?: string; }> {
+    try {
+        const result = await getVendorProducts(sellerId);
+        return { success: true, data: serializeTimestamps(result) };
+    } catch (error) {
+        console.error('Error fetching vendor products:', error);
+        return { success: false, error: 'Failed to fetch products.' };
+    }
+}
+
+export async function addVendorProductAction(productData: Omit<VendorProduct, 'productId'>): Promise<{ success: boolean; data?: VendorProduct; error?: string; }> {
+    try {
+        const result = await addVendorProduct(productData);
+        return { success: true, data: serializeTimestamps(result) };
+    } catch (error: any) {
+        console.error('Error adding vendor product:', error);
+        return { success: false, error: error.message || 'Failed to add product.' };
+    }
+}
+
+export async function updateVendorProductAction(productId: string, productData: Partial<Omit<VendorProduct, 'productId' | 'sellerId'>>): Promise<{ success: boolean; data?: VendorProduct; error?: string; }> {
+    try {
+        const result = await updateVendorProduct(productId, productData);
+        return { success: true, data: serializeTimestamps(result) };
+    } catch (error: any) {
+        console.error('Error updating vendor product:', error);
+        return { success: false, error: error.message || 'Failed to update product.' };
+    }
+}
+
+export async function deleteVendorProductAction(productId: string): Promise<{ success: boolean; error?: string; }> {
+    try {
+        await deleteVendorProduct(productId);
+        return { success: true };
+    } catch (error: any) {
+        console.error('Error deleting vendor product:', error);
+        return { success: false, error: error.message || 'Failed to delete product.' };
     }
 }
