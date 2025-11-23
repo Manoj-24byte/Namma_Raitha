@@ -1,10 +1,11 @@
+
 'use client';
 
 import { ProtectedRoute } from '@/components/protected-route';
 import { Card, CardHeader, CardTitle, CardContent, CardDescription } from '@/components/ui/card';
 import { useAuth } from '@/context/auth-context';
 import { Button } from '@/components/ui/button';
-import { PlusCircle, MoreVertical, Pencil, Trash2, Loader2, Image as ImageIcon, Camera, MapPin, XIcon } from 'lucide-react';
+import { PlusCircle, MoreVertical, Pencil, Trash2, Loader2, Image as ImageIcon, Camera, Upload } from 'lucide-react';
 import { useEffect, useState, useMemo, useRef } from 'react';
 import type { VendorProduct } from '@/lib/types';
 import { getVendorProductsAction, addVendorProductAction, updateVendorProductAction, deleteVendorProductAction } from '@/app/actions';
@@ -33,9 +34,6 @@ function SellerDashboardClient() {
     const videoRef = useRef<HTMLVideoElement>(null);
     const canvasRef = useRef<HTMLCanvasElement>(null);
     const [hasCameraPermission, setHasCameraPermission] = useState<boolean | null>(null);
-    const [gpsPosition, setGpsPosition] = useState<GeolocationPosition | null>(null);
-    const [gpsError, setGpsError] = useState<string | null>(null);
-    const [locationName, setLocationName] = useState<string | null>('Acquiring GPS...');
 
     const T = useMemo(() => ({
         title: "Seller Dashboard",
@@ -65,22 +63,6 @@ function SellerDashboardClient() {
         loadProducts();
     }, [user]);
     
-    const reverseGeocode = async (lat: number, lon: number) => {
-        try {
-            const response = await fetch(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lon}&localityLanguage=en`);
-            const data = await response.json();
-            if (data && (data.locality || data.city)) {
-                const locationParts = [ data.locality, data.city, data.principalSubdivision, data.countryName ].filter(Boolean);
-                setLocationName(locationParts.join(', '));
-            } else {
-                setLocationName('Place name not found');
-            }
-        } catch (e) {
-            console.error('Reverse geocoding failed', e);
-            setLocationName('Place name lookup failed');
-        }
-    };
-
     useEffect(() => {
         if (isCameraDialogOpen) {
             const getCameraPermission = async () => {
@@ -97,29 +79,6 @@ function SellerDashboardClient() {
                 }
             };
             getCameraPermission();
-
-            const getGpsPosition = () => {
-                setLocationName('Acquiring GPS...');
-                setGpsError(null);
-                setGpsPosition(null);
-                if (navigator.geolocation) {
-                    navigator.geolocation.getCurrentPosition(
-                        (position) => {
-                            setGpsPosition(position);
-                            reverseGeocode(position.coords.latitude, position.coords.longitude);
-                            setGpsError(null);
-                        },
-                        (error) => {
-                            setGpsError(`GPS Error: ${error.message}. Please ensure location services are enabled.`);
-                            setLocationName(null);
-                        },
-                        { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
-                    );
-                } else {
-                    setGpsError('Geolocation is not supported by this browser.');
-                }
-            };
-            getGpsPosition();
         } else {
              if (videoRef.current && videoRef.current.srcObject) {
                 const stream = videoRef.current.srcObject as MediaStream;
@@ -129,7 +88,7 @@ function SellerDashboardClient() {
         }
     }, [isCameraDialogOpen, toast]);
 
-    const handleFormSubmit = async (values: Omit<VendorProduct, 'productId' | 'sellerId'> & { photoDataUri?: string }) => {
+    const handleFormSubmit = async (values: Omit<VendorProduct, 'productId' | 'sellerId'>) => {
         if (!user) return;
         
         const action = productToEdit 
@@ -210,8 +169,8 @@ function SellerDashboardClient() {
                                     <TableRow key={product.productId}>
                                         <TableCell>
                                             <div className="relative h-12 w-12 rounded-md overflow-hidden bg-muted">
-                                                {product.photoUrl ? (
-                                                    <Image src={product.photoUrl} alt={product.productName} fill className="object-cover" />
+                                                {product.photoUrls && product.photoUrls.length > 0 ? (
+                                                    <Image src={product.photoUrls[0]} alt={product.productName} fill className="object-cover" />
                                                 ) : (
                                                     <div className="flex items-center justify-center h-full"><ImageIcon className="h-6 w-6 text-muted-foreground" /></div>
                                                 )}
@@ -293,15 +252,6 @@ function SellerDashboardClient() {
                                 </Alert>
                             </div>
                         )}
-                         <div className="absolute bottom-2 left-2 right-2">
-                            {gpsError && (
-                                 <Alert variant="destructive">
-                                    <MapPin className="h-4 w-4" />
-                                    <AlertTitle>GPS Error</AlertTitle>
-                                    <AlertDescription>{gpsError}</AlertDescription>
-                                </Alert>
-                            )}
-                        </div>
                     </div>
                      <DialogFooter>
                         <Button variant="ghost" onClick={() => setIsCameraDialogOpen(false)}>Cancel</Button>
@@ -320,7 +270,7 @@ function SellerDashboardClient() {
                                     setIsCameraDialogOpen(false);
                                 }
                             }}
-                            disabled={!hasCameraPermission || !!gpsError}
+                            disabled={!hasCameraPermission}
                         >
                             <Camera className="mr-2 h-4 w-4" />
                             Capture

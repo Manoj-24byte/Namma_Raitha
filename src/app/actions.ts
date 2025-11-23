@@ -699,5 +699,3 @@ export async function deleteVendorProductAction(productId: string): Promise<{ su
         return { success: false, error: error.message || 'Failed to delete product.' };
     }
 }
-
-    

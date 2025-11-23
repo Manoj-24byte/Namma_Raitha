@@ -11,18 +11,20 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
 import type { VendorProduct } from '@/lib/types';
-import { Loader2, Camera, XIcon } from 'lucide-react';
+import { Loader2, Camera, XIcon, Upload } from 'lucide-react';
 import { DialogFooter } from './ui/dialog';
 import Image from 'next/image';
+import { Textarea } from './ui/textarea';
 
 const productSchema = z.object({
   productName: z.string().min(1, "Product name is required"),
+  description: z.string().min(10, "Please provide a more detailed description."),
   category: z.enum(['Fertilizers', 'Pesticides', 'Tools', 'Seeds'], { required_error: 'Category is required' }),
   manufacturer: z.string().min(1, "Manufacturer is required"),
   cost: z.coerce.number().min(0, "Cost must be a positive number"),
   mfgDate: z.string().refine(val => !isNaN(Date.parse(val)), { message: "Invalid date" }),
   expiryDate: z.string().refine(val => !isNaN(Date.parse(val)), { message: "Invalid date" }),
-  photoUrl: z.string().min(1, "A live photo is required."),
+  photoUrls: z.array(z.string()).min(1, "At least one photo is required.").max(5, "You can upload a maximum of 5 photos."),
 });
 
 type ProductFormData = z.infer<typeof productSchema>;
@@ -39,30 +41,74 @@ export function ProductForm({ product, onSubmit, onCancel, onOpenCamera }: Produ
     resolver: zodResolver(productSchema),
     defaultValues: {
       productName: product?.productName || '',
+      description: product?.description || '',
       category: product?.category || 'Fertilizers',
       manufacturer: product?.manufacturer || '',
       cost: product?.cost || 0,
       mfgDate: product?.mfgDate ? new Date(product.mfgDate).toISOString().split('T')[0] : '',
       expiryDate: product?.expiryDate ? new Date(product.expiryDate).toISOString().split('T')[0] : '',
-      photoUrl: product?.photoUrl || '',
+      photoUrls: product?.photoUrls || [],
     },
   });
 
-  const { formState, setValue, watch } = form;
-  const photoUrl = watch('photoUrl');
+  const { formState, setValue, watch, trigger } = form;
+  const photoUrls = watch('photoUrls');
+  const fileInputRef = React.useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     const handlePhotoCaptured = (event: Event) => {
         const customEvent = event as CustomEvent<string>;
-        setValue('photoUrl', customEvent.detail, { shouldValidate: true });
+        const newPhoto = customEvent.detail;
+        const currentPhotos = form.getValues('photoUrls');
+        if (currentPhotos.length < 5) {
+            setValue('photoUrls', [...currentPhotos, newPhoto], { shouldValidate: true });
+        } else {
+            // Optionally, show a toast message here
+        }
     };
 
     document.addEventListener('photo-captured', handlePhotoCaptured);
     return () => {
         document.removeEventListener('photo-captured', handlePhotoCaptured);
     };
-  }, [setValue]);
+  }, [form, setValue]);
 
+  const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const files = event.target.files;
+    if (!files) return;
+
+    const currentPhotos = form.getValues('photoUrls');
+    const remainingSlots = 5 - currentPhotos.length;
+    
+    if (remainingSlots <= 0) {
+        // Optionally, show a toast that max limit is reached
+        return;
+    }
+    
+    const filesToProcess = Array.from(files).slice(0, remainingSlots);
+
+    filesToProcess.forEach(file => {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+            if (typeof e.target?.result === 'string') {
+                const updatedPhotos = [...form.getValues('photoUrls'), e.target.result];
+                setValue('photoUrls', updatedPhotos, { shouldValidate: true });
+            }
+        };
+        reader.readAsDataURL(file);
+    });
+
+    // Reset file input
+    if(fileInputRef.current) {
+        fileInputRef.current.value = '';
+    }
+  };
+
+  const removePhoto = (index: number) => {
+    const currentPhotos = form.getValues('photoUrls');
+    const newPhotos = currentPhotos.filter((_, i) => i !== index);
+    setValue('photoUrls', newPhotos, { shouldValidate: true });
+  }
 
   return (
     <Form {...form}>
@@ -75,6 +121,19 @@ export function ProductForm({ product, onSubmit, onCancel, onOpenCamera }: Produ
               <FormLabel>Product Name</FormLabel>
               <FormControl>
                 <Input {...field} placeholder="e.g., Nitrogen-Rich Urea" />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+        <FormField
+          control={form.control}
+          name="description"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Product Description</FormLabel>
+              <FormControl>
+                <Textarea {...field} placeholder="Describe the product, its use cases, and benefits..." />
               </FormControl>
               <FormMessage />
             </FormItem>
@@ -161,24 +220,33 @@ export function ProductForm({ product, onSubmit, onCancel, onOpenCamera }: Produ
         </div>
         <FormField
           control={form.control}
-          name="photoUrl"
+          name="photoUrls"
           render={({ field }) => (
              <FormItem>
-              <FormLabel>Product Photo</FormLabel>
+              <FormLabel>Product Photos (up to 5)</FormLabel>
+              <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
+                {photoUrls.map((url, index) => (
+                    <div key={index} className="relative aspect-square border p-1 rounded-md">
+                        <Image src={url} alt={`Product photo ${index+1}`} fill className="object-cover rounded-md" />
+                        <Button variant="destructive" size="icon" className="absolute -top-2 -right-2 h-6 w-6 rounded-full z-10" onClick={() => removePhoto(index)}>
+                            <XIcon className="h-4 w-4" />
+                        </Button>
+                    </div>
+                ))}
+              </div>
                <FormControl>
-                  <Button type="button" variant="outline" className="w-full" onClick={onOpenCamera}>
-                    <Camera className="mr-2 h-4 w-4" />
-                    Capture Live Photo
-                </Button>
-               </FormControl>
-              {photoUrl && (
-                <div className="relative h-24 w-24 border p-1 rounded-md">
-                    <Image src={photoUrl} alt="Product preview" fill className="rounded-md object-cover" />
-                     <Button variant="destructive" size="icon" className="absolute -top-2 -right-2 h-6 w-6 rounded-full" onClick={() => setValue('photoUrl', '', { shouldValidate: true })}>
-                        <XIcon className="h-4 w-4" />
+                  <div className='flex gap-2 pt-2'>
+                    <Button type="button" variant="outline" className="w-full" onClick={() => fileInputRef.current?.click()} disabled={photoUrls.length >= 5}>
+                        <Upload className="mr-2 h-4 w-4" />
+                        Upload
                     </Button>
-                </div>
-              )}
+                    <Input type="file" ref={fileInputRef} className="hidden" multiple accept="image/*" onChange={handleFileChange} />
+                    <Button type="button" variant="outline" className="w-full" onClick={onOpenCamera} disabled={photoUrls.length >= 5}>
+                        <Camera className="mr-2 h-4 w-4" />
+                        Capture Live
+                    </Button>
+                  </div>
+               </FormControl>
               <FormMessage />
             </FormItem>
           )}
@@ -197,5 +265,3 @@ export function ProductForm({ product, onSubmit, onCancel, onOpenCamera }: Produ
     </Form>
   );
 }
-
-    
