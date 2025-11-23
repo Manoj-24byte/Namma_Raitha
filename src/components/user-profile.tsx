@@ -10,7 +10,7 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Separator } from '@/components/ui/separator';
-import { Fingerprint, Languages, Lock, Moon, Palette, Pencil, Sun, User, Building, MapPin, Loader2, Camera } from 'lucide-react';
+import { Fingerprint, Languages, Lock, Moon, Palette, Pencil, Sun, User, Building, MapPin, Loader2, Camera, AlertTriangle } from 'lucide-react';
 import { Switch } from './ui/switch';
 import { Label } from './ui/label';
 import { Skeleton } from './ui/skeleton';
@@ -32,6 +32,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { Alert, AlertTitle, AlertDescription } from './ui/alert';
 
 
 const farmerEditSchema = z.object({
@@ -48,6 +49,14 @@ const companyEditSchema = z.object({
     email: z.string().email(),
 });
 
+const sellerEditSchema = z.object({
+    businessName: z.string().min(1, "Business name is required"),
+    phone: z.string().optional(),
+    licenseNumber: z.string().optional(),
+    // We don't require re-uploading license unless they want to
+    licenseUrl: z.string().optional(),
+})
+
 export function UserProfile() {
     const { user, loading, updateUser } = useAuth();
     const [isDialogOpen, setIsDialogOpen] = useState(false);
@@ -58,39 +67,56 @@ export function UserProfile() {
     const avatarInputRef = useRef<HTMLInputElement>(null);
     const [isUploading, setIsUploading] = useState(false);
 
-    const formSchema = user?.role === 'farmer' ? farmerEditSchema : companyEditSchema;
+    const formSchema = user?.role === 'farmer' 
+        ? farmerEditSchema 
+        : (user?.role === 'seller' ? sellerEditSchema : companyEditSchema);
 
     const form = useForm({
-        resolver: zodResolver(formSchema),
+        resolver: zodResolver(formSchema as any), // Use any to bypass schema type mismatch at compile time
     });
     
     useEffect(() => {
         if (user) {
-             form.reset(user.role === 'farmer' ? {
-                name: user.name,
-                phoneNumber: user.phoneNumber,
-                address: user.address,
-                city: user.city,
-                state: user.state,
-                pincode: user.pincode
-            } : {
-                companyName: user.companyName,
-                email: user.email
-            });
+             form.reset(
+                user.role === 'farmer' ? {
+                    name: user.name,
+                    phoneNumber: user.phoneNumber,
+                    address: user.address,
+                    city: user.city,
+                    state: user.state,
+                    pincode: user.pincode
+                } : user.role === 'seller' ? {
+                    businessName: user.businessName,
+                    phone: user.phone,
+                    licenseNumber: user.licenseNumber,
+                    licenseUrl: user.licenseUrl,
+                } : {
+                    companyName: user.companyName,
+                    email: user.email
+                }
+            );
         }
     }, [user, form]);
 
 
     const handleUpdateProfile = async (data: any) => {
         if (!user) return;
-        const result = await updateUserAction(user.id, data);
+
+        let dataToUpdate = { ...data };
+        
+        // For sellers, if they are correcting info, reset their status to pending.
+        if (user.role === 'seller' && user.status === 'needs_correction') {
+            dataToUpdate.status = 'pending';
+        }
+        
+        const result = await updateUserAction(user.id, dataToUpdate);
 
         if (result.success && result.data) {
             updateUser(result.data); // Update context/local storage
             setIsDialogOpen(false);
             toast({
                 title: 'Profile Updated',
-                description: 'Your profile information has been successfully updated.',
+                description: user.status === 'needs_correction' ? 'Your information has been re-submitted for verification.' : 'Your profile information has been successfully updated.',
             });
         } else {
              toast({
@@ -208,6 +234,30 @@ export function UserProfile() {
         )} />
     </div>
   );
+  
+  const renderSellerEditForm = () => (
+    <div className="space-y-4">
+        <FormField control={form.control} name="businessName" render={({ field }) => (
+            <FormItem><FormLabel>Business Name</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+        )} />
+        <FormField control={form.control} name="phone" render={({ field }) => (
+            <FormItem><FormLabel>Phone Number</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+        )} />
+         <FormField control={form.control} name="licenseNumber" render={({ field }) => (
+            <FormItem><FormLabel>License Number</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+        )} />
+        <FormField control={form.control} name="licenseUrl" render={({ field }) => (
+             <FormItem>
+                <FormLabel>Re-upload License (Optional)</FormLabel>
+                <FormControl>
+                    <Input type="file" accept="application/pdf" onChange={() => { /* Handle file upload */}} />
+                </FormControl>
+                <FormDescription>Only upload a new file if you need to correct the previous one.</FormDescription>
+                <FormMessage />
+            </FormItem>
+        )} />
+    </div>
+  );
 
 
   return (
@@ -217,7 +267,7 @@ export function UserProfile() {
         <div className="relative group">
             <Avatar className="h-24 w-24">
                 <AvatarImage src={user.avatarUrl} alt={user.name} />
-                <AvatarFallback>{(user.name || user.companyName)?.charAt(0)}</AvatarFallback>
+                <AvatarFallback>{(user.name || user.companyName || user.businessName)?.charAt(0)}</AvatarFallback>
             </Avatar>
             <Button 
                 variant="outline"
@@ -238,7 +288,7 @@ export function UserProfile() {
             />
         </div>
         <div className="text-center sm:text-left">
-          <h1 className="text-3xl font-bold">{user.name || user.companyName}</h1>
+          <h1 className="text-3xl font-bold">{user.name || user.companyName || user.businessName}</h1>
           <p className="text-muted-foreground capitalize flex items-center gap-2">
             {user.role === 'farmer' ? <User className="h-4 w-4" /> : <Building className="h-4 w-4" />}
             {user.role}
@@ -261,7 +311,9 @@ export function UserProfile() {
                 </DialogHeader>
                 <Form {...form}>
                     <form onSubmit={form.handleSubmit(handleUpdateProfile)} className="space-y-4 py-4">
-                        {user.role === 'farmer' ? renderFarmerEditForm() : renderCompanyEditForm()}
+                        {user.role === 'farmer' && renderFarmerEditForm()}
+                        {user.role === 'company' && renderCompanyEditForm()}
+                        {user.role === 'seller' && renderSellerEditForm()}
                         
                         <DialogFooter>
                             <DialogClose asChild>
@@ -278,6 +330,16 @@ export function UserProfile() {
         </Dialog>
       </div>
 
+       {user.role === 'seller' && user.status === 'needs_correction' && (
+        <Alert variant="destructive">
+          <AlertTriangle className="h-4 w-4" />
+          <AlertTitle>Action Required</AlertTitle>
+          <AlertDescription>
+            Your seller application needs correction. Reason: "{user.rejectionReason || 'No reason provided.'}" Please edit your profile and re-submit. Your account will be re-verified.
+          </AlertDescription>
+        </Alert>
+      )}
+
       <Separator />
 
       <div className="grid md:grid-cols-3 gap-8">
@@ -291,9 +353,9 @@ export function UserProfile() {
             <CardContent className="space-y-4 text-sm">
                 <div>
                     <Label className="text-xs text-muted-foreground">
-                        {user.role === 'farmer' ? 'Full Name' : 'Company Name'}
+                        {user.role === 'farmer' ? 'Full Name' : (user.role === 'seller' ? 'Business Name' : 'Company Name')}
                     </Label>
-                    <p>{user.name || user.companyName}</p>
+                    <p>{user.name || user.companyName || user.businessName}</p>
                 </div>
                 {user.email && (
                      <div>
@@ -307,12 +369,30 @@ export function UserProfile() {
                         <p>{user.phoneNumber}</p>
                     </div>
                 )}
+                 {user.phone && ( // For seller
+                     <div>
+                        <Label className="text-xs text-muted-foreground">Phone</Label>
+                        <p>{user.phone}</p>
+                    </div>
+                )}
                 {user.address && user.city && (
                      <div>
                         <Label className="text-xs text-muted-foreground">Location</Label>
                         <p>{user.address}, {user.city}, {user.state}</p>
                     </div>
                 )}
+                 {user.role === 'seller' && (
+                    <>
+                         <div>
+                            <Label className="text-xs text-muted-foreground">License Number</Label>
+                            <p>{user.licenseNumber}</p>
+                        </div>
+                        <div>
+                            <Label className="text-xs text-muted-foreground">Verification Status</Label>
+                             <p className="capitalize">{user.status}</p>
+                        </div>
+                    </>
+                 )}
             </CardContent>
           </Card>
         </div>
@@ -380,7 +460,7 @@ export function UserProfile() {
                 <Switch id="biometric-switch" />
               </div>
                <Separator />
-               {user.role === 'company' && (
+               {(user.role === 'company' || user.role === 'seller') && (
                 <Button variant="outline" onClick={handleChangePassword}>
                     <Lock className="mr-2 h-4 w-4" />
                     Change Password
@@ -401,5 +481,3 @@ export function UserProfile() {
     </div>
   );
 }
-
-    
