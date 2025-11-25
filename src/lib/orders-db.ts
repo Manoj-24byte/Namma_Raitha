@@ -37,8 +37,11 @@ export const createOrder = async (orderData: { userId: string, items: CartItem[]
     
     // Return a complete Order object, matching what the client expects
     return {
-        ...createdData,
         orderId: docRef.id,
+        userId: createdData.userId,
+        items: createdData.items,
+        totalAmount: createdData.totalAmount,
+        status: createdData.status,
         // The server timestamp isn't available on the client immediately,
         // so we use a client-side date for the optimistic response.
         createdAt: new Date(), 
