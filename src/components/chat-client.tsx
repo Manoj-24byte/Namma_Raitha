@@ -184,6 +184,7 @@ export function ChatClient() {
   }, [selectedSession, currentUser, markMessagesAsRead]);
 
   const getOtherParticipant = (session: ChatSession) => {
+      if (!session.participantDetails) return null;
       const otherId = session.participants.find(p => p !== currentUser?.id);
       return otherId ? session.participantDetails[otherId] : null;
   }
