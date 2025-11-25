@@ -1,4 +1,3 @@
-
 'use server';
 
 import { generateRemedies, type GenerateRemediesInput as GenRemediesInput } from '@/ai/flows/generate-remedies';
@@ -722,7 +721,26 @@ export async function createOrderAction(
     totalAmount: number
 ): Promise<{ success: boolean; data?: Order; error?: string }> {
     try {
+        // 1. Create the order
         const order = await createOrder({ userId, items, totalAmount });
+
+        // 2. Fetch the farmer's (buyer's) details
+        const farmer = await findUserById(userId, 'users');
+        const fromUserName = farmer?.name || 'A customer';
+
+        // 3. Create a set of unique seller IDs from the cart
+        const sellerIds = new Set(items.map(item => item.sellerId));
+
+        // 4. Create a notification for each unique seller
+        for (const sellerId of sellerIds) {
+            await createNotification({
+                userId: sellerId,
+                fromUserName: fromUserName,
+                message: `has placed a new order. Check your order history to see the details.`,
+                link: '/orders',
+            });
+        }
+
         return { success: true, data: serializeTimestamps(order) };
     } catch (error: any) {
         return { success: false, error: error.message || "Failed to create order." };
