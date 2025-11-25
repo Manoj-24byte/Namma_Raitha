@@ -673,22 +673,18 @@ export async function createOrderAction(
 
 export async function getUserOrdersAction(userId: string): Promise<{ success: boolean; data?: Order[]; error?: string }> {
     try {
-        // First, robustly check if the user is a seller.
+        // This is the critical fix: robustly check if the user is a seller.
         const sellerProfile = await findUserById(userId, 'sellers');
-        if (sellerProfile && sellerProfile.role === 'seller') {
+        
+        if (sellerProfile?.role === 'seller') {
             const orders = await getSellerOrders(userId);
             return { success: true, data: serializeTimestamps(orders) };
         } 
         
-        // If not a seller, assume they are a farmer/company in the 'users' collection.
-        const userProfile = await findUserById(userId, 'users');
-        if (userProfile) {
-            const orders = await getUserOrders(userId);
-            return { success: true, data: serializeTimestamps(orders) };
-        }
+        // If not a seller, assume they are a farmer/company and fetch their orders.
+        const orders = await getUserOrders(userId);
+        return { success: true, data: serializeTimestamps(orders) };
 
-        // If the user is not found in either collection, return an error.
-        return { success: false, error: "User profile not found." };
     } catch (error: any) {
         console.error("Error in getUserOrdersAction:", error);
         return { success: false, error: error.message || "Failed to fetch orders." };

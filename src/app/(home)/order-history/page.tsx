@@ -28,8 +28,10 @@ function OrderHistoryClient() {
       getUserOrdersAction(user.id)
         .then((res) => {
           if (res.success && res.data) {
-            // The data is already sorted by the server action, no need to sort here.
             setOrders(res.data);
+          } else {
+            // Optional: You can add a toast notification here for the error case
+            console.error("Failed to fetch orders:", res.error);
           }
         })
         .finally(() => setIsLoading(false));

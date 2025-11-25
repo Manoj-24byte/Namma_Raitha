@@ -29,11 +29,12 @@ const ordersCollection = collection(firestore, 'orders');
 
 export const createOrder = async (orderData: { userId: string, items: OrderItem[], totalAmount: number }): Promise<Order> => {
     
+    // Correctly create a unique list of seller IDs for this order.
     const sellerIds = Array.from(new Set(orderData.items.map(item => item.sellerId)));
 
     const newOrderData = {
         ...orderData,
-        sellerIds,
+        sellerIds, // This field is crucial for the seller query.
         createdAt: serverTimestamp(),
         status: 'Order Placed' as OrderStatus,
     };
@@ -54,6 +55,7 @@ export const createOrder = async (orderData: { userId: string, items: OrderItem[
 };
 
 export const getUserOrders = async (userId: string): Promise<Order[]> => {
+    // Simple, direct query for a farmer's orders.
     const q = query(ordersCollection, where("userId", "==", userId), orderBy("createdAt", "desc"));
     const snapshot = await getDocs(q);
 
@@ -68,6 +70,7 @@ export const getUserOrders = async (userId: string): Promise<Order[]> => {
 };
 
 export const getSellerOrders = async (sellerId: string): Promise<Order[]> => {
+    // Correctly query for all orders that include the seller's ID.
     const q = query(ordersCollection, where("sellerIds", "array-contains", sellerId), orderBy("createdAt", "desc"));
     const snapshot = await getDocs(q);
 
@@ -75,22 +78,23 @@ export const getSellerOrders = async (sellerId: string): Promise<Order[]> => {
         return [];
     }
 
-    // Process the orders to only include items and totals relevant to this seller
+    // Process the orders to return a view specific to the seller.
     const sellerSpecificOrders: Order[] = snapshot.docs.map(doc => {
         const fullOrder = { ...doc.data(), orderId: doc.id } as Order;
         
-        // Filter only the items belonging to the current seller
+        // Filter only the items belonging to the current seller.
         const sellerItems = fullOrder.items.filter(item => item.sellerId === sellerId);
         
-        // Recalculate the total amount for only the seller's items
+        // Recalculate the total amount for only the seller's items.
         const sellerTotalAmount = sellerItems.reduce((acc, item) => acc + item.price * item.quantity, 0);
 
+        // Return a modified Order object.
         return {
             ...fullOrder,
             items: sellerItems,
             totalAmount: sellerTotalAmount,
         };
-    }).filter(order => order.items.length > 0); // Ensure we don't return orders where the seller has no items
+    }).filter(order => order.items.length > 0); // Ensure we don't return orders where the seller has no items.
     
     return sellerSpecificOrders;
 }
