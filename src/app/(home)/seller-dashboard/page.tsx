@@ -1,10 +1,11 @@
+
 'use client';
 
 import { ProtectedRoute } from '@/components/protected-route';
 import { Card, CardHeader, CardTitle, CardContent, CardDescription } from '@/components/ui/card';
 import { useAuth } from '@/context/auth-context';
 import { Button } from '@/components/ui/button';
-import { PlusCircle, MoreVertical, Pencil, Trash2, Loader2, Image as ImageIcon, Camera, Upload, Check, ShoppingCart, AlertTriangle, Truck } from 'lucide-react';
+import { PlusCircle, MoreVertical, Pencil, Trash2, Loader2, Image as ImageIcon, Camera, Upload, Check, ShoppingCart, AlertTriangle, Truck, Star } from 'lucide-react';
 import { useEffect, useState, useMemo, useRef } from 'react';
 import type { VendorProduct } from '@/lib/types';
 import { getVendorProductsAction, addVendorProductAction, updateVendorProductAction, deleteVendorProductAction, getUserOrdersAction, updateOrderStatusAction } from '@/app/actions';
@@ -23,6 +24,7 @@ import { Badge } from '@/components/ui/badge';
 import { findUserById } from '@/lib/users-db';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { cn } from '@/lib/utils';
 
 const formatCurrency = (amount: number) => {
     return `Rs ${new Intl.NumberFormat('en-IN', {
@@ -30,6 +32,19 @@ const formatCurrency = (amount: number) => {
       maximumFractionDigits: 2,
     }).format(amount)}`;
 }
+
+const renderStars = (rating: number) => {
+    const fullStars = Math.floor(rating);
+    const halfStar = rating % 1 !== 0;
+    const emptyStars = 5 - fullStars - (halfStar ? 1 : 0);
+    return (
+        <div className="flex items-center">
+            {[...Array(fullStars)].map((_, i) => <Star key={`full-${i}`} className="h-4 w-4 fill-yellow-400 text-yellow-400" />)}
+            {/* Not implementing half-star logic for this view to keep it simple */}
+            {[...Array(5 - fullStars)].map((_, i) => <Star key={`empty-${i}`} className="h-4 w-4 text-gray-300" />)}
+        </div>
+    );
+};
 
 function OrderTable({ orders, customerDetails, onUpdateStatus, isLoading, emptyMessage }: { orders: Order[], customerDetails: any, onUpdateStatus: (id: string, status: Order['status']) => void, isLoading: boolean, emptyMessage: string }) {
     if (isLoading) {
@@ -386,45 +401,61 @@ function SellerDashboardClient() {
                                     <TableHead>Product Name</TableHead>
                                     <TableHead>Category</TableHead>
                                     <TableHead>Cost</TableHead>
+                                    <TableHead>Avg. Rating</TableHead>
                                     <TableHead className="text-right">Actions</TableHead>
                                 </TableRow>
                             </TableHeader>
                             <TableBody>
-                                {products.map(product => (
-                                    <TableRow key={product.productId}>
-                                        <TableCell>
-                                            <div className="relative h-12 w-12 rounded-md overflow-hidden bg-muted">
-                                                {product.photoUrls && product.photoUrls.length > 0 ? (
-                                                    <Image src={product.photoUrls[0]} alt={product.productName} fill className="object-cover" />
+                                {products.map(product => {
+                                    const totalRating = product.ratings?.reduce((acc, r) => acc + r.rating, 0) || 0;
+                                    const averageRating = product.ratings?.length ? totalRating / product.ratings.length : 0;
+                                    
+                                    return (
+                                        <TableRow key={product.productId}>
+                                            <TableCell>
+                                                <div className="relative h-12 w-12 rounded-md overflow-hidden bg-muted">
+                                                    {product.photoUrls && product.photoUrls.length > 0 ? (
+                                                        <Image src={product.photoUrls[0]} alt={product.productName} fill className="object-cover" />
+                                                    ) : (
+                                                        <div className="flex items-center justify-center h-full"><ImageIcon className="h-6 w-6 text-muted-foreground" /></div>
+                                                    )}
+                                                </div>
+                                            </TableCell>
+                                            <TableCell className="font-medium">{product.productName}</TableCell>
+                                            <TableCell>{product.category}</TableCell>
+                                            <TableCell>Rs {product.cost}</TableCell>
+                                            <TableCell>
+                                                {averageRating > 0 ? (
+                                                    <div className="flex items-center gap-1">
+                                                        {renderStars(averageRating)}
+                                                        <span className="text-xs text-muted-foreground">({product.ratings.length})</span>
+                                                    </div>
                                                 ) : (
-                                                    <div className="flex items-center justify-center h-full"><ImageIcon className="h-6 w-6 text-muted-foreground" /></div>
+                                                    <span className="text-xs text-muted-foreground">No ratings</span>
                                                 )}
-                                            </div>
-                                        </TableCell>
-                                        <TableCell className="font-medium">{product.productName}</TableCell>
-                                        <TableCell>{product.category}</TableCell>
-                                        <TableCell>Rs {product.cost}</TableCell>
-                                        <TableCell className="text-right">
-                                             <DropdownMenu>
-                                                <DropdownMenuTrigger asChild>
-                                                    <Button variant="ghost" size="icon">
-                                                        <MoreVertical className="h-5 w-5" />
-                                                    </Button>
-                                                </DropdownMenuTrigger>
-                                                <DropdownMenuContent align="end">
-                                                    <DropdownMenuItem onClick={() => openFormForEdit(product)}>
-                                                        <Pencil className="mr-2 h-4 w-4" />
-                                                        Edit
-                                                    </DropdownMenuItem>
-                                                    <DropdownMenuItem onClick={() => openDeleteDialog(product)} className="text-destructive">
-                                                        <Trash2 className="mr-2 h-4 w-4" />
-                                                        Delete
-                                                    </DropdownMenuItem>
-                                                </DropdownMenuContent>
-                                            </DropdownMenu>
-                                        </TableCell>
-                                    </TableRow>
-                                ))}
+                                            </TableCell>
+                                            <TableCell className="text-right">
+                                                 <DropdownMenu>
+                                                    <DropdownMenuTrigger asChild>
+                                                        <Button variant="ghost" size="icon">
+                                                            <MoreVertical className="h-5 w-5" />
+                                                        </Button>
+                                                    </DropdownMenuTrigger>
+                                                    <DropdownMenuContent align="end">
+                                                        <DropdownMenuItem onClick={() => openFormForEdit(product)}>
+                                                            <Pencil className="mr-2 h-4 w-4" />
+                                                            Edit
+                                                        </DropdownMenuItem>
+                                                        <DropdownMenuItem onClick={() => openDeleteDialog(product)} className="text-destructive">
+                                                            <Trash2 className="mr-2 h-4 w-4" />
+                                                            Delete
+                                                        </DropdownMenuItem>
+                                                    </DropdownMenuContent>
+                                                </DropdownMenu>
+                                            </TableCell>
+                                        </TableRow>
+                                    )
+                                })}
                             </TableBody>
                         </Table>
                     ) : (

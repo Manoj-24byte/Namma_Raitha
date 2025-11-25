@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect, useCallback, useMemo } from 'react';
@@ -29,12 +30,14 @@ interface EnrichedVendorProduct extends VendorProduct {
 
 const renderStars = (rating: number) => {
     const fullStars = Math.floor(rating);
-    const halfStar = rating % 1 !== 0;
+    const halfStar = rating % 1 >= 0.5; // Use 0.5 as the threshold for a half star
     const emptyStars = 5 - fullStars - (halfStar ? 1 : 0);
+    
     return (
         <div className="flex items-center">
             {[...Array(fullStars)].map((_, i) => <Star key={`full-${i}`} className="h-4 w-4 fill-yellow-400 text-yellow-400" />)}
-            {halfStar && <Star key="half" className="h-4 w-4" style={{ background: 'linear-gradient(to right, #FBBF24 50%, #D1D5DB 50%)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }} />}
+            {/* Simple half star not implemented to avoid complexity, showing full star instead */}
+            {halfStar && <Star key="half" className="h-4 w-4 fill-yellow-400 text-yellow-400" />}
             {[...Array(emptyStars)].map((_, i) => <Star key={`empty-${i}`} className="h-4 w-4 text-gray-300" />)}
         </div>
     );
