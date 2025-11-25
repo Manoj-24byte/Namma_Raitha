@@ -6,14 +6,11 @@ import { useAuth } from '@/context/auth-context';
 import { getUserOrdersAction } from '@/app/actions';
 import type { Order } from '@/lib/orders-db';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
-import { Loader2, ShoppingCart, User } from 'lucide-react';
+import { Loader2, ShoppingCart } from 'lucide-react';
 import { Separator } from '@/components/ui/separator';
 import { Badge } from '@/components/ui/badge';
 import Image from 'next/image';
 import { ProtectedRoute } from '@/components/protected-route';
-import { usePathname } from 'next/navigation';
-import { Avatar, AvatarFallback } from '@/components/ui/avatar';
-
 
 const formatCurrency = (amount: number) => {
     return `Rs ${new Intl.NumberFormat('en-IN', {
@@ -26,7 +23,6 @@ function OrderHistoryClient() {
   const { user } = useAuth();
   const [orders, setOrders] = useState<Order[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const pathname = usePathname();
 
   useEffect(() => {
     if (user?.id) {
@@ -39,7 +35,7 @@ function OrderHistoryClient() {
         })
         .finally(() => setIsLoading(false));
     }
-  }, [user, pathname]);
+  }, [user]);
   
   if (isLoading) {
     return (
@@ -68,56 +64,41 @@ function OrderHistoryClient() {
             </CardHeader>
         </Card>
 
-        {orders.map((order) => {
-            const itemsForDisplay = user?.role === 'seller' 
-                ? order.items.filter(item => item.sellerId === user.id)
-                : order.items;
-            
-            if (itemsForDisplay.length === 0) return null;
-
-            return (
-                <Card key={order.orderId}>
-                    <CardHeader>
-                        <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-2">
-                             <div>
-                                <CardTitle className="text-lg">Order #{order.orderId.substring(0, 8)}</CardTitle>
-                                <CardDescription>Placed on {new Date(order.createdAt).toLocaleDateString()}</CardDescription>
-                             </div>
-                             <Badge variant={order.status === 'Delivered' ? 'default' : 'secondary'}>{order.status}</Badge>
-                        </div>
-                    </CardHeader>
-                    <CardContent>
-                        <div className="space-y-4">
-                            {itemsForDisplay.map(item => (
-                                <div key={item.id} className="flex flex-col gap-4 border-b pb-4 last:border-b-0">
-                                    <div className="flex items-center gap-4">
-                                        <Image src={item.image} alt={item.name} width={64} height={64} className="rounded-md object-cover" />
-                                        <div className="flex-1">
-                                            <p className="font-semibold">{item.name}</p>
-                                            <p className="text-sm text-muted-foreground">{item.quantity} x {formatCurrency(item.price)}</p>
-                                        </div>
-                                        <p className="font-semibold">{formatCurrency(item.quantity * item.price)}</p>
-                                    </div>
-                                    <div className="flex items-center gap-2 pl-4 text-sm text-muted-foreground">
-                                        <Avatar className="h-6 w-6">
-                                            <AvatarFallback><User className="h-4 w-4" /></AvatarFallback>
-                                        </Avatar>
-                                        <span>Sold by: <span className="font-medium text-foreground">{item.sellerName}</span></span>
-                                    </div>
+        {orders.map((order) => (
+            <Card key={order.orderId}>
+                <CardHeader>
+                    <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-2">
+                         <div>
+                            <CardTitle className="text-lg">Order #{order.orderId.substring(0, 8)}</CardTitle>
+                            <CardDescription>Placed on {new Date(order.createdAt).toLocaleDateString()}</CardDescription>
+                         </div>
+                         <Badge variant={order.status === 'Delivered' ? 'default' : 'secondary'}>{order.status}</Badge>
+                    </div>
+                </CardHeader>
+                <CardContent>
+                    <div className="space-y-4">
+                        {order.items.map(item => (
+                            <div key={item.id} className="flex items-center gap-4 border-b pb-4 last:border-b-0">
+                                <Image src={item.image} alt={item.name} width={64} height={64} className="rounded-md object-cover" />
+                                <div className="flex-1">
+                                    <p className="font-semibold">{item.name}</p>
+                                    <p className="text-sm text-muted-foreground">{item.quantity} x {formatCurrency(item.price)}</p>
                                 </div>
-                            ))}
-                        </div>
-                         <Separator className="my-4" />
-                         <div className="flex justify-end font-bold text-lg">
-                            Total: {formatCurrency(order.totalAmount)}
-                        </div>
-                    </CardContent>
-                </Card>
-            )
-        })}
+                                <p className="font-semibold">{formatCurrency(item.quantity * item.price)}</p>
+                            </div>
+                        ))}
+                    </div>
+                </CardContent>
+                <CardFooter className="bg-muted/50 p-4 flex justify-end">
+                     <div className="text-right">
+                        <p className="text-sm text-muted-foreground">{user?.role === 'seller' ? 'Your Subtotal' : 'Order Total'}</p>
+                        <p className="font-bold text-lg">{formatCurrency(order.totalAmount)}</p>
+                    </div>
+                </CardFooter>
+            </Card>
+        ))}
     </div>
   )
-
 }
 
 
