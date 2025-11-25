@@ -42,10 +42,10 @@ service cloud.firestore {
 
     // Vendor Inventory collection
     match /vendor_inventory/{productId} {
-      // Allow any signed-in user to GET a single product if they know the ID
+      // Any signed-in user to GET a single product if they know the ID
       allow get: if isSignedIn();
-      // Allow an approved seller to LIST products where they are the sellerId
-      allow list: if isApprovedSeller() && request.query.where.sellerId == request.auth.uid;
+      // Allow any signed-in user to LIST all products for a category
+      allow list: if isSignedIn();
       // Only an approved seller can add, update, or delete their own products
       allow write: if isApprovedSeller() && resource.data.sellerId == request.auth.uid;
     }
@@ -53,7 +53,6 @@ service cloud.firestore {
     // Forum Posts collection
     match /forumPosts/{postId} {
       allow list, get: if isSignedIn();
-      // CORRECTED RULE: User must be signed in and the authorId in the new document must match their own UID.
       allow create: if isSignedIn() && request.resource.data.authorId == request.auth.uid;
       allow update: if isSignedIn() && (
         (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likes'])) ||
@@ -63,7 +62,6 @@ service cloud.firestore {
       
       match /comments/{commentId} {
         allow read: if isSignedIn();
-        // CORRECTED RULE: User must be signed in and the authorId in the new comment must match their own UID.
         allow create: if isSignedIn() && request.resource.data.authorId == request.auth.uid;
         allow update, delete: if isSignedIn() && isOwner(resource.data.authorId);
       }
@@ -117,9 +115,12 @@ service cloud.firestore {
 
     // Orders collection
     match /orders/{orderId} {
-        allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
-        allow read: if isSignedIn() && isOwner(resource.data.userId);
-        // Add rules for sellers to see orders containing their items if needed
+      // Allow a user to create an order if the order's userId matches their own UID
+      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
+      // Allow a user to list/query their own orders
+      allow list: if isSignedIn() && request.query.where[0][2] == request.auth.uid;
+      // Allow a user to read their own individual order document
+      allow read: if isSignedIn() && isOwner(resource.data.userId);
     }
   }
 }
