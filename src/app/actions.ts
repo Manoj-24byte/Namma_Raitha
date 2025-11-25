@@ -752,9 +752,9 @@ export async function addProductRatingAction(params: {
             
             if (productDoc.exists()) {
                 const productData = productDoc.data() as VendorProduct;
-                const existingRatings = (productData.ratings || []) as { userId: string; rating: number; comment?: string; ratedAt: any }[];
+                const existingRatings = productData.ratings || [];
                 const userRatingIndex = existingRatings.findIndex(r => r.userId === rating.userId);
-
+                
                 const newRatingPayload = {
                     ...rating,
                     comment: rating.comment || '',
@@ -762,11 +762,10 @@ export async function addProductRatingAction(params: {
                 };
 
                 if (userRatingIndex > -1) {
-                    existingRatings[userRatingIndex] = {
-                        ...existingRatings[userRatingIndex],
-                        ...newRatingPayload,
-                    };
+                    // Update existing rating
+                    existingRatings[userRatingIndex] = { ...existingRatings[userRatingIndex], ...newRatingPayload };
                 } else {
+                    // Add new rating
                     existingRatings.push(newRatingPayload);
                 }
 
@@ -782,6 +781,7 @@ export async function addProductRatingAction(params: {
             }
         }
         
+        // Mark the order as rated
         const orderRef = doc(firestore, 'orders', params.orderId);
         batch.update(orderRef, { isRated: true });
 
