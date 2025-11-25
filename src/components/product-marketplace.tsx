@@ -309,9 +309,15 @@ export function ProductMarketplace({ category }: ProductMarketplaceProps) {
                   ) : enrichedRatings.length > 0 ? (
                     <div className="space-y-4">
                       {enrichedRatings.map((rating, index) => {
-                        const ratingDate = rating.ratedAt?.toDate 
-                            ? rating.ratedAt.toDate().toLocaleDateString()
-                            : (rating.ratedAt && typeof rating.ratedAt === 'string' ? new Date(rating.ratedAt).toLocaleDateString() : 'Recently');
+                        let ratingDate = 'Recently';
+                        if (rating.ratedAt) {
+                            if (rating.ratedAt.toDate) { // It's a Firestore Timestamp
+                                ratingDate = rating.ratedAt.toDate().toLocaleDateString();
+                            } else if (typeof rating.ratedAt === 'string') { // It's an ISO string
+                                ratingDate = new Date(rating.ratedAt).toLocaleDateString();
+                            }
+                        }
+                        
                         return (
                             <div key={index} className="border-b pb-4 last:border-b-0">
                                 <div className="flex items-center justify-between">
@@ -337,5 +343,3 @@ export function ProductMarketplace({ category }: ProductMarketplaceProps) {
     </>
   );
 }
-
-    
