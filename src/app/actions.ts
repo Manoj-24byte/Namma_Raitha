@@ -17,7 +17,7 @@ import { Listing, deleteListingFromDb, updateListingInDb } from '@/lib/listings-
 import { getChatSessionsForUser, getMessagesForSession, createNewChatSession, deleteChatSession } from '@/lib/chat-db';
 import type { ChatSession, ChatMessage } from '@/lib/chat-db';
 import { createNotification, getNotificationsForUser, markNotificationsAsRead, type Notification } from '@/lib/notifications-db';
-import { getVendorProducts, addVendorProduct, updateVendorProduct, deleteVendorProduct, type VendorProduct, getProductsByCategory, addProductRating } from '@/lib/vendor-inventory-db';
+import { getVendorProducts, addVendorProduct, updateVendorProduct, deleteVendorProduct, type VendorProduct, getProductsByCategory } from '@/lib/vendor-inventory-db';
 import { createOrder, getUserOrders, type Order, getSellerOrders, cancelOrder, updateOrderStatus, type OrderStatus } from '@/lib/orders-db';
 import type { CartItem } from '@/components/cart-sheet';
 
@@ -740,7 +740,7 @@ export async function addProductRatingAction(params: {
 }): Promise<{ success: boolean; error?: string }> {
     try {
         // Find the user who is submitting the rating
-        const user = await findUserById(params.ratings[0].userId, 'users');
+        const user = await findUserById(params.ratings[0].userId);
         if (!user) {
             throw new Error("User submitting the rating not found.");
         }
@@ -748,26 +748,52 @@ export async function addProductRatingAction(params: {
         // Use a batch to perform all writes atomically
         const batch = writeBatch(firestore);
 
+        // A map to hold the fetched product data to avoid re-fetching
+        const productCache = new Map<string, VendorProduct>();
+
         for (const rating of params.ratings) {
             const productRef = doc(firestore, 'vendor_inventory', rating.productId);
-            const productDoc = await getDoc(productRef);
             
-            if (productDoc.exists()) {
-                const product = productDoc.data() as VendorProduct;
-                // Add the new rating using the robust DB function
-                await addProductRating(productRef, product, rating);
+            let productData: VendorProduct | undefined = productCache.get(rating.productId);
+            if (!productData) {
+                const productDoc = await getDoc(productRef);
+                 if (productDoc.exists()) {
+                    productData = productDoc.data() as VendorProduct;
+                    productCache.set(rating.productId, productData);
+                }
+            }
+            
+            if (productData) {
+                const existingRatings = (productData.ratings || []) as { userId: string; rating: number; comment?: string; ratedAt: any }[];
+                const userRatingIndex = existingRatings.findIndex(r => r.userId === rating.userId);
+
+                const newRatingPayload = {
+                    ...rating,
+                    comment: rating.comment || '',
+                    ratedAt: serverTimestamp(),
+                };
+
+                if (userRatingIndex > -1) {
+                    existingRatings[userRatingIndex] = {
+                        ...existingRatings[userRatingIndex],
+                        ...newRatingPayload,
+                    };
+                } else {
+                    existingRatings.push(newRatingPayload);
+                }
+
+                batch.update(productRef, { ratings: existingRatings });
 
                 // Create a notification for the seller
                 await createNotification({
-                    userId: product.sellerId,
+                    userId: productData.sellerId,
                     fromUserName: user.name || 'A customer',
-                    message: `left a ${rating.rating}-star review on your product: ${product.productName}.`,
-                    link: `/seller-dashboard` // Link to seller dashboard
+                    message: `left a ${rating.rating}-star review on your product: ${productData.productName}.`,
+                    link: `/seller-dashboard`
                 });
             }
         }
         
-        // 2. Mark the order as rated
         const orderRef = doc(firestore, 'orders', params.orderId);
         batch.update(orderRef, { isRated: true });
 
@@ -780,9 +806,3 @@ export async function addProductRatingAction(params: {
         return { success: false, error: error.message || "Failed to add ratings." };
     }
 }
-
-    
-
-
-    
-

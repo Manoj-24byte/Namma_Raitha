@@ -162,6 +162,7 @@ function OrderHistoryClient() {
 
   const handleRatingSubmitted = (orderId: string) => {
       setOrderToRate(null);
+      // Immediately update the local state to hide the button
       setOrders(prevOrders => 
           prevOrders.map(o => 
               o.orderId === orderId ? { ...o, isRated: true } : o
