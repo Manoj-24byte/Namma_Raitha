@@ -125,11 +125,12 @@ service cloud.firestore {
       );
 
       // Allow a user to list/query their own orders, or a seller to query for orders containing their products
-      // THIS IS THE CORRECTED RULE
-       allow list: if isSignedIn() && (
-        (request.query.where[0][0] == 'userId' && request.query.where[0][2] == request.auth.uid) ||
-        (isApprovedSeller() && request.query.where[0][0] == 'sellerIds' && request.query.where[1] == 'array-contains' && request.query.where[2] == request.auth.uid)
-      );
+      allow list: if isSignedIn() && 
+                   (request.query.limit <= 100) && // Add a reasonable limit
+                   (
+                     (request.query.where[0][0] == 'userId' && request.query.where[0][2] == request.auth.uid) ||
+                     (isApprovedSeller() && request.query.where[0][0] == 'sellerIds' && request.query.where[1] == 'array-contains' && request.query.where[2] == request.auth.uid)
+                   );
     }
   }
 }
