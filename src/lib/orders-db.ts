@@ -1,3 +1,4 @@
+
 import { collection, addDoc, getDocs, query, orderBy, serverTimestamp, where, getDoc } from 'firebase/firestore';
 import { firestore } from './firebase';
 import { findUserById } from './users-db';
@@ -75,9 +76,14 @@ export const getSellerOrders = async (sellerId: string): Promise<Order[]> => {
         return [];
     }
 
+    // Process the orders to only include items and totals relevant to this seller
     const sellerSpecificOrders: Order[] = snapshot.docs.map(doc => {
         const fullOrder = { ...doc.data(), orderId: doc.id } as Order;
+        
+        // Filter only the items belonging to the current seller
         const sellerItems = fullOrder.items.filter(item => item.sellerId === sellerId);
+        
+        // Recalculate the total amount for only the seller's items
         const sellerTotalAmount = sellerItems.reduce((acc, item) => acc + item.price * item.quantity, 0);
 
         return {
@@ -85,7 +91,7 @@ export const getSellerOrders = async (sellerId: string): Promise<Order[]> => {
             items: sellerItems,
             totalAmount: sellerTotalAmount,
         };
-    }).filter(order => order.items.length > 0);
+    }).filter(order => order.items.length > 0); // Ensure we don't return orders where the seller has no items
     
     return sellerSpecificOrders;
 }

@@ -1,3 +1,4 @@
+
 'use server';
 import { generateRemedies, type GenerateRemediesInput as GenRemediesInput } from '@/ai/flows/generate-remedies';
 import { diagnoseTextQuery, type DiagnoseTextQueryOutput as GenTextQueryOutput } from '@/ai/flows/diagnose-text-query';
@@ -661,7 +662,7 @@ export async function createOrderAction(
                 userId: sellerId,
                 fromUserName: fromUserName,
                 message: `has placed a new order. Check your order history to see the details.`,
-                link: '/orders',
+                link: '/order-history',
             });
         }
         return { success: true, data: serializeTimestamps(order) };
@@ -672,19 +673,22 @@ export async function createOrderAction(
 
 export async function getUserOrdersAction(userId: string): Promise<{ success: boolean; data?: Order[]; error?: string }> {
     try {
+        // First, check if the user is a seller.
         const sellerProfile = await findUserById(userId, 'sellers');
         if (sellerProfile && sellerProfile.role === 'seller') {
             const orders = await getSellerOrders(userId);
             return { success: true, data: serializeTimestamps(orders) };
         } 
         
+        // If not a seller, assume they are a farmer/company in the 'users' collection.
         const userProfile = await findUserById(userId, 'users');
         if (userProfile) {
             const orders = await getUserOrders(userId);
             return { success: true, data: serializeTimestamps(orders) };
         }
 
-        return { success: false, error: "User not found or role is not recognized." };
+        // If the user is not found in either collection, return an error.
+        return { success: false, error: "User profile not found." };
     } catch (error: any) {
         console.error("Error in getUserOrdersAction:", error);
         return { success: false, error: error.message || "Failed to fetch orders." };
