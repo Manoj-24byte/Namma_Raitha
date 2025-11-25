@@ -160,6 +160,15 @@ function OrderHistoryClient() {
     setOrderToCancel(null);
   }
 
+  const handleRatingSubmitted = (orderId: string) => {
+      setOrderToRate(null);
+      setOrders(prevOrders => 
+          prevOrders.map(o => 
+              o.orderId === orderId ? { ...o, isRated: true } : o
+          )
+      );
+  }
+
   if (isLoading) {
     return (
         <div className="flex justify-center items-center h-full p-8">
@@ -268,10 +277,7 @@ function OrderHistoryClient() {
                 </AlertDialogContent>
             </AlertDialog>
             
-            {orderToRate && <RatingDialog order={orderToRate} onRatingSubmit={(orderId) => {
-                setOrderToRate(null);
-                setOrders(prev => prev.map(o => o.orderId === orderId ? {...o, isRated: true} : o));
-            }} onOpenChange={(open) => !open && setOrderToRate(null)} />}
+            {orderToRate && <RatingDialog order={orderToRate} onRatingSubmit={handleRatingSubmitted} onOpenChange={(open) => !open && setOrderToRate(null)} />}
         </div>
     </Dialog>
   )

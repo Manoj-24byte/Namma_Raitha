@@ -1,5 +1,5 @@
 
-import { collection, addDoc, getDocs, getDoc, query, orderBy, serverTimestamp, doc, where, updateDoc, deleteDoc, arrayUnion } from 'firebase/firestore';
+import { collection, addDoc, getDocs, getDoc, query, orderBy, serverTimestamp, doc, where, updateDoc, deleteDoc, arrayUnion, writeBatch, DocumentReference } from 'firebase/firestore';
 import { firestore } from './firebase';
 import type { VendorProduct } from './types';
 
@@ -53,36 +53,29 @@ export const deleteVendorProduct = async (productId: string): Promise<void> => {
     await deleteDoc(productRef);
 };
 
-export const addProductRating = async (productId: string, userId: string, rating: number, comment?: string): Promise<void> => {
-    const productRef = doc(inventoryCollection, productId);
-    const productSnap = await getDoc(productRef);
-
-    if (!productSnap.exists()) {
-        throw new Error("Product not found");
-    }
-
-    const productData = productSnap.data();
-    // Ensure existingRatings is always an array
+// This is the robust "read-modify-write" function.
+export const addProductRating = async (
+    productRef: DocumentReference,
+    productData: VendorProduct,
+    newRating: { userId: string; rating: number; comment?: string }
+): Promise<void> => {
     const existingRatings = (productData.ratings || []) as { userId: string; rating: number; comment?: string; ratedAt: any }[];
+    const userRatingIndex = existingRatings.findIndex(r => r.userId === newRating.userId);
+
+    let updatedRatings;
 
     const newRatingPayload = {
-        userId,
-        rating,
-        comment: comment || '',
+        ...newRating,
+        comment: newRating.comment || '',
         ratedAt: serverTimestamp(),
     };
 
-    const userRatingIndex = existingRatings.findIndex((r) => r.userId === userId);
-
-    let updatedRatings;
     if (userRatingIndex > -1) {
         // User has rated before, update their rating
         updatedRatings = [...existingRatings];
         updatedRatings[userRatingIndex] = {
-            ...updatedRatings[userRatingIndex],
-            rating: newRatingPayload.rating,
-            comment: newRatingPayload.comment,
-            ratedAt: newRatingPayload.ratedAt,
+            ...updatedRatings[userRatingIndex], // Preserve original timestamp if needed, but new one is better
+            ...newRatingPayload,
         };
     } else {
         // New rating, add it to the array

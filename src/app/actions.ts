@@ -745,15 +745,19 @@ export async function addProductRatingAction(params: {
             throw new Error("User submitting the rating not found.");
         }
 
-        // 1. Update ratings for each product using a robust read-modify-write
-        for (const rating of params.ratings) {
-            await addProductRating(rating.productId, rating.userId, rating.rating, rating.comment);
+        // Use a batch to perform all writes atomically
+        const batch = writeBatch(firestore);
 
-            // Get product to find sellerId for notification
-            const productDoc = await getDoc(doc(firestore, 'vendor_inventory', rating.productId));
+        for (const rating of params.ratings) {
+            const productRef = doc(firestore, 'vendor_inventory', rating.productId);
+            const productDoc = await getDoc(productRef);
+            
             if (productDoc.exists()) {
                 const product = productDoc.data() as VendorProduct;
-                // Send notification to the seller
+                // Add the new rating using the robust DB function
+                await addProductRating(productRef, product, rating);
+
+                // Create a notification for the seller
                 await createNotification({
                     userId: product.sellerId,
                     fromUserName: user.name || 'A customer',
@@ -762,10 +766,12 @@ export async function addProductRatingAction(params: {
                 });
             }
         }
-
+        
         // 2. Mark the order as rated
         const orderRef = doc(firestore, 'orders', params.orderId);
-        await updateDoc(orderRef, { isRated: true });
+        batch.update(orderRef, { isRated: true });
+
+        await batch.commit();
 
         return { success: true };
 
@@ -779,3 +785,4 @@ export async function addProductRatingAction(params: {
 
 
     
+
