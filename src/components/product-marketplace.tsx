@@ -275,15 +275,20 @@ export function ProductMarketplace({ category }: ProductMarketplaceProps) {
                   <h3 className="font-semibold text-lg">Ratings & Reviews</h3>
                   {selectedProduct && selectedProduct.ratings && selectedProduct.ratings.length > 0 ? (
                     <div className="space-y-4">
-                      {selectedProduct.ratings.map((rating, index) => (
-                        <div key={index} className="border-b pb-4 last:border-b-0">
-                          <div className="flex items-center justify-between">
-                            {renderStars(rating.rating)}
-                            <p className="text-xs text-muted-foreground">{new Date(rating.ratedAt.seconds * 1000).toLocaleDateString()}</p>
-                          </div>
-                          {rating.comment && <p className="text-sm mt-2 italic">"{rating.comment}"</p>}
-                        </div>
-                      ))}
+                      {selectedProduct.ratings.map((rating, index) => {
+                        const ratingDate = rating.ratedAt?.seconds 
+                            ? new Date(rating.ratedAt.seconds * 1000).toLocaleDateString() 
+                            : 'Just now';
+                        return (
+                            <div key={index} className="border-b pb-4 last:border-b-0">
+                            <div className="flex items-center justify-between">
+                                {renderStars(rating.rating)}
+                                <p className="text-xs text-muted-foreground">{ratingDate}</p>
+                            </div>
+                            {rating.comment && <p className="text-sm mt-2 italic">"{rating.comment}"</p>}
+                            </div>
+                        )
+                      })}
                     </div>
                   ) : (
                     <p className="text-sm text-muted-foreground">No reviews yet for this product.</p>
