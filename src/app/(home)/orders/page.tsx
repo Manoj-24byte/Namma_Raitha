@@ -11,6 +11,7 @@ import { Separator } from '@/components/ui/separator';
 import { Badge } from '@/components/ui/badge';
 import Image from 'next/image';
 import { ProtectedRoute } from '@/components/protected-route';
+import { usePathname } from 'next/navigation';
 
 const statusIcons: Record<OrderStatusUpdate['status'], React.ReactNode> = {
   'Order Placed': <CheckCircle className="h-5 w-5 text-green-500" />,
@@ -31,6 +32,7 @@ function OrderHistoryClient() {
   const { user } = useAuth();
   const [orders, setOrders] = useState<Order[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const pathname = usePathname();
 
   useEffect(() => {
     if (user?.id) {
@@ -43,7 +45,7 @@ function OrderHistoryClient() {
         })
         .finally(() => setIsLoading(false));
     }
-  }, [user]);
+  }, [user, pathname]);
   
   if (isLoading) {
     return (
