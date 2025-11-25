@@ -16,7 +16,6 @@ export interface ChatMessage {
 export interface ChatSession {
     id: string;
     participants: string[];
-    participantDetails: { [key: string]: { name: string; avatarUrl?: string; role: 'farmer' | 'company' } };
     lastMessage?: {
         content: string;
         senderId: string;

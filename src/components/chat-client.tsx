@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
@@ -20,26 +19,13 @@ import { fetchAllUsers, findUserById } from '@/lib/users-db';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogTrigger } from './ui/dialog';
 import { Separator } from './ui/separator';
 import { cn } from '@/lib/utils';
+import type { ChatSession as DbChatSession, ChatMessage as DbChatMessage } from '@/lib/chat-db';
 
-type Message = {
-    id: string;
-    senderId: string;
-    content: string;
-    timestamp: any;
-    isRead: boolean;
-}
+type Message = DbChatMessage;
 
-type ChatSession = {
-    id: string;
-    participants: string[];
+type ChatSession = DbChatSession & {
     participantDetails: { [key: string]: { name: string; avatarUrl?: string; role: 'farmer' | 'company' | 'seller' } };
-    lastMessage?: {
-        content: string;
-        senderId: string;
-        timestamp: any;
-    };
-    unreadCounts: { [userId: string]: number };
-}
+};
 
 
 export function ChatClient() {
@@ -136,7 +122,7 @@ export function ChatClient() {
   }, [messages, isChatLoading]);
 
   const markMessagesAsRead = useCallback(async (chatId: string) => {
-    if (!currentUser || !chatId) return;
+    if (!currentUser || !chatId || !selectedSession) return;
     
     // Find messages sent by the other user that are unread
     const messagesRef = collection(firestore, 'chatSessions', chatId, 'messages');
@@ -232,7 +218,8 @@ export function ChatClient() {
             [currentUser.id]: { name: currentUser.name || currentUser.companyName, avatarUrl: currentUser.avatarUrl || '', role: currentUser.role },
             [otherUser.id]: { name: otherUser.name || otherUser.companyName || otherUser.businessName, avatarUrl: otherUser.avatarUrl || '', role: otherUser.role }
         },
-        unreadCounts: { [currentUser.id]: 0, [otherUser.id]: 0 }
+        unreadCounts: { [currentUser.id]: 0, [otherUser.id]: 0 },
+        createdAt: new Date(),
     };
     setSelectedSession(newSession);
     setMessages([]); // Clear messages for the new chat
@@ -257,8 +244,9 @@ export function ChatClient() {
         if (!chatDocSnap.exists()) {
              batch.set(chatDocRef, {
                 participants: selectedSession.participants,
-                participantDetails: selectedSession.participantDetails,
-                unreadCounts: { [currentUser.id]: 0, [otherParticipantId]: 0 }
+                participantDetails: selectedSession.participantDetails, // This might not be fully populated
+                unreadCounts: { [currentUser.id]: 0, [otherParticipantId]: 0 },
+                createdAt: serverTimestamp()
             });
         }
         
@@ -274,10 +262,16 @@ export function ChatClient() {
 
         const currentUnread = chatDocSnap.exists() ? chatDocSnap.data().unreadCounts[otherParticipantId] || 0 : 0;
         
-        batch.update(chatDocRef, {
+        const updateData: any = {
             lastMessage: { content: newMessage, timestamp: serverTimestamp(), senderId: currentUser.id },
             [`unreadCounts.${otherParticipantId}`]: currentUnread + 1
-        });
+        };
+
+        if(chatDocSnap.exists()) {
+            batch.update(chatDocRef, updateData);
+        } else {
+            batch.set(chatDocRef, updateData, { merge: true });
+        }
         
         await batch.commit();
         setNewMessage('');
