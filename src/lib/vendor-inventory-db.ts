@@ -62,40 +62,34 @@ export const addProductRating = async (productId: string, userId: string, rating
     }
 
     const productData = productSnap.data();
-    const existingRatings = productData.ratings || [];
+    const existingRatings = (productData.ratings || []) as { userId: string; rating: number; comment?: string; ratedAt: any }[];
 
-    // Check if user has already rated
-    const userRatingIndex = existingRatings.findIndex((r: any) => r.userId === userId);
-    
-    const newRatingPayload: { userId: string; rating: number; ratedAt: any; comment?: string } = {
+    const newRatingPayload = {
         userId,
         rating,
+        comment: comment || '',
         ratedAt: serverTimestamp(),
     };
-    if (comment) {
-        newRatingPayload.comment = comment;
-    }
 
+    const userRatingIndex = existingRatings.findIndex((r) => r.userId === userId);
 
+    let updatedRatings;
     if (userRatingIndex > -1) {
-        // User has already rated, so we update their existing rating
-        const newRatings = [...existingRatings];
-        // Preserve old comment if new one is not provided, or overwrite
-        newRatings[userRatingIndex] = { 
-            ...newRatings[userRatingIndex], 
-            rating: newRatingPayload.rating,
-            comment: newRatingPayload.comment ?? newRatings[userRatingIndex].comment,
-            ratedAt: newRatingPayload.ratedAt,
+        // User has rated before, update their rating
+        updatedRatings = [...existingRatings];
+        updatedRatings[userRatingIndex] = {
+            ...updatedRatings[userRatingIndex], // Preserve original ratedAt if needed, though overwriting is fine
+            ...newRatingPayload, // Overwrite with new rating, comment, and timestamp
         };
-         await updateDoc(productRef, {
-            ratings: newRatings
-        });
     } else {
-        // New rating, add to the array
-        await updateDoc(productRef, {
-            ratings: arrayUnion(newRatingPayload)
-        });
+        // New rating, add it to the array
+        updatedRatings = [...existingRatings, newRatingPayload];
     }
+
+    // Overwrite the entire array. This is the most reliable way.
+    await updateDoc(productRef, {
+        ratings: updatedRatings
+    });
 };
 
 
