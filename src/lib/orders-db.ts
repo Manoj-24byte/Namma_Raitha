@@ -35,15 +35,9 @@ export const createOrder = async (orderData: { userId: string, items: CartItem[]
         throw new Error("Failed to retrieve created order.");
     }
     
-    // Return a complete Order object, matching what the client expects
     return {
         orderId: docRef.id,
-        userId: createdData.userId,
-        items: createdData.items,
-        totalAmount: createdData.totalAmount,
-        status: createdData.status,
-        // The server timestamp isn't available on the client immediately,
-        // so we use a client-side date for the optimistic response.
+        ...createdData,
         createdAt: new Date(), 
     } as Order;
 };
