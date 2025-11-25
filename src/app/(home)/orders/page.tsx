@@ -34,20 +34,7 @@ function OrderHistoryClient() {
       getUserOrdersAction(user.id)
         .then((res) => {
           if (res.success && res.data) {
-            // If the user is a seller, filter orders to only show items they sold.
-            if (user.role === 'seller') {
-              const sellerOrders = res.data.map(order => {
-                const sellerItems = order.items.filter(item => item.sellerId === user.id);
-                // If there are items for this seller in the order, return the order with only those items
-                if (sellerItems.length > 0) {
-                  return { ...order, items: sellerItems };
-                }
-                return null;
-              }).filter(Boolean) as Order[]; // filter out nulls
-              setOrders(sellerOrders);
-            } else {
-              setOrders(res.data);
-            }
+            setOrders(res.data);
           }
         })
         .finally(() => setIsLoading(false));
@@ -82,6 +69,12 @@ function OrderHistoryClient() {
         </Card>
 
         {orders.map((order) => {
+            const itemsForDisplay = user?.role === 'seller' 
+                ? order.items.filter(item => item.sellerId === user.id)
+                : order.items;
+            
+            if (itemsForDisplay.length === 0) return null;
+
             return (
                 <Card key={order.orderId}>
                     <CardHeader>
@@ -95,7 +88,7 @@ function OrderHistoryClient() {
                     </CardHeader>
                     <CardContent>
                         <div className="space-y-4">
-                            {order.items.map(item => (
+                            {itemsForDisplay.map(item => (
                                 <div key={item.id} className="flex flex-col gap-4 border-b pb-4 last:border-b-0">
                                     <div className="flex items-center gap-4">
                                         <Image src={item.image} alt={item.name} width={64} height={64} className="rounded-md object-cover" />

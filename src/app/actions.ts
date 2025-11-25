@@ -1,3 +1,4 @@
+
 'use server';
 import { generateRemedies, type GenerateRemediesInput as GenRemediesInput } from '@/ai/flows/generate-remedies';
 import { diagnoseTextQuery, type DiagnoseTextQueryOutput as GenTextQueryOutput } from '@/ai/flows/diagnose-text-query';
@@ -749,8 +750,12 @@ export async function getUserOrdersAction(userId: string): Promise<{ success: bo
     try {
         const user = await findUserById(userId, 'users') || await findUserById(userId, 'sellers');
 
+        if (!user) {
+            return { success: false, error: "User not found." };
+        }
+
         let orders: Order[];
-        if (user?.role === 'seller') {
+        if (user.role === 'seller') {
             orders = await getSellerOrders(userId);
         } else {
             orders = await getUserOrders(userId);
