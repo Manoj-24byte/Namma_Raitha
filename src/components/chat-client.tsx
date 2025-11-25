@@ -35,8 +35,8 @@ type ChatSession = {
     participantDetails: { [key: string]: { name: string; avatarUrl?: string; role: 'farmer' | 'company' } };
     lastMessage?: {
         content: string;
-        timestamp: any;
         senderId: string;
+        timestamp: any;
     },
     unreadCounts: { [userId: string]: number };
 }
@@ -210,8 +210,8 @@ export function ChatClient() {
         id: chatId,
         participants: [currentUser.id, otherUser.id],
         participantDetails: {
-            [currentUser.id]: { name: currentUser.name || currentUser.companyName, avatarUrl: currentUser.avatarUrl, role: currentUser.role },
-            [otherUser.id]: { name: otherUser.name || otherUser.companyName, avatarUrl: otherUser.avatarUrl, role: otherUser.role }
+            [currentUser.id]: { name: currentUser.name || currentUser.companyName, avatarUrl: currentUser.avatarUrl || '', role: currentUser.role },
+            [otherUser.id]: { name: otherUser.name || otherUser.companyName, avatarUrl: otherUser.avatarUrl || '', role: otherUser.role }
         },
         unreadCounts: { [currentUser.id]: 0, [otherUser.id]: 0 }
     };
@@ -238,7 +238,10 @@ export function ChatClient() {
         if (!chatDocSnap.exists()) {
              batch.set(chatDocRef, {
                 participants: selectedSession.participants,
-                participantDetails: selectedSession.participantDetails,
+                participantDetails: {
+                    [currentUser.id]: { name: currentUser.name || currentUser.companyName, avatarUrl: currentUser.avatarUrl || '', role: currentUser.role },
+                    [otherParticipantId]: selectedSession.participantDetails[otherParticipantId]
+                },
                 unreadCounts: { [currentUser.id]: 0, [otherParticipantId]: 0 }
             });
         }
