@@ -27,7 +27,7 @@ type ProductRatingState = {
     comment: string;
 };
 
-function RatingDialog({ order, onRatingSubmit }: { order: Order; onRatingSubmit: () => void }) {
+function RatingDialog({ order, onRatingSubmit, onOpenChange }: { order: Order; onRatingSubmit: () => void, onOpenChange: (open: boolean) => void }) {
     const [ratings, setRatings] = useState<Record<string, ProductRatingState>>({});
     const [isSubmitting, setIsSubmitting] = useState(false);
     const { toast } = useToast();
@@ -36,7 +36,7 @@ function RatingDialog({ order, onRatingSubmit }: { order: Order; onRatingSubmit:
     const handleSetRating = (productId: string, rating: number) => {
         setRatings(prev => ({ 
             ...prev, 
-            [productId]: { ...prev[productId], rating }
+            [productId]: { ...(prev[productId] || { comment: '' }), rating }
         }));
     };
     
@@ -65,8 +65,9 @@ function RatingDialog({ order, onRatingSubmit }: { order: Order; onRatingSubmit:
             onRatingSubmit();
         } catch (error: any) {
             toast({ variant: 'destructive', title: 'Error', description: error.message || 'Failed to submit ratings.' });
+        } finally {
+            setIsSubmitting(false);
         }
-        setIsSubmitting(false);
     }
 
     return (
@@ -75,7 +76,7 @@ function RatingDialog({ order, onRatingSubmit }: { order: Order; onRatingSubmit:
                 <DialogTitle>Rate Products</DialogTitle>
                 <DialogDescription>Your feedback helps other farmers.</DialogDescription>
             </DialogHeader>
-            <div className="space-y-4 py-4">
+            <div className="space-y-4 py-4 max-h-[60vh] overflow-y-auto">
                 {order.items.map(item => (
                     <div key={item.id} className="flex flex-col gap-4 p-4 border rounded-md">
                         <p className="font-semibold">{item.name}</p>
@@ -100,7 +101,7 @@ function RatingDialog({ order, onRatingSubmit }: { order: Order; onRatingSubmit:
                 ))}
             </div>
             <DialogFooter>
-                <Button variant="ghost" onClick={onRatingSubmit}>Cancel</Button>
+                <Button variant="ghost" onClick={() => onOpenChange(false)}>Cancel</Button>
                 <Button onClick={handleSubmitRatings} disabled={isSubmitting || Object.keys(ratings).length === 0}>
                     {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                     Submit Ratings
@@ -182,7 +183,7 @@ function OrderHistoryClient() {
   }
 
   return (
-    <Dialog onOpenChange={() => setOrderToRate(null)}>
+    <Dialog open={!!orderToRate} onOpenChange={(open) => !open && setOrderToRate(null)}>
         <div className="space-y-6">
             <Card>
                 <CardHeader>
@@ -211,11 +212,9 @@ function OrderHistoryClient() {
                                         </Button>
                                     )}
                                     {isRateable && (
-                                        <DialogTrigger asChild>
-                                            <Button size="sm" variant="outline" onClick={() => setOrderToRate(order)}>
-                                                <Star className="mr-2 h-4 w-4" /> Rate Products
-                                            </Button>
-                                        </DialogTrigger>
+                                        <Button size="sm" variant="outline" onClick={() => setOrderToRate(order)}>
+                                            <Star className="mr-2 h-4 w-4" /> Rate Products
+                                        </Button>
                                     )}
                                 </div>
                             </div>
@@ -265,7 +264,10 @@ function OrderHistoryClient() {
                 </AlertDialogContent>
             </AlertDialog>
             
-            {orderToRate && <RatingDialog order={orderToRate} onRatingSubmit={() => setOrderToRate(null)} />}
+            {orderToRate && <RatingDialog order={orderToRate} onRatingSubmit={() => {
+                setOrderToRate(null);
+                fetchOrders(); // Refresh orders to potentially hide the rate button
+            }} onOpenChange={(open) => !open && setOrderToRate(null)} />}
         </div>
     </Dialog>
   )
@@ -285,5 +287,3 @@ export default function OrderHistoryPage() {
         </ProtectedRoute>
     )
 }
-
-    
