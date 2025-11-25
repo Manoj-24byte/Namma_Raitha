@@ -747,18 +747,25 @@ export async function createOrderAction(
 
 export async function getUserOrdersAction(userId: string): Promise<{ success: boolean; data?: Order[]; error?: string }> {
     try {
-        // Correctly find if the user is a regular user or a seller
-        let user = await findUserById(userId, 'users');
-        if (!user) {
-            user = await findUserById(userId, 'sellers');
+        // First, check if the user is a seller.
+        let user = await findUserById(userId, 'sellers');
+        let role: 'seller' | 'farmer' | 'company' | 'admin' | null = null;
+        if (user && user.role === 'seller') {
+            role = 'seller';
+        } else {
+            // If not a seller, check if they are a user (farmer/company).
+            user = await findUserById(userId, 'users');
+            if (user) {
+                role = user.role as 'farmer' | 'company';
+            }
         }
-
-        if (!user) {
-            return { success: false, error: "User not found." };
+        
+        if (!user || !role) {
+             return { success: false, error: "User not found." };
         }
 
         let orders: Order[];
-        if (user.role === 'seller') {
+        if (role === 'seller') {
             orders = await getSellerOrders(userId);
         } else {
             orders = await getUserOrders(userId);

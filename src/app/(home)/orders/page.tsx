@@ -28,7 +28,6 @@ function OrderHistoryClient() {
       getUserOrdersAction(user.id)
         .then((res) => {
           if (res.success && res.data) {
-            // The server action now correctly sorts and filters, so we can just set the data.
             setOrders(res.data);
           }
         })
