@@ -7,7 +7,6 @@ import { getUserOrdersAction } from '@/app/actions';
 import type { Order } from '@/lib/orders-db';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Loader2, ShoppingCart } from 'lucide-react';
-import { Separator } from '@/components/ui/separator';
 import { Badge } from '@/components/ui/badge';
 import Image from 'next/image';
 import { ProtectedRoute } from '@/components/protected-route';
@@ -30,7 +29,9 @@ function OrderHistoryClient() {
       getUserOrdersAction(user.id)
         .then((res) => {
           if (res.success && res.data) {
-            setOrders(res.data);
+            // Sort orders by date client-side to ensure consistency
+            const sortedOrders = res.data.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+            setOrders(sortedOrders);
           }
         })
         .finally(() => setIsLoading(false));
@@ -79,10 +80,13 @@ function OrderHistoryClient() {
                     <div className="space-y-4">
                         {order.items.map(item => (
                             <div key={item.id} className="flex items-center gap-4 border-b pb-4 last:border-b-0">
-                                <Image src={item.image} alt={item.name} width={64} height={64} className="rounded-md object-cover" />
+                                <div className="relative h-16 w-16 rounded-md overflow-hidden bg-muted">
+                                    <Image src={item.image} alt={item.name} fill className="object-cover" />
+                                </div>
                                 <div className="flex-1">
                                     <p className="font-semibold">{item.name}</p>
-                                    <p className="text-sm text-muted-foreground">{item.quantity} x {formatCurrency(item.price)}</p>
+                                    <p className="text-sm text-muted-foreground">Qty: {item.quantity} &times; {formatCurrency(item.price)}</p>
+                                    {user?.role === 'farmer' && <p className="text-xs text-muted-foreground">Sold by: {item.sellerName}</p>}
                                 </div>
                                 <p className="font-semibold">{formatCurrency(item.quantity * item.price)}</p>
                             </div>
