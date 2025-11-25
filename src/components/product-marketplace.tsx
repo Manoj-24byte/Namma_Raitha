@@ -30,6 +30,9 @@ interface EnrichedVendorProduct extends VendorProduct {
     seller?: User;
 }
 
+type EnrichedRating = VendorProduct['ratings'][0] & { reviewerName?: string };
+
+
 const renderStars = (rating: number) => {
     const fullStars = Math.floor(rating);
     const halfStar = rating % 1 >= 0.5; // Use 0.5 as the threshold for a half star
@@ -58,6 +61,10 @@ export function ProductMarketplace({ category }: ProductMarketplaceProps) {
   const [isLoadingGuideline, setIsLoadingGuideline] = useState(false);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const { toast } = useToast();
+  
+  const [enrichedRatings, setEnrichedRatings] = useState<EnrichedRating[]>([]);
+  const [isRatingsLoading, setIsRatingsLoading] = useState(false);
+
 
   const currentUiText = getUiText();
   
@@ -93,21 +100,43 @@ export function ProductMarketplace({ category }: ProductMarketplaceProps) {
 
   const handleProductClick = async (clickedProduct: EnrichedVendorProduct) => {
     setIsDialogOpen(true);
-    setIsLoadingGuideline(true);
-    setGuideline(null);
     setSelectedProduct(clickedProduct);
     
-    try {
-        const response = await getUsageGuidelinesAction(clickedProduct.productName, 'All');
+    // Reset states
+    setGuideline(null);
+    setEnrichedRatings([]);
+    setIsLoadingGuideline(true);
+    setIsRatingsLoading(true);
+
+    // Fetch Guidelines
+    getUsageGuidelinesAction(clickedProduct.productName, 'All').then(response => {
         if (response.success && response.data && response.data.length > 0) {
             setGuideline(response.data[0]);
         } else {
             setGuideline(null);
         }
-    } catch (error) {
+    }).catch(error => {
         console.error("Failed to fetch guidelines:", error);
-    } finally {
+    }).finally(() => {
         setIsLoadingGuideline(false);
+    });
+
+    // Fetch Reviewer Names
+    if (clickedProduct.ratings && clickedProduct.ratings.length > 0) {
+        Promise.all(clickedProduct.ratings.map(async (rating) => {
+            try {
+                const userDoc = await findUserById(rating.userId, 'users');
+                return { ...rating, reviewerName: userDoc?.name || 'Anonymous' };
+            } catch {
+                return { ...rating, reviewerName: 'Anonymous' };
+            }
+        })).then(newEnrichedRatings => {
+            setEnrichedRatings(newEnrichedRatings);
+        }).finally(() => {
+            setIsRatingsLoading(false);
+        });
+    } else {
+        setIsRatingsLoading(false);
     }
   }
 
@@ -273,19 +302,24 @@ export function ProductMarketplace({ category }: ProductMarketplaceProps) {
                 <div className="md:col-span-2 space-y-4">
                   <Separator />
                   <h3 className="font-semibold text-lg">Ratings & Reviews</h3>
-                  {selectedProduct && selectedProduct.ratings && selectedProduct.ratings.length > 0 ? (
+                  {isRatingsLoading ? (
+                      <Skeleton className="h-24 w-full" />
+                  ) : enrichedRatings.length > 0 ? (
                     <div className="space-y-4">
-                      {selectedProduct.ratings.map((rating, index) => {
-                        const ratingDate = rating.ratedAt?.seconds 
-                            ? new Date(rating.ratedAt.seconds * 1000).toLocaleDateString() 
+                      {enrichedRatings.map((rating, index) => {
+                        const ratingDate = rating.ratedAt?.toDate 
+                            ? rating.ratedAt.toDate().toLocaleDateString()
                             : 'Just now';
                         return (
                             <div key={index} className="border-b pb-4 last:border-b-0">
-                            <div className="flex items-center justify-between">
-                                {renderStars(rating.rating)}
-                                <p className="text-xs text-muted-foreground">{ratingDate}</p>
-                            </div>
-                            {rating.comment && <p className="text-sm mt-2 italic">"{rating.comment}"</p>}
+                                <div className="flex items-center justify-between">
+                                    <div className='flex flex-col'>
+                                        {renderStars(rating.rating)}
+                                        <span className="text-xs font-semibold">{rating.reviewerName}</span>
+                                    </div>
+                                    <p className="text-xs text-muted-foreground">{ratingDate}</p>
+                                </div>
+                                {rating.comment && <p className="text-sm mt-2 italic">"{rating.comment}"</p>}
                             </div>
                         )
                       })}
