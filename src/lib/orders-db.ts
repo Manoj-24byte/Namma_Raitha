@@ -1,10 +1,7 @@
 
-
 import { collection, addDoc, getDocs, query, orderBy, serverTimestamp, where, getDoc } from 'firebase/firestore';
 import { firestore } from './firebase';
 import type { CartItem } from '@/components/cart-sheet';
-import { v4 as uuidv4 } from 'uuid';
-
 
 export type OrderStatus = 'Order Placed' | 'Processing' | 'Shipped' | 'Out for Delivery' | 'Delivered';
 
@@ -25,10 +22,9 @@ export const createOrder = async (orderData: { userId: string, items: CartItem[]
         ...orderData,
         createdAt: serverTimestamp(),
         status: 'Order Placed' as OrderStatus,
-    }
+    };
     
     const docRef = await addDoc(ordersCollection, newOrderData);
-
     const createdDoc = await getDoc(docRef);
     const createdData = createdDoc.data();
 
@@ -39,7 +35,7 @@ export const createOrder = async (orderData: { userId: string, items: CartItem[]
     return {
         orderId: docRef.id,
         ...createdData,
-        createdAt: new Date(), 
+        createdAt: new Date(), // Return a client-side date for immediate use
     } as Order;
 };
 
@@ -56,4 +52,6 @@ export const getUserOrders = async (userId: string): Promise<Order[]> => {
         ...doc.data(),
         orderId: doc.id,
     })) as Order[];
-}
+};
+
+    
