@@ -10,7 +10,7 @@ import { summarizeHistory } from '@/ai/flows/summarize-history';
 import { fetchGuidelines, type Guideline } from '@/lib/guidelines-db';
 import { createContract, type Contract, updateContractStatus, addFarmerUpdate, FarmerUpdate, addCompanyGuideline, CompanyGuideline, deleteContract, acceptContract, getContract } from '@/lib/contracts-db';
 import { fetchAllUsers, type User, updateUserInDb, deleteUserFromDb, findUserById } from '@/lib/users-db';
-import { Timestamp, doc, setDoc, writeBatch, collection, addDoc, getDoc, updateDoc } from 'firebase/firestore';
+import { Timestamp, doc, setDoc, writeBatch, collection, addDoc, getDoc, updateDoc, serverTimestamp } from 'firebase/firestore';
 import { firestore } from '@/lib/firebase';
 import { getPosts, addPostToDb, ForumPost, getPost, getCommentsForPost, addCommentToDb, ForumComment, togglePostLike, updatePost, deletePost } from '@/lib/forum-db';
 import { Listing, deleteListingFromDb, updateListingInDb } from '@/lib/listings-db';
@@ -735,39 +735,28 @@ type ProductRating = {
 };
 
 export async function addProductRatingAction(params: {
-    orderId: string, 
+    orderId: string,
     ratings: ProductRating[]
 }): Promise<{ success: boolean; error?: string }> {
     try {
-        const batch = writeBatch(firestore);
-
-        // 1. Add/update ratings for each product
+        // 1. Update ratings for each product using a robust read-modify-write
         for (const rating of params.ratings) {
-             const productRef = doc(firestore, 'vendor_inventory', rating.productId);
-             // We use arrayUnion to add the new rating. For simplicity, we are not handling updates to existing ratings.
-             // A more robust solution would fetch the doc, update the array, and then set it.
-             batch.update(productRef, {
-                 ratings: arrayUnion({
-                     userId: rating.userId,
-                     rating: rating.rating,
-                     comment: rating.comment || null,
-                     ratedAt: serverTimestamp(),
-                 })
-             });
+            await addProductRating(rating.productId, rating.userId, rating.rating, rating.comment);
         }
-        
+
         // 2. Mark the order as rated
         const orderRef = doc(firestore, 'orders', params.orderId);
-        batch.update(orderRef, { isRated: true });
+        await updateDoc(orderRef, { isRated: true });
 
-        await batch.commit();
-        
         return { success: true };
 
     } catch (error: any) {
-        console.error("Error adding product rating:", error);
-        return { success: false, error: error.message || "Failed to add rating." };
+        console.error("Error in addProductRatingAction:", error);
+        return { success: false, error: error.message || "Failed to add ratings." };
     }
 }
+
+    
+
 
     

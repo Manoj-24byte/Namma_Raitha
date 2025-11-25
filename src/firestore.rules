@@ -14,7 +14,9 @@ service cloud.firestore {
     }
 
     function isApprovedSeller() {
-      return request.auth.token.role == 'seller' && request.auth.token.status == 'approved';
+      // It's safer to read the role from the database rather than a custom token,
+      // unless you have a robust system for minting tokens.
+      return request.auth.uid != null && get(/databases/$(database)/documents/sellers/$(request.auth.uid)).data.status == 'approved';
     }
 
     function isAdmin() {
@@ -33,8 +35,8 @@ service cloud.firestore {
     match /sellers/{sellerId} {
       // Allow unauthenticated creation for registration
       allow create: if request.auth == null;
-      // Owner or admin can read.
-      allow read: if isOwner(sellerId) || isAdmin();
+      // Owner or admin can read. Users who are logged in can read for profile lookups.
+      allow read: if isSignedIn();
       // Only the owner can update their own profile for corrections.
       // Admin can update for approval/rejection.
       allow update: if isOwner(sellerId) || isAdmin();
@@ -44,8 +46,10 @@ service cloud.firestore {
     // Vendor Inventory collection
     match /vendor_inventory/{productId} {
       allow read: if isSignedIn();
-      // Only an approved seller can add, update, or delete their own products
-      allow create, update, delete: if isApprovedSeller() && request.resource.data.sellerId == request.auth.uid;
+      // Only an approved seller can add or delete their own products
+      allow create, delete: if isApprovedSeller() && request.resource.data.sellerId == request.auth.uid;
+      // Allow any authenticated user to update (for adding ratings)
+      allow update: if isSignedIn();
     }
     
     // Forum Posts collection
@@ -113,19 +117,26 @@ service cloud.firestore {
       // Allow a user to create an order if the order's userId matches their own UID
       allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
       
-      // Allow a user to read their own order document, OR an approved seller to read an order containing their product
+      // Allow a user to read their own order document OR an approved seller to read an order containing their product
       allow read: if isSignedIn() && (
         isOwner(resource.data.userId) || 
         (isApprovedSeller() && request.auth.uid in resource.data.sellerIds)
+      );
+      
+      // Allow user/seller to update an order (e.g. status change)
+      allow update: if isSignedIn() && (
+        isOwner(resource.data.userId) || isApprovedSeller()
       );
 
       // Allow a user to list/query their own orders.
       // Allow a seller to query for orders containing their products.
       allow list: if isSignedIn() && 
         (
-          (request.query.limit == 1 || (request.query.where.size() > 0 && request.query.where[0][0] == 'userId' && request.query.where[0][2] == request.auth.uid)) ||
-          (isApprovedSeller() && (request.query.limit == 1 || (request.query.where.size() > 0 && request.query.where[0][0] == 'sellerIds' && request.query.where[0][1] == 'array-contains' && request.query.where[0][2] == request.auth.uid)))
+          (request.query.limit == 1 || request.query.where[0][2] == request.auth.uid) ||
+          (isApprovedSeller() && request.query.where[0][2] == request.auth.uid)
         );
     }
   }
 }
+
+    
