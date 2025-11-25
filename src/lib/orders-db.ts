@@ -85,8 +85,10 @@ export const getSellerOrders = async (sellerId: string): Promise<Order[]> => {
     const sellerSpecificOrders: Order[] = snapshot.docs.map(doc => {
         const fullOrder = { ...doc.data(), orderId: doc.id } as Order;
         
+        // Filter items to only include those belonging to the current seller
         const sellerItems = fullOrder.items.filter(item => item.sellerId === sellerId);
         
+        // Recalculate the total amount based on only the seller's items
         const sellerTotalAmount = sellerItems.reduce((acc, item) => acc + item.price * item.quantity, 0);
 
         return {
@@ -94,7 +96,7 @@ export const getSellerOrders = async (sellerId: string): Promise<Order[]> => {
             items: sellerItems,
             totalAmount: sellerTotalAmount,
         };
-    }).filter(order => order.items.length > 0);
+    }).filter(order => order.items.length > 0); // Ensure the order has items for this seller
     
     // Sort by date manually to avoid needing a composite index
     sellerSpecificOrders.sort((a, b) => b.createdAt.toDate().getTime() - a.createdAt.toDate().getTime());
@@ -129,6 +131,20 @@ export const cancelOrder = async (orderId: string, userId: string): Promise<Orde
     }
 
     await updateDoc(orderRef, { status: 'Cancelled' });
+    
+    const updatedDoc = await getDoc(orderRef);
+    return { ...updatedDoc.data(), orderId: updatedDoc.id } as Order;
+}
+
+export const updateOrderStatus = async (orderId: string, status: OrderStatus): Promise<Order> => {
+    const orderRef = doc(ordersCollection, orderId);
+    const orderSnap = await getDoc(orderRef);
+
+    if (!orderSnap.exists()) {
+        throw new Error("Order not found.");
+    }
+
+    await updateDoc(orderRef, { status });
     
     const updatedDoc = await getDoc(orderRef);
     return { ...updatedDoc.data(), orderId: updatedDoc.id } as Order;

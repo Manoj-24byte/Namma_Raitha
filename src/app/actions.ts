@@ -18,7 +18,7 @@ import { getChatSessionsForUser, getMessagesForSession, createNewChatSession, de
 import type { ChatSession, ChatMessage } from '@/lib/chat-db';
 import { createNotification, getNotificationsForUser, markNotificationsAsRead, type Notification } from '@/lib/notifications-db';
 import { getVendorProducts, addVendorProduct, updateVendorProduct, deleteVendorProduct, type VendorProduct, getProductsByCategory } from '@/lib/vendor-inventory-db';
-import { createOrder, getUserOrders, type Order, getSellerOrders, cancelOrder } from '@/lib/orders-db';
+import { createOrder, getUserOrders, type Order, getSellerOrders, cancelOrder, updateOrderStatus, type OrderStatus } from '@/lib/orders-db';
 import type { CartItem } from '@/components/cart-sheet';
 
 const findUserByIdOnServer = async (id: string): Promise<any | null> => {
@@ -696,5 +696,26 @@ export async function cancelOrderAction(orderId: string, userId: string): Promis
     } catch (error: any) {
         console.error("Error cancelling order:", error);
         return { success: false, error: error.message || "Failed to cancel order." };
+    }
+}
+
+export async function updateOrderStatusAction(orderId: string, status: OrderStatus): Promise<{ success: boolean; data?: Order; error?: string }> {
+    try {
+        const result = await updateOrderStatus(orderId, status);
+        const order = await getDoc(doc(firestore, 'orders', orderId));
+        const orderData = order.data() as Order;
+
+        if (status === 'Processing') {
+             await createNotification({
+                userId: orderData.userId,
+                fromUserName: 'The seller', // This could be improved by fetching seller name
+                message: `has accepted your order #${orderId.substring(0, 6)} and is now processing it.`,
+                link: '/order-history',
+            });
+        }
+        return { success: true, data: serializeTimestamps(result) };
+    } catch (error: any) {
+        console.error("Error updating order status:", error);
+        return { success: false, error: error.message || "Failed to update order status." };
     }
 }
