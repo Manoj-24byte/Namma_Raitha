@@ -71,7 +71,7 @@ type FarmerRegisterData = z.infer<typeof farmerRegisterSchema>;
 type BusinessRegisterData = z.infer<typeof businessRegisterSchema>;
 
 
-const FarmerLoginForm = ({ onSubmit, isSubmitting, T }) => {
+const FarmerLoginForm = ({ onSubmit, isSubmitting, T }: { onSubmit: (data: FarmerLoginData) => void, isSubmitting: boolean, T: any }) => {
     const form = useForm<FarmerLoginData>({
         resolver: zodResolver(farmerLoginSchema),
         defaultValues: { phoneNumber: '' },
@@ -96,7 +96,7 @@ const FarmerLoginForm = ({ onSubmit, isSubmitting, T }) => {
     );
 };
 
-const BusinessLoginForm = ({ onSubmit, isSubmitting, T }) => {
+const BusinessLoginForm = ({ onSubmit, isSubmitting, T }: { onSubmit: (data: BusinessLoginData) => void, isSubmitting: boolean, T: any }) => {
     const form = useForm<BusinessLoginData>({
         resolver: zodResolver(businessLoginSchema),
         defaultValues: { email: '', password: '' },
@@ -132,7 +132,134 @@ const BusinessLoginForm = ({ onSubmit, isSubmitting, T }) => {
     );
 };
 
-const BusinessRegisterForm = ({ onSubmit, isSubmitting, T }) => {
+const FarmerRegisterForm = ({ onSubmit, isSubmitting, T }: { onSubmit: (data: FarmerRegisterData) => void, isSubmitting: boolean, T: any }) => {
+    const form = useForm<FarmerRegisterData>({
+        resolver: zodResolver(farmerRegisterSchema),
+        defaultValues: {
+            name: '', aadhaarNumber: '', phoneNumber: '', address: '', city: '', state: '', pincode: '', landSizeAcres: 0.1,
+        },
+    });
+    return (
+        <Form {...form}>
+            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4 pt-4">
+                <FormField
+                    control={form.control}
+                    name="name"
+                    render={({ field }) => (
+                       <FormItem>
+                           <FormLabel>{T.fullName}</FormLabel>
+                           <FormControl>
+                               <Input {...field} />
+                           </FormControl>
+                           <FormMessage />
+                       </FormItem>
+                   )}
+                />
+               <FormField
+                    control={form.control}
+                    name="aadhaarNumber"
+                    render={({ field }) => (
+                       <FormItem>
+                           <FormLabel>{T.aadhaar}</FormLabel>
+                           <FormControl>
+                               <Input type="number" {...field} />
+                           </FormControl>
+                           <FormMessage />
+                       </FormItem>
+                   )}
+                />
+               <FormField
+                    control={form.control}
+                    name="phoneNumber"
+                    render={({ field }) => (
+                       <FormItem>
+                           <FormLabel>{T.phone}</FormLabel>
+                           <FormControl>
+                               <Input type="tel" {...field} />
+                           </FormControl>
+                           <FormMessage />
+                       </FormItem>
+                   )}
+                />
+               <FormField
+                    control={form.control}
+                    name="address"
+                    render={({ field }) => (
+                       <FormItem>
+                           <FormLabel>{T.address}</FormLabel>
+                           <FormControl>
+                               <Input {...field} placeholder={T.addressPlaceholder} />
+                           </FormControl>
+                           <FormMessage />
+                       </FormItem>
+                   )}
+                />
+               <div className="grid grid-cols-2 gap-4">
+                   <FormField
+                        control={form.control}
+                        name="city"
+                        render={({ field }) => (
+                           <FormItem>
+                               <FormLabel>{T.city}</FormLabel>
+                               <FormControl>
+                                   <Input {...field} />
+                               </FormControl>
+                               <FormMessage />
+                           </FormItem>
+                       )}
+                    />
+                   <FormField
+                        control={form.control}
+                        name="state"
+                        render={({ field }) => (
+                           <FormItem>
+                               <FormLabel>{T.state}</FormLabel>
+                               <FormControl>
+                                   <Input {...field} />
+                               </FormControl>
+                               <FormMessage />
+                           </FormItem>
+                       )}
+                    />
+               </div>
+               <div className="grid grid-cols-2 gap-4">
+                   <FormField
+                        control={form.control}
+                        name="pincode"
+                        render={({ field }) => (
+                           <FormItem>
+                               <FormLabel>{T.pincode}</FormLabel>
+                               <FormControl>
+                                   <Input type="number" {...field} />
+                               </FormControl>
+                               <FormMessage />
+                           </FormItem>
+                       )}
+                    />
+                   <FormField
+                        control={form.control}
+                        name="landSizeAcres"
+                        render={({ field }) => (
+                           <FormItem>
+                               <FormLabel>{T.landSize}</FormLabel>
+                               <FormControl>
+                                   <Input type="number" step="0.1" {...field} />
+                               </FormControl>
+                               <FormMessage />
+                           </FormItem>
+                       )}
+                    />
+               </div>
+                <Button type="submit" className="w-full mt-4" disabled={isSubmitting}>
+                    {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : T.register}
+                </Button>
+            </form>
+        </Form>
+    );
+};
+
+
+const BusinessRegisterForm = ({ onSubmit, isSubmitting, T }: { onSubmit: (data: BusinessRegisterData) => void, isSubmitting: boolean, T: any }) => {
     const form = useForm<BusinessRegisterData>({
         resolver: zodResolver(businessRegisterSchema),
         defaultValues: { role: 'company', name: '', email: '', password: '', confirmPassword: '', phone: '', licenseNumber: '', licenseUrl: '' },
@@ -304,131 +431,7 @@ const BusinessRegisterForm = ({ onSubmit, isSubmitting, T }) => {
     );
 };
 
-const FarmerRegisterForm = ({ onSubmit, isSubmitting, T }) => {
-    const form = useForm<FarmerRegisterData>({
-        resolver: zodResolver(farmerRegisterSchema),
-        defaultValues: {
-            name: '', aadhaarNumber: '', phoneNumber: '', address: '', city: '', state: '', pincode: '', landSizeAcres: 0,
-        },
-    });
-    return (
-        <Form {...form}>
-            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4 pt-4">
-                <FormField
-                    control={form.control}
-                    name="name"
-                    render={({ field }) => (
-                       <FormItem>
-                           <FormLabel>{T.fullName}</FormLabel>
-                           <FormControl>
-                               <Input {...field} />
-                           </FormControl>
-                           <FormMessage />
-                       </FormItem>
-                   )}
-                />
-               <FormField
-                    control={form.control}
-                    name="aadhaarNumber"
-                    render={({ field }) => (
-                       <FormItem>
-                           <FormLabel>{T.aadhaar}</FormLabel>
-                           <FormControl>
-                               <Input type="number" {...field} />
-                           </FormControl>
-                           <FormMessage />
-                       </FormItem>
-                   )}
-                />
-               <FormField
-                    control={form.control}
-                    name="phoneNumber"
-                    render={({ field }) => (
-                       <FormItem>
-                           <FormLabel>{T.phone}</FormLabel>
-                           <FormControl>
-                               <Input type="tel" {...field} />
-                           </FormControl>
-                           <FormMessage />
-                       </FormItem>
-                   )}
-                />
-               <FormField
-                    control={form.control}
-                    name="address"
-                    render={({ field }) => (
-                       <FormItem>
-                           <FormLabel>{T.address}</FormLabel>
-                           <FormControl>
-                               <Input {...field} placeholder={T.addressPlaceholder} />
-                           </FormControl>
-                           <FormMessage />
-                       </FormItem>
-                   )}
-                />
-               <div className="grid grid-cols-2 gap-4">
-                   <FormField
-                        control={form.control}
-                        name="city"
-                        render={({ field }) => (
-                           <FormItem>
-                               <FormLabel>{T.city}</FormLabel>
-                               <FormControl>
-                                   <Input {...field} />
-                               </FormControl>
-                               <FormMessage />
-                           </FormItem>
-                       )}
-                    />
-                   <FormField
-                        control={form.control}
-                        name="state"
-                        render={({ field }) => (
-                           <FormItem>
-                               <FormLabel>{T.state}</FormLabel>
-                               <FormControl>
-                                   <Input {...field} />
-                               </FormControl>
-                               <FormMessage />
-                           </FormItem>
-                       )}
-                    />
-               </div>
-               <div className="grid grid-cols-2 gap-4">
-                   <FormField
-                        control={form.control}
-                        name="pincode"
-                        render={({ field }) => (
-                           <FormItem>
-                               <FormLabel>{T.pincode}</FormLabel>
-                               <FormControl>
-                                   <Input type="number" {...field} />
-                               </FormControl>
-                               <FormMessage />
-                           </FormItem>
-                       )}
-                    />
-                   <FormField
-                        control={form.control}
-                        name="landSizeAcres"
-                        render={({ field }) => (
-                           <FormItem>
-                               <FormLabel>{T.landSize}</FormLabel>
-                               <FormControl>
-                                   <Input type="number" {...field} />
-                               </FormControl>
-                               <FormMessage />
-                           </FormItem>
-                       )}
-                    />
-               </div>
-                <Button type="submit" className="w-full mt-4" disabled={isSubmitting}>
-                    {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : T.register}
-                </Button>
-            </form>
-        </Form>
-    );
-};
+
 
 export function AuthForm() {
   const { getUiText } = useLanguage();
