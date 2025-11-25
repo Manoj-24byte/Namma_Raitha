@@ -32,6 +32,8 @@ interface CartContextType {
   updateQuantity: (id: string, quantity: number) => void;
   clearCart: () => void;
   setOpen: (open: boolean) => void;
+  setRefetchProducts: (fn: () => void) => void;
+  refetchProducts: () => void;
 }
 
 const CartContext = createContext<CartContextType | undefined>(undefined);
@@ -60,6 +62,8 @@ export function CartSheet({ children }: { children: React.ReactNode }) {
     const { toast } = useToast();
     const { getUiText } = useLanguage();
     const T = getUiText();
+    const [refetchProducts, setRefetchProducts] = useState<() => void>(() => () => {});
+
 
     const addToCart = (newItem: Omit<CartItem, 'quantity'>) => {
         setCart(prevCart => {
@@ -133,6 +137,8 @@ export function CartSheet({ children }: { children: React.ReactNode }) {
         updateQuantity,
         clearCart,
         setOpen,
+        setRefetchProducts,
+        refetchProducts,
     };
 
     return (

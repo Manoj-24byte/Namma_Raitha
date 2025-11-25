@@ -50,7 +50,7 @@ const renderStars = (rating: number) => {
 
 
 export function ProductMarketplace({ category }: ProductMarketplaceProps) {
-  const { addToCart } = useCart();
+  const { addToCart, setRefetchProducts } = useCart();
   const { language, getUiText, isTranslating } = useLanguage();
   
   const [products, setProducts] = useState<EnrichedVendorProduct[]>([]);
@@ -95,7 +95,11 @@ export function ProductMarketplace({ category }: ProductMarketplaceProps) {
 
   useEffect(() => {
     fetchProductsAndSellers();
-  }, [fetchProductsAndSellers]);
+    setRefetchProducts(() => fetchProductsAndSellers);
+
+    // Cleanup on unmount
+    return () => setRefetchProducts(() => {});
+  }, [fetchProductsAndSellers, setRefetchProducts]);
 
 
   const handleProductClick = async (clickedProduct: EnrichedVendorProduct) => {
@@ -311,9 +315,11 @@ export function ProductMarketplace({ category }: ProductMarketplaceProps) {
                       {enrichedRatings.map((rating, index) => {
                         let ratingDate = 'Recently';
                         if (rating.ratedAt) {
-                            if (rating.ratedAt.toDate) { // It's a Firestore Timestamp
+                            // Check if it's a Firestore Timestamp and convert it
+                            if (typeof rating.ratedAt.toDate === 'function') {
                                 ratingDate = rating.ratedAt.toDate().toLocaleDateString();
-                            } else if (typeof rating.ratedAt === 'string') { // It's an ISO string
+                            } else if (typeof rating.ratedAt === 'string') {
+                                // If it's already a string, use it directly
                                 ratingDate = new Date(rating.ratedAt).toLocaleDateString();
                             }
                         }

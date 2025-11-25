@@ -1,3 +1,4 @@
+
 'use client';
 import { useEffect, useState, useCallback } from 'react';
 import { useAuth } from '@/context/auth-context';
@@ -14,6 +15,7 @@ import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Textarea } from '@/components/ui/textarea';
+import { useCart } from '@/components/cart-sheet';
 
 const formatCurrency = (amount: number) => {
     return `Rs ${new Intl.NumberFormat('en-IN', {
@@ -32,6 +34,7 @@ function RatingDialog({ order, onRatingSubmit, onOpenChange }: { order: Order; o
     const [isSubmitting, setIsSubmitting] = useState(false);
     const { toast } = useToast();
     const { user } = useAuth();
+    const { refetchProducts } = useCart();
 
     const handleSetRating = (productId: string, rating: number) => {
         setRatings(prev => ({ 
@@ -62,6 +65,7 @@ function RatingDialog({ order, onRatingSubmit, onOpenChange }: { order: Order; o
             });
 
             toast({ title: 'Ratings Submitted', description: 'Thank you for your feedback!' });
+            refetchProducts(); // Trigger refetch
             onRatingSubmit(order.orderId);
         } catch (error: any) {
             toast({ variant: 'destructive', title: 'Error', description: error.message || 'Failed to submit ratings.' });
