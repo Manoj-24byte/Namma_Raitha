@@ -55,23 +55,26 @@ export const createOrder = async (orderData: { userId: string, items: OrderItem[
 };
 
 export const getUserOrders = async (userId: string): Promise<Order[]> => {
-    // Simple, direct query for a farmer's orders.
-    const q = query(ordersCollection, where("userId", "==", userId), orderBy("createdAt", "desc"));
+    const q = query(ordersCollection, where("userId", "==", userId));
     const snapshot = await getDocs(q);
 
     if (snapshot.empty) {
         return [];
     }
 
-    return snapshot.docs.map(doc => ({
+    const orders = snapshot.docs.map(doc => ({
         ...doc.data(),
         orderId: doc.id,
     })) as Order[];
+    
+    // Sort by date manually to avoid needing a composite index
+    orders.sort((a, b) => b.createdAt.toDate().getTime() - a.createdAt.toDate().getTime());
+    
+    return orders;
 };
 
 export const getSellerOrders = async (sellerId: string): Promise<Order[]> => {
-    // Correctly query for all orders that include the seller's ID.
-    const q = query(ordersCollection, where("sellerIds", "array-contains", sellerId), orderBy("createdAt", "desc"));
+    const q = query(ordersCollection, where("sellerIds", "array-contains", sellerId));
     const snapshot = await getDocs(q);
 
     if (snapshot.empty) {
@@ -82,19 +85,19 @@ export const getSellerOrders = async (sellerId: string): Promise<Order[]> => {
     const sellerSpecificOrders: Order[] = snapshot.docs.map(doc => {
         const fullOrder = { ...doc.data(), orderId: doc.id } as Order;
         
-        // Filter only the items belonging to the current seller.
         const sellerItems = fullOrder.items.filter(item => item.sellerId === sellerId);
         
-        // Recalculate the total amount for only the seller's items.
         const sellerTotalAmount = sellerItems.reduce((acc, item) => acc + item.price * item.quantity, 0);
 
-        // Return a modified Order object.
         return {
             ...fullOrder,
             items: sellerItems,
             totalAmount: sellerTotalAmount,
         };
-    }).filter(order => order.items.length > 0); // Ensure we don't return orders where the seller has no items.
+    }).filter(order => order.items.length > 0);
     
+    // Sort by date manually to avoid needing a composite index
+    sellerSpecificOrders.sort((a, b) => b.createdAt.toDate().getTime() - a.createdAt.toDate().getTime());
+
     return sellerSpecificOrders;
 }
