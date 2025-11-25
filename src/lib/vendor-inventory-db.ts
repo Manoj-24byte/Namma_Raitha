@@ -1,5 +1,5 @@
 
-import { collection, addDoc, getDocs, getDoc, query, orderBy, serverTimestamp, doc, where, updateDoc, deleteDoc } from 'firebase/firestore';
+import { collection, addDoc, getDocs, getDoc, query, orderBy, serverTimestamp, doc, where, updateDoc, deleteDoc, arrayUnion } from 'firebase/firestore';
 import { firestore } from './firebase';
 import type { VendorProduct } from './types';
 
@@ -52,5 +52,36 @@ export const deleteVendorProduct = async (productId: string): Promise<void> => {
     const productRef = doc(firestore, 'vendor_inventory', productId);
     await deleteDoc(productRef);
 };
+
+export const addProductRating = async (productId: string, userId: string, rating: number): Promise<void> => {
+    const productRef = doc(inventoryCollection, productId);
+    const productSnap = await getDoc(productRef);
+
+    if (!productSnap.exists()) {
+        throw new Error("Product not found");
+    }
+
+    const productData = productSnap.data();
+    const existingRatings = productData.ratings || [];
+
+    // Check if user has already rated
+    const userRatingIndex = existingRatings.findIndex((r: any) => r.userId === userId);
+
+    if (userRatingIndex > -1) {
+        // User has already rated, so we update their existing rating
+        const newRatings = [...existingRatings];
+        newRatings[userRatingIndex] = { userId, rating, ratedAt: serverTimestamp() };
+         await updateDoc(productRef, {
+            ratings: newRatings
+        });
+    } else {
+        // New rating, add to the array
+        const newRating = { userId, rating, ratedAt: serverTimestamp() };
+        await updateDoc(productRef, {
+            ratings: arrayUnion(newRating)
+        });
+    }
+};
+
 
 export { type VendorProduct };

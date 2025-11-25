@@ -17,7 +17,7 @@ import { Listing, deleteListingFromDb, updateListingInDb } from '@/lib/listings-
 import { getChatSessionsForUser, getMessagesForSession, createNewChatSession, deleteChatSession } from '@/lib/chat-db';
 import type { ChatSession, ChatMessage } from '@/lib/chat-db';
 import { createNotification, getNotificationsForUser, markNotificationsAsRead, type Notification } from '@/lib/notifications-db';
-import { getVendorProducts, addVendorProduct, updateVendorProduct, deleteVendorProduct, type VendorProduct, getProductsByCategory } from '@/lib/vendor-inventory-db';
+import { getVendorProducts, addVendorProduct, updateVendorProduct, deleteVendorProduct, type VendorProduct, getProductsByCategory, addProductRating } from '@/lib/vendor-inventory-db';
 import { createOrder, getUserOrders, type Order, getSellerOrders, cancelOrder, updateOrderStatus, type OrderStatus } from '@/lib/orders-db';
 import type { CartItem } from '@/components/cart-sheet';
 
@@ -712,10 +712,27 @@ export async function updateOrderStatusAction(orderId: string, status: OrderStat
                 message: `has accepted your order #${orderId.substring(0, 6)} and is now processing it.`,
                 link: '/order-history',
             });
+        } else if (status === 'Delivered') {
+            await createNotification({
+                userId: orderData.userId,
+                fromUserName: 'The seller',
+                message: `Your order #${orderId.substring(0, 6)} has been delivered! You can now rate the products.`,
+                link: '/order-history',
+            });
         }
         return { success: true, data: serializeTimestamps(result) };
     } catch (error: any) {
         console.error("Error updating order status:", error);
         return { success: false, error: error.message || "Failed to update order status." };
+    }
+}
+
+export async function addProductRatingAction(params: { productId: string; userId: string; rating: number; }): Promise<{ success: boolean; error?: string }> {
+    try {
+        await addProductRating(params.productId, params.userId, params.rating);
+        return { success: true };
+    } catch (error: any) {
+        console.error("Error adding product rating:", error);
+        return { success: false, error: error.message || "Failed to add rating." };
     }
 }
