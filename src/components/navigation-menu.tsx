@@ -43,6 +43,7 @@ const navItems: Record<UserRole, { href?: string; label: string; icon: React.Rea
     { href: '/pesticides', label: 'Pesticides', icon: <SprayCan className="h-5 w-5" /> },
     { href: '/tools', label: 'Farming Tools', icon: <Wrench className="h-5 w-5" /> },
     { href: '/guidelines', label: 'Usage Guidelines', icon: <BookOpen className="h-5 w-5" /> },
+    { href: '/design', label: 'Design Diagram', icon: <Share2 className="h-5 w-5" /> },
   ],
   company: [
     { href: '/home', label: 'Home', icon: <Home className="h-5 w-5" /> },
