@@ -28,12 +28,12 @@ export const createOrder = async (orderData: { userId: string, items: CartItem[]
     
     const initialStatus: OrderStatusUpdate = {
         status: 'Order Placed',
-        timestamp: serverTimestamp()
+        timestamp: new Date() // Use client-side timestamp for initial creation in an array
     };
     
     const newOrderData = {
         ...orderData,
-        createdAt: serverTimestamp(),
+        createdAt: serverTimestamp(), // This is okay as it's not in an array
         statusHistory: [initialStatus]
     }
     
