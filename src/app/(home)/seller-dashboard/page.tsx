@@ -1,4 +1,3 @@
-
 'use client';
 
 import { ProtectedRoute } from '@/components/protected-route';
@@ -32,7 +31,7 @@ const formatCurrency = (amount: number) => {
     }).format(amount)}`;
 }
 
-function OrderTable({ orders, customerDetails, onAcceptOrder, isLoading, title, emptyMessage }: { orders: Order[], customerDetails: any, onAcceptOrder: (id: string) => void, isLoading: boolean, title: string, emptyMessage: string }) {
+function OrderTable({ orders, customerDetails, onAcceptOrder, isLoading, emptyMessage }: { orders: Order[], customerDetails: any, onAcceptOrder: (id: string) => void, isLoading: boolean, emptyMessage: string }) {
     if (isLoading) {
         return <div className="flex justify-center p-8"><Loader2 className="h-6 w-6 animate-spin" /><span>Loading orders...</span></div>
     }
@@ -41,6 +40,14 @@ function OrderTable({ orders, customerDetails, onAcceptOrder, isLoading, title, 
         return <p className="text-muted-foreground text-center py-8">{emptyMessage}</p>
     }
     
+    const getStatusVariant = (status: Order['status']) => {
+      switch (status) {
+          case 'Delivered': return 'default';
+          case 'Cancelled': return 'destructive';
+          default: return 'secondary';
+      }
+  }
+
     return (
         <Table>
             <TableHeader>
@@ -82,7 +89,7 @@ function OrderTable({ orders, customerDetails, onAcceptOrder, isLoading, title, 
                                     <Check className="mr-2 h-4 w-4" /> Accept Order
                                 </Button>
                              ) : (
-                                <Badge variant="secondary">{order.status}</Badge>
+                                <Badge variant={getStatusVariant(order.status)}>{order.status}</Badge>
                              )}
                         </TableCell>
                     </TableRow>
@@ -162,7 +169,9 @@ function SellerDashboardClient() {
     };
 
     useEffect(() => {
-        loadData();
+        if (user) {
+            loadData();
+        }
     }, [user]);
     
     useEffect(() => {
@@ -322,7 +331,6 @@ function SellerDashboardClient() {
                              customerDetails={customerDetails}
                              onAcceptOrder={handleAcceptOrder}
                              isLoading={isLoadingOrders}
-                             title="Incoming Orders"
                              emptyMessage="No new orders at the moment."
                            />
                         </TabsContent>
@@ -332,7 +340,6 @@ function SellerDashboardClient() {
                              customerDetails={customerDetails}
                              onAcceptOrder={handleAcceptOrder}
                              isLoading={isLoadingOrders}
-                             title="Orders in Progress"
                              emptyMessage="No orders are currently being processed."
                            />
                         </TabsContent>
@@ -342,7 +349,6 @@ function SellerDashboardClient() {
                              customerDetails={customerDetails}
                              onAcceptOrder={handleAcceptOrder}
                              isLoading={isLoadingOrders}
-                             title="Order History"
                              emptyMessage="No completed or cancelled orders found."
                            />
                         </TabsContent>
@@ -498,5 +504,3 @@ export default function SellerDashboardPage() {
         </ProtectedRoute>
     );
 }
-
-    
