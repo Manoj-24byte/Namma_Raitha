@@ -1,7 +1,6 @@
-
 'use client';
 
-import { useEffect, useState, useCallback, use } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import { getPostAction, getCommentsAction, addCommentAction, updatePostAction, deletePostAction } from '@/app/actions';
 import type { ForumPost, ForumComment } from '@/lib/forum-db';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from '@/components/ui/card';
@@ -34,7 +33,7 @@ const editPostSchema = z.object({
 });
 
 export default function PostPage() {
-  const params = use(useParams());
+  const params = useParams();
   const router = useRouter();
   const postId = params.postId as string;
   const [post, setPost] = useState<ForumPost | null>(null);
