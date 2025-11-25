@@ -1,4 +1,3 @@
-
 import { collection, addDoc, getDocs, query, orderBy, serverTimestamp, where, getDoc } from 'firebase/firestore';
 import { firestore } from './firebase';
 
@@ -29,11 +28,13 @@ const ordersCollection = collection(firestore, 'orders');
 
 export const createOrder = async (orderData: { userId: string, items: OrderItem[], totalAmount: number }): Promise<Order> => {
     
+    // Create an array of unique seller IDs from the items in the cart.
+    // This is crucial for allowing sellers to query for their orders.
     const sellerIds = Array.from(new Set(orderData.items.map(item => item.sellerId)));
 
     const newOrderData = {
         ...orderData,
-        sellerIds,
+        sellerIds, // Store the array of seller IDs
         createdAt: serverTimestamp(),
         status: 'Order Placed' as OrderStatus,
     };
@@ -69,6 +70,7 @@ export const getUserOrders = async (userId: string): Promise<Order[]> => {
 };
 
 export const getSellerOrders = async (sellerId: string): Promise<Order[]> => {
+    // This efficient query works because the security rules now allow it.
     const q = query(ordersCollection, where("sellerIds", "array-contains", sellerId), orderBy("createdAt", "desc"));
     const snapshot = await getDocs(q);
 

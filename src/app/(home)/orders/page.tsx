@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useEffect, useState } from 'react';
@@ -29,9 +28,8 @@ function OrderHistoryClient() {
       getUserOrdersAction(user.id)
         .then((res) => {
           if (res.success && res.data) {
-            // Sort orders by date client-side to ensure consistency
-            const sortedOrders = res.data.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
-            setOrders(sortedOrders);
+            // The server action now correctly sorts and filters, so we can just set the data.
+            setOrders(res.data);
           }
         })
         .finally(() => setIsLoading(false));
@@ -108,7 +106,7 @@ function OrderHistoryClient() {
 
 export default function OrdersPage() {
     return (
-        <ProtectedRoute allowedRoles={['farmer', 'company', 'seller']} loginPath="/">
+        <ProtectedRoute allowedRoles={['farmer', 'seller']} loginPath="/">
             <div className="flex flex-col flex-1">
                 <main className="flex-grow container mx-auto p-4 md:p-8">
                     <OrderHistoryClient />
