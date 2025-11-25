@@ -70,7 +70,7 @@ export const getUserOrders = async (userId: string): Promise<Order[]> => {
 };
 
 export const getSellerOrders = async (sellerId: string): Promise<Order[]> => {
-    // This efficient query works because the security rules now allow it.
+    // This efficient query works because the security rules allow it.
     const q = query(ordersCollection, where("sellerIds", "array-contains", sellerId), orderBy("createdAt", "desc"));
     const snapshot = await getDocs(q);
 

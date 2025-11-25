@@ -747,7 +747,11 @@ export async function createOrderAction(
 
 export async function getUserOrdersAction(userId: string): Promise<{ success: boolean; data?: Order[]; error?: string }> {
     try {
-        const user = await findUserById(userId, 'users') || await findUserById(userId, 'sellers');
+        // Correctly find if the user is a regular user or a seller
+        let user = await findUserById(userId, 'users');
+        if (!user) {
+            user = await findUserById(userId, 'sellers');
+        }
 
         if (!user) {
             return { success: false, error: "User not found." };
