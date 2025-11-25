@@ -1,5 +1,5 @@
 
-import { collection, addDoc, getDocs, query, orderBy, serverTimestamp, where, getDoc } from 'firebase/firestore';
+import { collection, addDoc, getDocs, query, serverTimestamp, where, getDoc, doc, updateDoc, Timestamp } from 'firebase/firestore';
 import { firestore } from './firebase';
 
 // This type should reflect what's stored in the cart, not the VendorProduct.
@@ -13,7 +13,7 @@ export interface OrderItem {
     sellerName: string;
 }
 
-export type OrderStatus = 'Order Placed' | 'Processing' | 'Shipped' | 'Out for Delivery' | 'Delivered';
+export type OrderStatus = 'Order Placed' | 'Processing' | 'Shipped' | 'Out for Delivery' | 'Delivered' | 'Cancelled';
 
 export interface Order {
     orderId: string;
@@ -100,4 +100,36 @@ export const getSellerOrders = async (sellerId: string): Promise<Order[]> => {
     sellerSpecificOrders.sort((a, b) => b.createdAt.toDate().getTime() - a.createdAt.toDate().getTime());
 
     return sellerSpecificOrders;
+};
+
+
+export const cancelOrder = async (orderId: string, userId: string): Promise<Order> => {
+    const orderRef = doc(ordersCollection, orderId);
+    const orderSnap = await getDoc(orderRef);
+
+    if (!orderSnap.exists()) {
+        throw new Error("Order not found.");
+    }
+
+    const orderData = orderSnap.data() as Order;
+
+    if (orderData.userId !== userId) {
+        throw new Error("You do not have permission to cancel this order.");
+    }
+    
+    if (orderData.status !== 'Order Placed') {
+        throw new Error("This order can no longer be cancelled.");
+    }
+
+    const twentyFourHours = 24 * 60 * 60 * 1000;
+    const orderTimestamp = (orderData.createdAt as Timestamp).toMillis();
+
+    if (Date.now() - orderTimestamp > twentyFourHours) {
+        throw new Error("Orders can only be cancelled within 24 hours of placement.");
+    }
+
+    await updateDoc(orderRef, { status: 'Cancelled' });
+    
+    const updatedDoc = await getDoc(orderRef);
+    return { ...updatedDoc.data(), orderId: updatedDoc.id } as Order;
 }

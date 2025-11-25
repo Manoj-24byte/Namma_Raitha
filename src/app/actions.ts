@@ -18,7 +18,7 @@ import { getChatSessionsForUser, getMessagesForSession, createNewChatSession, de
 import type { ChatSession, ChatMessage } from '@/lib/chat-db';
 import { createNotification, getNotificationsForUser, markNotificationsAsRead, type Notification } from '@/lib/notifications-db';
 import { getVendorProducts, addVendorProduct, updateVendorProduct, deleteVendorProduct, type VendorProduct, getProductsByCategory } from '@/lib/vendor-inventory-db';
-import { createOrder, getUserOrders, type Order, getSellerOrders } from '@/lib/orders-db';
+import { createOrder, getUserOrders, type Order, getSellerOrders, cancelOrder } from '@/lib/orders-db';
 import type { CartItem } from '@/components/cart-sheet';
 
 const findUserByIdOnServer = async (id: string): Promise<any | null> => {
@@ -673,7 +673,6 @@ export async function createOrderAction(
 
 export async function getUserOrdersAction(userId: string): Promise<{ success: boolean; data?: Order[]; error?: string }> {
     try {
-        // This is the critical fix: robustly check if the user is a seller.
         const sellerProfile = await findUserById(userId, 'sellers');
         
         if (sellerProfile?.role === 'seller') {
@@ -681,12 +680,21 @@ export async function getUserOrdersAction(userId: string): Promise<{ success: bo
             return { success: true, data: serializeTimestamps(orders) };
         } 
         
-        // If not a seller, assume they are a farmer/company and fetch their orders.
         const orders = await getUserOrders(userId);
         return { success: true, data: serializeTimestamps(orders) };
 
     } catch (error: any) {
         console.error("Error in getUserOrdersAction:", error);
         return { success: false, error: error.message || "Failed to fetch orders." };
+    }
+}
+
+export async function cancelOrderAction(orderId: string, userId: string): Promise<{ success: boolean, data?: Order, error?: string }> {
+    try {
+        const result = await cancelOrder(orderId, userId);
+        return { success: true, data: serializeTimestamps(result) };
+    } catch (error: any) {
+        console.error("Error cancelling order:", error);
+        return { success: false, error: error.message || "Failed to cancel order." };
     }
 }
