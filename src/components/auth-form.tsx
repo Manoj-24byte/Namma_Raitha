@@ -656,5 +656,3 @@ export function AuthForm() {
     </Card>
   );
 }
-
-    
