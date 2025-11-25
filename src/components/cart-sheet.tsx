@@ -1,16 +1,16 @@
 
 'use client';
 
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useMemo } from 'react';
 import Image from 'next/image';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger, SheetFooter } from '@/components/ui/sheet';
 import { useToast } from '@/hooks/use-toast';
-import { Separator } from './ui/separator';
 import { ScrollArea } from './ui/scroll-area';
-import { Loader2, Plus, Minus, Trash2 } from 'lucide-react';
+import { Loader2, Plus, Minus, Trash2, User } from 'lucide-react';
 import { useLanguage } from '@/context/language-context';
-
+import { Avatar, AvatarFallback, AvatarImage } from './ui/avatar';
+import { Separator } from './ui/separator';
 
 export type CartItem = {
     id: string;
@@ -18,6 +18,8 @@ export type CartItem = {
     price: number;
     image: string;
     quantity: number;
+    sellerId: string;
+    sellerName: string;
 };
 
 interface CartContextType {
@@ -94,11 +96,18 @@ export function CartSheet({ children }: { children: React.ReactNode }) {
             setOpen(false);
             toast({
                 title: T.cart.orderPlaced,
-                description: T.cart.orderPlacedDesc(itemCount, formatCurrency(total)),
+                description: `Your order for ${itemCount} item(s) will be delivered. Please pay ${formatCurrency(total)} on delivery.`,
             });
             clearCart();
         }, 2000);
     }
+
+    const groupedBySeller = useMemo(() => {
+        return cart.reduce((acc, item) => {
+            (acc[item.sellerId] = acc[item.sellerId] || { sellerName: item.sellerName, items: [] }).items.push(item);
+            return acc;
+        }, {} as Record<string, { sellerName: string; items: CartItem[] }>);
+    }, [cart]);
     
 
     const contextValue = {
@@ -121,22 +130,34 @@ export function CartSheet({ children }: { children: React.ReactNode }) {
                     {cart.length > 0 ? (
                         <>
                         <ScrollArea className="flex-1 -mx-6">
-                            <div className="px-6 space-y-4">
-                            {cart.map(item => (
-                                <div key={item.id} className="flex items-center gap-4">
-                                    <Image src={item.image} alt={item.name} width={64} height={64} className="rounded-md object-cover" />
-                                    <div className="flex-1">
-                                        <p className="font-semibold">{item.name}</p>
-                                        <p className="text-sm text-muted-foreground">{formatCurrency(item.price)}</p>
-                                        <div className="flex items-center gap-2 mt-2">
-                                            <Button variant="outline" size="icon" className="h-6 w-6" onClick={() => updateQuantity(item.id, item.quantity - 1)}><Minus className="h-3 w-3"/></Button>
-                                            <span>{item.quantity}</span>
-                                            <Button variant="outline" size="icon" className="h-6 w-6" onClick={() => updateQuantity(item.id, item.quantity + 1)}><Plus className="h-3 w-3"/></Button>
+                            <div className="px-6 space-y-6">
+                                {Object.values(groupedBySeller).map(({ sellerName, items }) => (
+                                    <div key={sellerName}>
+                                        <div className="flex items-center gap-2 mb-2">
+                                             <Avatar className="h-6 w-6">
+                                                <AvatarFallback><User className="h-4 w-4" /></AvatarFallback>
+                                            </Avatar>
+                                            <h4 className="font-semibold text-sm">{sellerName}</h4>
+                                        </div>
+                                        <div className="pl-4 border-l-2 space-y-4">
+                                            {items.map(item => (
+                                                 <div key={item.id} className="flex items-center gap-4">
+                                                    <Image src={item.image} alt={item.name} width={64} height={64} className="rounded-md object-cover" />
+                                                    <div className="flex-1">
+                                                        <p className="font-semibold text-sm leading-tight">{item.name}</p>
+                                                        <p className="text-xs text-muted-foreground">{formatCurrency(item.price)}</p>
+                                                        <div className="flex items-center gap-2 mt-1">
+                                                            <Button variant="outline" size="icon" className="h-6 w-6" onClick={() => updateQuantity(item.id, item.quantity - 1)}><Minus className="h-3 w-3"/></Button>
+                                                            <span className="text-sm">{item.quantity}</span>
+                                                            <Button variant="outline" size="icon" className="h-6 w-6" onClick={() => updateQuantity(item.id, item.quantity + 1)}><Plus className="h-3 w-3"/></Button>
+                                                        </div>
+                                                    </div>
+                                                    <Button variant="ghost" size="icon" className="text-destructive" onClick={() => removeFromCart(item.id)}><Trash2 className="h-4 w-4"/></Button>
+                                                </div>
+                                            ))}
                                         </div>
                                     </div>
-                                    <Button variant="ghost" size="icon" className="text-destructive" onClick={() => removeFromCart(item.id)}><Trash2 className="h-4 w-4"/></Button>
-                                </div>
-                            ))}
+                                ))}
                             </div>
                         </ScrollArea>
                         <SheetFooter className="mt-auto border-t pt-6">
@@ -146,7 +167,7 @@ export function CartSheet({ children }: { children: React.ReactNode }) {
                                     <span>{formatCurrency(total)}</span>
                                 </div>
                                 <Button className="w-full" size="lg" style={{backgroundColor: 'var(--accent)', color: 'var(--accent-foreground)'}} onClick={handleConfirmPayment} disabled={isProcessingPayment}>
-                                    {isProcessingPayment ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : T.cart.checkout}
+                                    {isProcessingPayment ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : 'Place Order (Cash on Delivery)'}
                                 </Button>
                             </div>
                         </SheetFooter>

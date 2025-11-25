@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import Image from 'next/image';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -14,8 +14,8 @@ import type { Guideline } from '@/lib/guidelines-db';
 import { Skeleton } from './ui/skeleton';
 import { useCart } from './cart-sheet';
 import { useLanguage } from '@/context/language-context';
-import { VendorProduct } from '@/lib/vendor-inventory-db';
-import { findUserById } from '@/lib/users-db';
+import type { VendorProduct } from '@/lib/vendor-inventory-db';
+import { findUserById, type User } from '@/lib/users-db';
 
 
 type ProductCategory = 'Fertilizers' | 'Pesticides' | 'Tools' | 'Seeds';
@@ -24,15 +24,18 @@ interface ProductMarketplaceProps {
     category: ProductCategory;
 }
 
+interface EnrichedVendorProduct extends VendorProduct {
+    seller?: User;
+}
+
 export function ProductMarketplace({ category }: ProductMarketplaceProps) {
   const { addToCart } = useCart();
   const { language, getUiText, isTranslating } = useLanguage();
   
-  const [products, setProducts] = useState<VendorProduct[]>([]);
+  const [products, setProducts] = useState<EnrichedVendorProduct[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
-  const [selectedProduct, setSelectedProduct] = useState<VendorProduct | null>(null);
-  const [selectedProductVendor, setSelectedProductVendor] = useState<string | null>(null);
+  const [selectedProduct, setSelectedProduct] = useState<EnrichedVendorProduct | null>(null);
   const [guideline, setGuideline] = useState<Guideline | null>(null);
   const [isLoadingGuideline, setIsLoadingGuideline] = useState(false);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
@@ -40,31 +43,42 @@ export function ProductMarketplace({ category }: ProductMarketplaceProps) {
 
   const currentUiText = getUiText();
   
-  useEffect(() => {
-    const fetchProducts = async () => {
-        setIsLoading(true);
-        const res = await getProductsByCategoryAction(category);
-        if (res.success && res.data) {
-            setProducts(res.data);
-        } else {
-            toast({ variant: 'destructive', title: 'Error', description: 'Failed to load products.' });
-        }
-        setIsLoading(false);
+  const fetchProductsAndSellers = useCallback(async () => {
+    setIsLoading(true);
+    const productRes = await getProductsByCategoryAction(category);
+    if (productRes.success && productRes.data) {
+        const sellersCache = new Map<string, User>();
+        const enrichedProducts = await Promise.all(
+            productRes.data.map(async (product) => {
+                let seller = sellersCache.get(product.sellerId);
+                if (!seller) {
+                    const sellerDoc = await findUserById(product.sellerId, 'sellers');
+                    if (sellerDoc) {
+                        sellersCache.set(product.sellerId, sellerDoc);
+                        seller = sellerDoc;
+                    }
+                }
+                return { ...product, seller };
+            })
+        );
+        setProducts(enrichedProducts);
+    } else {
+        toast({ variant: 'destructive', title: 'Error', description: 'Failed to load products.' });
     }
-    fetchProducts();
+    setIsLoading(false);
   }, [category, toast]);
 
+  useEffect(() => {
+    fetchProductsAndSellers();
+  }, [fetchProductsAndSellers]);
 
-  const handleProductClick = async (clickedProduct: VendorProduct) => {
+
+  const handleProductClick = async (clickedProduct: EnrichedVendorProduct) => {
     setIsDialogOpen(true);
     setIsLoadingGuideline(true);
     setGuideline(null);
     setSelectedProduct(clickedProduct);
     
-    // Fetch vendor name
-    const vendor = await findUserById(clickedProduct.sellerId, 'sellers');
-    setSelectedProductVendor(vendor?.businessName || 'Unknown Vendor');
-
     // For now, guidelines are matched by product name. This is brittle.
     // A better approach would be a direct link or foreign key.
     try {
@@ -88,12 +102,22 @@ export function ProductMarketplace({ category }: ProductMarketplaceProps) {
     }).format(amount)}`;
   }
   
-  const handleAddToCart = (product: VendorProduct) => {
+  const handleAddToCart = (product: EnrichedVendorProduct) => {
+    if (!product.seller) {
+        toast({
+          variant: 'destructive',
+          title: "Error",
+          description: "Cannot add product without seller information.",
+        });
+        return;
+    }
     addToCart({
       id: product.productId,
       name: product.productName,
       price: product.cost,
       image: product.photoUrls[0],
+      sellerId: product.sellerId,
+      sellerName: product.seller.businessName || 'Unknown Seller'
     });
      toast({
       title: currentUiText.addedToCart,
@@ -108,7 +132,7 @@ export function ProductMarketplace({ category }: ProductMarketplaceProps) {
   );
 
   const T = getUiText().productMarketplace;
-  const titles = {
+  const titles = useMemo(() => ({
     Fertilizers: {
         title: T.titles.Fertilizer,
         description: T.descriptions.Fertilizer
@@ -125,7 +149,7 @@ export function ProductMarketplace({ category }: ProductMarketplaceProps) {
         title: "Seeds",
         description: "Browse our selection of high-quality seeds."
     }
-  }[category];
+  }[category]), [T, category]);
 
   return (
     <>
@@ -179,7 +203,7 @@ export function ProductMarketplace({ category }: ProductMarketplaceProps) {
                 <>
                     <DialogTitle>{selectedProduct.productName}</DialogTitle>
                     <DialogDescription>{selectedProduct.description}</DialogDescription>
-                    <div className="text-sm text-muted-foreground pt-2">Sold by: {selectedProductVendor}</div>
+                    <div className="text-sm text-muted-foreground pt-2">Sold by: {selectedProduct.seller?.businessName || 'Unknown Vendor'}</div>
                 </>
               ) : (
                 <>
