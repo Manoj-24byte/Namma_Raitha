@@ -42,7 +42,7 @@ function SellerVerificationTable() {
         setIsLoading(true);
         try {
             const allSellers = await fetchAllSellers();
-            setSellers(allSellers.filter(s => s.status === 'pending'));
+            setSellers(allSellers.filter(s => ['pending', 'needs_correction'].includes(s.status)));
         } catch (e) {
             toast({ variant: 'destructive', title: "Error", description: "Failed to load sellers for verification."})
         }
@@ -110,6 +110,7 @@ function SellerVerificationTable() {
                             <TableHead>Business Name</TableHead>
                             <TableHead>Contact</TableHead>
                             <TableHead>License</TableHead>
+                            <TableHead>Status</TableHead>
                             <TableHead className="text-right">Actions</TableHead>
                         </TableRow>
                     </TableHeader>
@@ -122,6 +123,9 @@ function SellerVerificationTable() {
                                     <Button asChild variant="link" className="p-0 h-auto">
                                         <a href={seller.licenseUrl} target="_blank" rel="noopener noreferrer">View License</a>
                                     </Button>
+                                </TableCell>
+                                 <TableCell>
+                                    <Badge variant={seller.status === 'pending' ? 'secondary' : 'outline'}>{seller.status === 'needs_correction' ? 'Needs Correction' : 'Pending'}</Badge>
                                 </TableCell>
                                 <TableCell className="text-right">
                                     {actioningSellerId === seller.id ? <Loader2 className="h-4 w-4 animate-spin ml-auto" /> : (
