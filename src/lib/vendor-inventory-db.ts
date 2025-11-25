@@ -53,7 +53,7 @@ export const deleteVendorProduct = async (productId: string): Promise<void> => {
     await deleteDoc(productRef);
 };
 
-export const addProductRating = async (productId: string, userId: string, rating: number): Promise<void> => {
+export const addProductRating = async (productId: string, userId: string, rating: number, comment?: string): Promise<void> => {
     const productRef = doc(inventoryCollection, productId);
     const productSnap = await getDoc(productRef);
 
@@ -66,22 +66,39 @@ export const addProductRating = async (productId: string, userId: string, rating
 
     // Check if user has already rated
     const userRatingIndex = existingRatings.findIndex((r: any) => r.userId === userId);
+    
+    const newRatingPayload: { userId: string; rating: number; ratedAt: any; comment?: string } = {
+        userId,
+        rating,
+        ratedAt: serverTimestamp(),
+    };
+    if (comment) {
+        newRatingPayload.comment = comment;
+    }
+
 
     if (userRatingIndex > -1) {
         // User has already rated, so we update their existing rating
         const newRatings = [...existingRatings];
-        newRatings[userRatingIndex] = { userId, rating, ratedAt: serverTimestamp() };
+        // Preserve old comment if new one is not provided, or overwrite
+        newRatings[userRatingIndex] = { 
+            ...newRatings[userRatingIndex], 
+            rating: newRatingPayload.rating,
+            comment: newRatingPayload.comment ?? newRatings[userRatingIndex].comment,
+            ratedAt: newRatingPayload.ratedAt,
+        };
          await updateDoc(productRef, {
             ratings: newRatings
         });
     } else {
         // New rating, add to the array
-        const newRating = { userId, rating, ratedAt: serverTimestamp() };
         await updateDoc(productRef, {
-            ratings: arrayUnion(newRating)
+            ratings: arrayUnion(newRatingPayload)
         });
     }
 };
 
 
 export { type VendorProduct };
+
+    

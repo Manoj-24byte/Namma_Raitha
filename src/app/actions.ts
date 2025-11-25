@@ -727,12 +727,14 @@ export async function updateOrderStatusAction(orderId: string, status: OrderStat
     }
 }
 
-export async function addProductRatingAction(params: { productId: string; userId: string; rating: number; }): Promise<{ success: boolean; error?: string }> {
+export async function addProductRatingAction(params: { productId: string; userId: string; rating: number; comment?: string; }): Promise<{ success: boolean; error?: string }> {
     try {
-        await addProductRating(params.productId, params.userId, params.rating);
+        await addProductRating(params.productId, params.userId, params.rating, params.comment);
         return { success: true };
     } catch (error: any) {
         console.error("Error adding product rating:", error);
         return { success: false, error: error.message || "Failed to add rating." };
     }
 }
+
+    

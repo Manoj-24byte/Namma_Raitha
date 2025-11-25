@@ -13,6 +13,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { Textarea } from '@/components/ui/textarea';
 
 const formatCurrency = (amount: number) => {
     return `Rs ${new Intl.NumberFormat('en-IN', {
@@ -21,14 +22,29 @@ const formatCurrency = (amount: number) => {
     }).format(amount)}`;
 }
 
+type ProductRatingState = {
+    rating: number;
+    comment: string;
+};
+
 function RatingDialog({ order, onRatingSubmit }: { order: Order; onRatingSubmit: () => void }) {
-    const [ratings, setRatings] = useState<Record<string, number>>({});
+    const [ratings, setRatings] = useState<Record<string, ProductRatingState>>({});
     const [isSubmitting, setIsSubmitting] = useState(false);
     const { toast } = useToast();
     const { user } = useAuth();
 
     const handleSetRating = (productId: string, rating: number) => {
-        setRatings(prev => ({ ...prev, [productId]: rating }));
+        setRatings(prev => ({ 
+            ...prev, 
+            [productId]: { ...prev[productId], rating }
+        }));
+    };
+    
+    const handleSetComment = (productId: string, comment: string) => {
+        setRatings(prev => ({ 
+            ...prev,
+            [productId]: { rating: prev[productId]?.rating || 0, comment }
+        }));
     };
     
     const handleSubmitRatings = async () => {
@@ -36,11 +52,12 @@ function RatingDialog({ order, onRatingSubmit }: { order: Order; onRatingSubmit:
         setIsSubmitting(true);
         try {
             await Promise.all(
-                Object.entries(ratings).map(([productId, rating]) => 
+                Object.entries(ratings).map(([productId, { rating, comment }]) => 
                     addProductRatingAction({
                         productId,
                         userId: user.id,
                         rating,
+                        comment,
                     })
                 )
             );
@@ -60,7 +77,7 @@ function RatingDialog({ order, onRatingSubmit }: { order: Order; onRatingSubmit:
             </DialogHeader>
             <div className="space-y-4 py-4">
                 {order.items.map(item => (
-                    <div key={item.id} className="flex flex-col gap-2 p-2 border rounded-md">
+                    <div key={item.id} className="flex flex-col gap-4 p-4 border rounded-md">
                         <p className="font-semibold">{item.name}</p>
                          <div className="flex items-center gap-1">
                             {[1, 2, 3, 4, 5].map((star) => (
@@ -68,12 +85,17 @@ function RatingDialog({ order, onRatingSubmit }: { order: Order; onRatingSubmit:
                                     key={star}
                                     className={cn(
                                         'h-6 w-6 cursor-pointer',
-                                        (ratings[item.id] || 0) >= star ? 'text-yellow-400 fill-yellow-400' : 'text-muted-foreground'
+                                        (ratings[item.id]?.rating || 0) >= star ? 'text-yellow-400 fill-yellow-400' : 'text-muted-foreground'
                                     )}
                                     onClick={() => handleSetRating(item.id, star)}
                                 />
                             ))}
                         </div>
+                        <Textarea 
+                            placeholder="Write a review (optional)..."
+                            value={ratings[item.id]?.comment || ''}
+                            onChange={(e) => handleSetComment(item.id, e.target.value)}
+                        />
                     </div>
                 ))}
             </div>
@@ -263,3 +285,5 @@ export default function OrderHistoryPage() {
         </ProtectedRoute>
     )
 }
+
+    

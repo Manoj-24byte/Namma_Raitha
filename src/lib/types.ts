@@ -8,8 +8,10 @@ export interface VendorProduct {
   manufacturer: string;
   cost: number;
   photoUrls: string[];
-  ratings?: { userId: string; rating: number; ratedAt: any }[];
+  ratings?: { userId: string; rating: number; comment?: string; ratedAt: any }[];
   mfgDate?: string;
   expiryDate?: string;
   manualUrl?: string;
 }
+
+    
