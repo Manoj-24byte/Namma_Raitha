@@ -16,6 +16,8 @@ import { useCart } from './cart-sheet';
 import { useLanguage } from '@/context/language-context';
 import type { VendorProduct } from '@/lib/vendor-inventory-db';
 import { findUserById, type User } from '@/lib/users-db';
+import { ScrollArea } from './ui/scroll-area';
+import { Separator } from './ui/separator';
 
 
 type ProductCategory = 'Fertilizers' | 'Pesticides' | 'Tools' | 'Seeds';
@@ -239,7 +241,8 @@ export function ProductMarketplace({ category }: ProductMarketplaceProps) {
                 </>
               )}
             </DialogHeader>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 py-4">
+            <ScrollArea className="max-h-[60vh] -mx-6">
+            <div className="px-6 grid grid-cols-1 md:grid-cols-2 gap-6 py-4">
                 <div className="relative w-full h-64 rounded-lg overflow-hidden bg-muted">
                     {selectedProduct ? (
                         <Image src={selectedProduct.photoUrls[0]} alt={selectedProduct.productName} fill className="object-cover" />
@@ -256,36 +259,40 @@ export function ProductMarketplace({ category }: ProductMarketplaceProps) {
                                 <Skeleton className="h-4 w-3/4" />
                                 <Skeleton className="h-4 w-full" />
                             </div>
-                            <h3 className="font-semibold text-lg mb-2 mt-4"><Skeleton className="h-6 w-1/2" /></h3>
-                             <div className="space-y-2">
-                                <Skeleton className="h-4 w-full" />
-                                <Skeleton className="h-4 w-3/4" />
-                            </div>
                         </div>
                     ) : guideline ? (
-                        <>
-                            <div>
-                                <h3 className="font-semibold text-lg mb-2">{currentUiText.guidelines.usage}</h3>
-                                {renderGuidelineList(guideline.guidelines)}
-                            </div>
-                            <div>
-                                <h3 className="font-semibold text-lg mb-2">{currentUiText.guidelines.safety}</h3>
-                                {renderGuidelineList(guideline.safety)}
-                            </div>
-                             <div>
-                                <h3 className="font-semibold text-lg mb-2">{currentUiText.guidelines.rate}</h3>
-                                <p className="text-sm text-muted-foreground">{guideline.applicationRate}</p>
-                            </div>
-                        </>
+                        <div>
+                            <h3 className="font-semibold text-lg mb-2">{currentUiText.guidelines.usage}</h3>
+                            {renderGuidelineList(guideline.guidelines)}
+                        </div>
                     ) : (
                         <div className="text-sm text-muted-foreground">{T.noGuideline}</div>
                     )}
                 </div>
+
+                <div className="md:col-span-2 space-y-4">
+                  <Separator />
+                  <h3 className="font-semibold text-lg">Ratings & Reviews</h3>
+                  {selectedProduct && selectedProduct.ratings && selectedProduct.ratings.length > 0 ? (
+                    <div className="space-y-4">
+                      {selectedProduct.ratings.map((rating, index) => (
+                        <div key={index} className="border-b pb-4 last:border-b-0">
+                          <div className="flex items-center justify-between">
+                            {renderStars(rating.rating)}
+                            <p className="text-xs text-muted-foreground">{new Date(rating.ratedAt.seconds * 1000).toLocaleDateString()}</p>
+                          </div>
+                          {rating.comment && <p className="text-sm mt-2 italic">"{rating.comment}"</p>}
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-sm text-muted-foreground">No reviews yet for this product.</p>
+                  )}
+                </div>
             </div>
+            </ScrollArea>
         </DialogContent>
     </Dialog>
     </>
   );
 }
-
-    
