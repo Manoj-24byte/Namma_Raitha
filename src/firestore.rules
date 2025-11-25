@@ -114,5 +114,12 @@ service cloud.firestore {
       allow read, update: if isSignedIn() && isOwner(resource.data.userId);
       allow create, delete: if false; // Only server can create/delete
     }
+
+    // Orders collection
+    match /orders/{orderId} {
+        allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
+        allow read: if isSignedIn() && isOwner(resource.data.userId);
+        // Add rules for sellers to see orders containing their items if needed
+    }
   }
 }

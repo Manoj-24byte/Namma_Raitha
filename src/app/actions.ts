@@ -19,6 +19,8 @@ import { getChatSessionsForUser, getMessagesForSession, createNewChatSession, de
 import type { ChatSession, ChatMessage } from '@/lib/chat-db';
 import { createNotification, getNotificationsForUser, markNotificationsAsRead, type Notification } from '@/lib/notifications-db';
 import { getVendorProducts, addVendorProduct, updateVendorProduct, deleteVendorProduct, type VendorProduct, getProductsByCategory } from '@/lib/vendor-inventory-db';
+import { createOrder, getUserOrders, type Order } from '@/lib/orders-db';
+import type { CartItem } from '@/components/cart-sheet';
 
 /**
  * SERVER-ONLY function to find a user by ID.
@@ -708,5 +710,31 @@ export async function deleteVendorProductAction(productId: string): Promise<{ su
     } catch (error: any) {
         console.error('Error deleting vendor product:', error);
         return { success: false, error: error.message || 'Failed to delete product.' };
+    }
+}
+
+
+// Order Actions
+export async function createOrderAction(
+    userId: string,
+    items: CartItem[],
+    totalAmount: number
+): Promise<{ success: boolean; data?: Order; error?: string }> {
+    try {
+        const order = await createOrder({ userId, items, totalAmount });
+        return { success: true, data: serializeTimestamps(order) };
+    } catch (error: any) {
+        return { success: false, error: error.message || "Failed to create order." };
+    }
+}
+
+export async function getUserOrdersAction(
+    userId: string
+): Promise<{ success: boolean; data?: Order[]; error?: string }> {
+    try {
+        const orders = await getUserOrders(userId);
+        return { success: true, data: serializeTimestamps(orders) };
+    } catch (error: any) {
+        return { success: false, error: error.message || "Failed to fetch orders." };
     }
 }

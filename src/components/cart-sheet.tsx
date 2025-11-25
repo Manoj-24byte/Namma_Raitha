@@ -10,7 +10,10 @@ import { ScrollArea } from './ui/scroll-area';
 import { Loader2, Plus, Minus, Trash2, User } from 'lucide-react';
 import { useLanguage } from '@/context/language-context';
 import { Avatar, AvatarFallback, AvatarImage } from './ui/avatar';
-import { Separator } from './ui/separator';
+import { createOrderAction } from '@/app/actions';
+import { useAuth } from '@/context/auth-context';
+import { useRouter } from 'next/navigation';
+
 
 export type CartItem = {
     id: string;
@@ -49,6 +52,8 @@ const formatCurrency = (amount: number) => {
 }
 
 export function CartSheet({ children }: { children: React.ReactNode }) {
+    const { user } = useAuth();
+    const router = useRouter();
     const [cart, setCart] = useState<CartItem[]>([]);
     const [open, setOpen] = useState(false);
     const [isProcessingPayment, setIsProcessingPayment] = useState(false);
@@ -89,17 +94,28 @@ export function CartSheet({ children }: { children: React.ReactNode }) {
     const total = cart.reduce((acc, item) => acc + item.price * item.quantity, 0);
     const itemCount = cart.reduce((total, item) => total + item.quantity, 0);
 
-    const handleConfirmPayment = () => {
+    const handlePlaceOrder = async () => {
+        if (!user) {
+            toast({ variant: 'destructive', title: 'Not Logged In', description: 'You must be logged in to place an order.' });
+            return;
+        }
         setIsProcessingPayment(true);
-        setTimeout(() => {
-            setIsProcessingPayment(false);
-            setOpen(false);
-            toast({
+        
+        const result = await createOrderAction(user.id, cart, total);
+        
+        if (result.success) {
+             toast({
                 title: T.cart.orderPlaced,
-                description: `Your order for ${itemCount} item(s) will be delivered. Please pay ${formatCurrency(total)} on delivery.`,
+                description: `Your order has been placed. You can track its status in your order history.`,
             });
             clearCart();
-        }, 2000);
+            setOpen(false);
+            router.push('/orders');
+        } else {
+            toast({ variant: 'destructive', title: 'Order Failed', description: result.error });
+        }
+        
+        setIsProcessingPayment(false);
     }
 
     const groupedBySeller = useMemo(() => {
@@ -166,7 +182,7 @@ export function CartSheet({ children }: { children: React.ReactNode }) {
                                     <span>{T.cart.total}</span>
                                     <span>{formatCurrency(total)}</span>
                                 </div>
-                                <Button className="w-full" size="lg" style={{backgroundColor: 'var(--accent)', color: 'var(--accent-foreground)'}} onClick={handleConfirmPayment} disabled={isProcessingPayment}>
+                                <Button className="w-full" size="lg" style={{backgroundColor: 'var(--accent)', color: 'var(--accent-foreground)'}} onClick={handlePlaceOrder} disabled={isProcessingPayment}>
                                     {isProcessingPayment ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : 'Place Order (Cash on Delivery)'}
                                 </Button>
                             </div>
