@@ -6,7 +6,7 @@ import { useAuth } from '@/context/auth-context';
 import { getUserOrdersAction } from '@/app/actions';
 import type { Order } from '@/lib/orders-db';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
-import { Loader2, Package, ShoppingCart, User } from 'lucide-react';
+import { Loader2, ShoppingCart, User } from 'lucide-react';
 import { Separator } from '@/components/ui/separator';
 import { Badge } from '@/components/ui/badge';
 import Image from 'next/image';
