@@ -37,7 +37,7 @@ type ChatSession = {
         content: string;
         senderId: string;
         timestamp: any;
-    },
+    };
     unreadCounts: { [userId: string]: number };
 }
 
@@ -84,11 +84,29 @@ export function ChatClient() {
     const q = query(chatsRef, where('participants', 'array-contains', currentUser.id));
 
     const unsubscribe = onSnapshot(q, async (snapshot) => {
+        const participantCache = new Map<string, User>();
+
         const sessionsPromises = snapshot.docs.map(async (docSnap) => {
             const data = docSnap.data();
+            const participantDetails: ChatSession['participantDetails'] = {};
+
+            for (const id of data.participants) {
+                if (participantCache.has(id)) {
+                    const user = participantCache.get(id)!;
+                    participantDetails[id] = { name: user.name || user.companyName || user.businessName, avatarUrl: user.avatarUrl, role: user.role };
+                } else {
+                    const user = await findUserById(id);
+                    if (user) {
+                        participantCache.set(id, user);
+                        participantDetails[id] = { name: user.name || user.companyName || user.businessName, avatarUrl: user.avatarUrl, role: user.role };
+                    }
+                }
+            }
+            
             return {
                 id: docSnap.id,
                 ...data,
+                participantDetails,
             } as ChatSession;
         });
 
