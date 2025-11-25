@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
@@ -20,6 +21,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 import { Separator } from './ui/separator';
 import { cn } from '@/lib/utils';
 import type { ChatSession as DbChatSession, ChatMessage as DbChatMessage } from '@/lib/chat-db';
+import { Card } from './ui/card';
 
 type Message = DbChatMessage;
 
@@ -215,7 +217,7 @@ export function ChatClient() {
         id: chatId,
         participants: [currentUser.id, otherUser.id],
         participantDetails: {
-            [currentUser.id]: { name: currentUser.name || currentUser.companyName, avatarUrl: currentUser.avatarUrl || '', role: currentUser.role },
+            [currentUser.id]: { name: currentUser.name || currentUser.companyName || currentUser.businessName, avatarUrl: currentUser.avatarUrl || '', role: currentUser.role },
             [otherUser.id]: { name: otherUser.name || otherUser.companyName || otherUser.businessName, avatarUrl: otherUser.avatarUrl || '', role: otherUser.role }
         },
         unreadCounts: { [currentUser.id]: 0, [otherUser.id]: 0 },
@@ -290,6 +292,30 @@ export function ChatClient() {
   
   const otherUsers = useMemo(() => allUsers.filter(u => u.id !== currentUser?.id), [allUsers, currentUser]);
 
+  const welcomeScreen = (
+    <div className="flex flex-col items-center justify-center h-full text-center p-8">
+      <div className="flex items-center gap-4 mb-4">
+        <UserIcon className="h-10 w-10 text-primary" />
+        <Building className="h-10 w-10 text-primary" />
+      </div>
+      <h2 className="text-2xl font-semibold">Your Private Chats</h2>
+      <p className="text-muted-foreground mt-2">
+        Select a conversation from the list or start a new one to begin messaging.
+      </p>
+      <div className="mt-8 w-full max-w-sm space-y-4">
+        <h3 className="font-semibold text-muted-foreground">Example uses</h3>
+        <Card className="p-4 text-left hover:bg-muted/50 cursor-pointer" onClick={() => setIsNewChatDialogOpen(true)}>
+          <p className="font-semibold">Negotiate contract terms</p>
+          <p className="text-sm text-muted-foreground">Discuss rates and timelines with a company.</p>
+        </Card>
+        <Card className="p-4 text-left hover:bg-muted/50 cursor-pointer" onClick={() => setIsNewChatDialogOpen(true)}>
+          <p className="font-semibold">Coordinate logistics</p>
+          <p className="text-sm text-muted-foreground">Arrange pickup or delivery of produce.</p>
+        </Card>
+      </div>
+    </div>
+  );
+
   return (
     <div className="grid grid-cols-1 md:grid-cols-3 h-full border rounded-lg">
       {/* Sidebar with existing chats and new chat button */}
@@ -335,16 +361,15 @@ export function ChatClient() {
             chatSessions.map((session) => {
                 const otherParticipant = getOtherParticipant(session);
                 const unreadCount = session.unreadCounts?.[currentUser?.id || ''] || 0;
-                if (!otherParticipant) return null;
-
+                
                 return (
                  <div key={session.id} className={`p-4 border-b cursor-pointer flex items-center gap-4 ${selectedSession?.id === session.id ? 'bg-muted' : 'hover:bg-muted/50'}`} onClick={() => handleSelectChat(session)}>
                     <Avatar>
-                        <AvatarImage src={otherParticipant.avatarUrl} />
-                        <AvatarFallback>{(otherParticipant.name || 'U').charAt(0)}</AvatarFallback>
+                        <AvatarImage src={otherParticipant?.avatarUrl} />
+                        <AvatarFallback>{(otherParticipant?.name || 'U').charAt(0)}</AvatarFallback>
                     </Avatar>
                     <div className="flex-1 overflow-hidden">
-                        <p className="font-semibold truncate">{otherParticipant.name}</p>
+                        <p className="font-semibold truncate">{otherParticipant?.name || "..."}</p>
                         <p className={`text-xs truncate ${unreadCount > 0 ? 'text-primary font-bold' : 'text-muted-foreground'}`}>
                             {session.lastMessage?.content || "No messages yet"}
                         </p>
@@ -415,9 +440,7 @@ export function ChatClient() {
             </div>
           </>
         ) : (
-          <div className="flex-1 flex items-center justify-center text-muted-foreground">
-            {isLoading ? <Loader2 className="h-6 w-6 animate-spin" /> : <p>{T.chat.select}</p>}
-          </div>
+          welcomeScreen
         )}
       </div>
     </div>
