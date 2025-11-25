@@ -69,7 +69,6 @@ export const getUserOrders = async (userId: string): Promise<Order[]> => {
 };
 
 export const getSellerOrders = async (sellerId: string): Promise<Order[]> => {
-    // This query is now secure because of the updated firestore.rules
     const q = query(ordersCollection, where("sellerIds", "array-contains", sellerId), orderBy("createdAt", "desc"));
     const snapshot = await getDocs(q);
 
