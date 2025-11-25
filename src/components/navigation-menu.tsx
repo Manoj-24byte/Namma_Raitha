@@ -54,7 +54,7 @@ const navItems: Record<UserRole, { href?: string; label: string; icon: React.Rea
   ],
   seller: [
       { href: '/seller-dashboard', label: 'Dashboard', icon: <LayoutDashboard className="h-5 w-5" /> },
-      { href: '/orders', label: 'My Orders', icon: <Package className="h-5 w-5" /> },
+      { href: '/orders', label: 'Orders', icon: <Package className="h-5 w-5" /> },
       { href: '/marketplace', label: 'Marketplace', icon: <Store className="h-5 w-5" /> },
       { href: '/chats', label: 'My Chats', icon: <MessagesSquare className="h-5 w-5" /> },
   ],

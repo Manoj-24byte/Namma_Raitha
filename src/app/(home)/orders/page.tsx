@@ -34,12 +34,25 @@ function OrderHistoryClient() {
       getUserOrdersAction(user.id)
         .then((res) => {
           if (res.success && res.data) {
-            setOrders(res.data);
+            // If the user is a seller, filter orders to only show items they sold.
+            if (user.role === 'seller') {
+              const sellerOrders = res.data.map(order => {
+                const sellerItems = order.items.filter(item => item.sellerId === user.id);
+                // If there are items for this seller in the order, return the order with only those items
+                if (sellerItems.length > 0) {
+                  return { ...order, items: sellerItems };
+                }
+                return null;
+              }).filter(Boolean) as Order[]; // filter out nulls
+              setOrders(sellerOrders);
+            } else {
+              setOrders(res.data);
+            }
           }
         })
         .finally(() => setIsLoading(false));
     }
-  }, [user?.id, pathname]);
+  }, [user, pathname]);
   
   if (isLoading) {
     return (
@@ -54,7 +67,7 @@ function OrderHistoryClient() {
          <div className="flex flex-col items-center justify-center h-full p-8 text-center bg-muted/50 rounded-lg">
             <ShoppingCart className="h-16 w-16 text-muted-foreground mb-4" />
             <h2 className="text-xl font-semibold">No Orders Yet</h2>
-            <p className="text-muted-foreground">You haven't placed any orders. Start shopping in the marketplace!</p>
+            <p className="text-muted-foreground">You haven't placed or received any orders yet.</p>
         </div>
     )
   }

@@ -19,8 +19,9 @@ import { getChatSessionsForUser, getMessagesForSession, createNewChatSession, de
 import type { ChatSession, ChatMessage } from '@/lib/chat-db';
 import { createNotification, getNotificationsForUser, markNotificationsAsRead, type Notification } from '@/lib/notifications-db';
 import { getVendorProducts, addVendorProduct, updateVendorProduct, deleteVendorProduct, type VendorProduct, getProductsByCategory } from '@/lib/vendor-inventory-db';
-import { createOrder, getUserOrders, type Order } from '@/lib/orders-db';
+import { createOrder, getUserOrders, type Order, getSellerOrders } from '@/lib/orders-db';
 import type { CartItem } from '@/components/cart-sheet';
+import { useAuth } from '@/context/auth-context';
 
 /**
  * SERVER-ONLY function to find a user by ID.
@@ -728,11 +729,16 @@ export async function createOrderAction(
     }
 }
 
-export async function getUserOrdersAction(
-    userId: string
-): Promise<{ success: boolean; data?: Order[]; error?: string }> {
+export async function getUserOrdersAction(userId: string): Promise<{ success: boolean; data?: Order[]; error?: string }> {
+    const { user } = useAuth();
+    
     try {
-        const orders = await getUserOrders(userId);
+        let orders: Order[];
+        if (user?.role === 'seller') {
+            orders = await getSellerOrders(userId);
+        } else {
+            orders = await getUserOrders(userId);
+        }
         return { success: true, data: serializeTimestamps(orders) };
     } catch (error: any) {
         return { success: false, error: error.message || "Failed to fetch orders." };

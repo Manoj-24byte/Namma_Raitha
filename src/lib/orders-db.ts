@@ -2,6 +2,7 @@
 import { collection, addDoc, getDocs, query, orderBy, serverTimestamp, where, getDoc } from 'firebase/firestore';
 import { firestore } from './firebase';
 import type { CartItem } from '@/components/cart-sheet';
+import { useAuth } from '@/context/auth-context';
 
 export type OrderStatus = 'Order Placed' | 'Processing' | 'Shipped' | 'Out for Delivery' | 'Delivered';
 
@@ -54,4 +55,16 @@ export const getUserOrders = async (userId: string): Promise<Order[]> => {
     })) as Order[];
 };
 
-    
+export const getSellerOrders = async (sellerId: string): Promise<Order[]> => {
+    const q = query(ordersCollection, where("items.sellerId", "==", sellerId), orderBy("createdAt", "desc"));
+    const snapshot = await getDocs(q);
+
+    if (snapshot.empty) {
+        return [];
+    }
+
+    return snapshot.docs.map(doc => ({
+        ...doc.data(),
+        orderId: doc.id,
+    })) as Order[];
+}
