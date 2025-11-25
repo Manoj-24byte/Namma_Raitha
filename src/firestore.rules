@@ -125,10 +125,10 @@ service cloud.firestore {
       );
 
       // Allow a user to list/query their own orders, or a seller to query for orders containing their products
-      allow list: if isSignedIn() && 
-      	( (request.query.where.size() > 0 && request.query.where[0][0] == 'userId' && request.query.where[0][2] == request.auth.uid) || 
+      allow list: if isSignedIn() && (
+          (request.query.where.size() > 0 && request.query.where[0][0] == 'userId' && request.query.where[0][2] == request.auth.uid) ||
           (isApprovedSeller() && request.query.where.size() > 0 && request.query.where[0][0] == 'sellerIds' && request.query.where[0][1] == 'array-contains' && request.query.where[0][2] == request.auth.uid)
-        );
+      );
     }
   }
 }

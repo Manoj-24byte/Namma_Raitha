@@ -672,19 +672,21 @@ export async function createOrderAction(
 
 export async function getUserOrdersAction(userId: string): Promise<{ success: boolean; data?: Order[]; error?: string }> {
     try {
-        let user = await findUserById(userId, 'sellers');
-        if (user && user.role === 'seller') {
+        const sellerProfile = await findUserById(userId, 'sellers');
+        if (sellerProfile && sellerProfile.role === 'seller') {
             const orders = await getSellerOrders(userId);
             return { success: true, data: serializeTimestamps(orders) };
-        } else {
-            user = await findUserById(userId, 'users');
-            if (user) {
-                const orders = await getUserOrders(userId);
-                return { success: true, data: serializeTimestamps(orders) };
-            }
+        } 
+        
+        const userProfile = await findUserById(userId, 'users');
+        if (userProfile) {
+            const orders = await getUserOrders(userId);
+            return { success: true, data: serializeTimestamps(orders) };
         }
-        return { success: false, error: "User not found." };
+
+        return { success: false, error: "User not found or role is not recognized." };
     } catch (error: any) {
+        console.error("Error in getUserOrdersAction:", error);
         return { success: false, error: error.message || "Failed to fetch orders." };
     }
 }
