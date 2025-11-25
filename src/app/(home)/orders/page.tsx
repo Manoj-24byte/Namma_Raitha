@@ -12,7 +12,7 @@ import { Badge } from '@/components/ui/badge';
 import Image from 'next/image';
 import { ProtectedRoute } from '@/components/protected-route';
 import { usePathname } from 'next/navigation';
-import { Avatar, AvatarFallback } from '../ui/avatar';
+import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 
 const statusIcons: Record<OrderStatusUpdate['status'], React.ReactNode> = {
   'Order Placed': <CheckCircle className="h-5 w-5 text-green-500" />,
