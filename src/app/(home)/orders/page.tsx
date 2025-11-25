@@ -6,12 +6,13 @@ import { useAuth } from '@/context/auth-context';
 import { getUserOrdersAction } from '@/app/actions';
 import type { Order, OrderStatusUpdate } from '@/lib/orders-db';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
-import { Loader2, Package, CheckCircle, Truck, Home, ShoppingCart } from 'lucide-react';
+import { Loader2, Package, CheckCircle, Truck, Home, ShoppingCart, User } from 'lucide-react';
 import { Separator } from '@/components/ui/separator';
 import { Badge } from '@/components/ui/badge';
 import Image from 'next/image';
 import { ProtectedRoute } from '@/components/protected-route';
 import { usePathname } from 'next/navigation';
+import { Avatar, AvatarFallback } from '../ui/avatar';
 
 const statusIcons: Record<OrderStatusUpdate['status'], React.ReactNode> = {
   'Order Placed': <CheckCircle className="h-5 w-5 text-green-500" />,
@@ -90,13 +91,21 @@ function OrderHistoryClient() {
                     <CardContent>
                         <div className="space-y-4">
                             {order.items.map(item => (
-                                <div key={item.id} className="flex items-center gap-4">
-                                    <Image src={item.image} alt={item.name} width={48} height={48} className="rounded-md" />
-                                    <div className="flex-1">
-                                        <p className="font-semibold">{item.name}</p>
-                                        <p className="text-sm text-muted-foreground">{item.quantity} x {formatCurrency(item.price)}</p>
+                                <div key={item.id} className="flex flex-col gap-4 border-b pb-4 last:border-b-0">
+                                    <div className="flex items-center gap-4">
+                                        <Image src={item.image} alt={item.name} width={64} height={64} className="rounded-md object-cover" />
+                                        <div className="flex-1">
+                                            <p className="font-semibold">{item.name}</p>
+                                            <p className="text-sm text-muted-foreground">{item.quantity} x {formatCurrency(item.price)}</p>
+                                        </div>
+                                        <p className="font-semibold">{formatCurrency(item.quantity * item.price)}</p>
                                     </div>
-                                    <p className="font-semibold">{formatCurrency(item.quantity * item.price)}</p>
+                                    <div className="flex items-center gap-2 pl-4 text-sm text-muted-foreground">
+                                        <Avatar className="h-6 w-6">
+                                            <AvatarFallback><User className="h-4 w-4" /></AvatarFallback>
+                                        </Avatar>
+                                        <span>Sold by: <span className="font-medium text-foreground">{item.sellerName}</span></span>
+                                    </div>
                                 </div>
                             ))}
                         </div>
@@ -109,9 +118,9 @@ function OrderHistoryClient() {
                             <h4 className="font-semibold mb-2">Order Tracking</h4>
                             <div className="relative pl-3">
                                 {order.statusHistory.map((status, index) => (
-                                    <div key={index} className="flex gap-4 pb-6">
+                                    <div key={index} className="flex gap-4 pb-6 last:pb-0">
                                         <div className="relative">
-                                            <div className="h-full w-0.5 bg-border absolute left-1/2 -translate-x-1/2" />
+                                            {index < order.statusHistory.length -1 && <div className="h-full w-0.5 bg-border absolute left-1/2 -translate-x-1/2 top-8" />}
                                             <div className="h-8 w-8 rounded-full bg-background border-2 flex items-center justify-center z-10 relative">
                                                 {statusIcons[status.status]}
                                             </div>
