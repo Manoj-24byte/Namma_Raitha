@@ -19,7 +19,6 @@ import { createNotification, getNotificationsForUser, markNotificationsAsRead, t
 import { getVendorProducts, addVendorProduct, updateVendorProduct, deleteVendorProduct, type VendorProduct, getProductsByCategory } from '@/lib/vendor-inventory-db';
 import { createOrder, getUserOrders, type Order, getSellerOrders } from '@/lib/orders-db';
 import type { CartItem } from '@/components/cart-sheet';
-import { useAuth } from '@/context/auth-context';
 
 /**
  * SERVER-ONLY function to find a user by ID.
@@ -747,9 +746,9 @@ export async function createOrderAction(
 }
 
 export async function getUserOrdersAction(userId: string): Promise<{ success: boolean; data?: Order[]; error?: string }> {
-    const { user } = useAuth();
-    
     try {
+        const user = await findUserById(userId, 'users') || await findUserById(userId, 'sellers');
+
         let orders: Order[];
         if (user?.role === 'seller') {
             orders = await getSellerOrders(userId);
