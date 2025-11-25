@@ -211,7 +211,7 @@ const FarmerRegisterForm = ({ onSubmit, isSubmitting, T }: { onSubmit: (data: Fa
             <FormItem>
               <FormLabel>{T.address}</FormLabel>
               <FormControl>
-                <Input {...field} placeholder="" />
+                <Input {...field} placeholder="House No, Street, Village" />
               </FormControl>
               <FormMessage />
             </FormItem>
@@ -637,7 +637,7 @@ export function AuthForm() {
         console.error("Error logging in: ", error);
         toast({ variant: 'destructive', title: T.error, description: T.errorUnexpected });
     } finally {
-        setIsSubmitting(false);
+      setIsSubmitting(false);
     }
   };
   
