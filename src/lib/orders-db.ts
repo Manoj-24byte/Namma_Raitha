@@ -1,5 +1,5 @@
 
-import { collection, addDoc, getDocs, query, orderBy, serverTimestamp, where } from 'firebase/firestore';
+import { collection, addDoc, getDocs, query, orderBy, serverTimestamp, where, getDoc } from 'firebase/firestore';
 import { firestore } from './firebase';
 import type { CartItem } from '@/components/cart-sheet';
 import { v4 as uuidv4 } from 'uuid';
@@ -37,14 +37,22 @@ export const createOrder = async (orderData: { userId: string, items: CartItem[]
         statusHistory: [initialStatus]
     }
     
-    // We are using `addDoc` so Firestore generates the ID.
     const docRef = await addDoc(ordersCollection, newOrderData);
+
+    const createdDoc = await getDoc(docRef);
+    const createdData = createdDoc.data();
+
+    if (!createdData) {
+        throw new Error("Failed to retrieve created order.");
+    }
     
-    // Since we need to return the full order object including the ID,
-    // we return a constructed object. The `orderId` is the document ID.
+    // Return a complete Order object, matching what the client expects
     return {
-        ...newOrderData,
+        ...createdData,
         orderId: docRef.id,
+        // The server timestamp isn't available on the client immediately,
+        // so we use a client-side date for the optimistic response.
+        createdAt: new Date(), 
     } as Order;
 };
 
