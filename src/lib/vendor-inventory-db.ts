@@ -17,6 +17,17 @@ export const getVendorProducts = async (sellerId: string): Promise<VendorProduct
     return products;
 };
 
+export const getProductsByCategory = async (category: 'Fertilizers' | 'Pesticides' | 'Tools' | 'Seeds'): Promise<VendorProduct[]> => {
+    const q = query(inventoryCollection, where('category', '==', category));
+    const snapshot = await getDocs(q);
+    if (snapshot.empty) {
+        return [];
+    }
+    const products = snapshot.docs.map(doc => ({ ...doc.data(), productId: doc.id }) as VendorProduct);
+    products.sort((a, b) => a.productName.localeCompare(b.productName));
+    return products;
+}
+
 export const addVendorProduct = async (productData: Omit<VendorProduct, 'productId'>): Promise<VendorProduct> => {
     const docRef = await addDoc(inventoryCollection, productData);
     const newDoc = await getDoc(docRef);

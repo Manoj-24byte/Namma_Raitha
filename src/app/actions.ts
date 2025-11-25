@@ -18,7 +18,7 @@ import { Listing, deleteListingFromDb, updateListingInDb } from '@/lib/listings-
 import { getChatSessionsForUser, getMessagesForSession, createNewChatSession, deleteChatSession } from '@/lib/chat-db';
 import type { ChatSession, ChatMessage } from '@/lib/chat-db';
 import { createNotification, getNotificationsForUser, markNotificationsAsRead, type Notification } from '@/lib/notifications-db';
-import { getVendorProducts, addVendorProduct, updateVendorProduct, deleteVendorProduct, type VendorProduct } from '@/lib/vendor-inventory-db';
+import { getVendorProducts, addVendorProduct, updateVendorProduct, deleteVendorProduct, type VendorProduct, getProductsByCategory } from '@/lib/vendor-inventory-db';
 
 /**
  * SERVER-ONLY function to find a user by ID.
@@ -669,6 +669,17 @@ export async function getVendorProductsAction(sellerId: string): Promise<{ succe
         return { success: false, error: 'Failed to fetch products.' };
     }
 }
+
+export async function getProductsByCategoryAction(category: 'Fertilizers' | 'Pesticides' | 'Tools' | 'Seeds'): Promise<{ success: boolean; data?: VendorProduct[]; error?: string; }> {
+    try {
+        const result = await getProductsByCategory(category);
+        return { success: true, data: serializeTimestamps(result) };
+    } catch (error) {
+        console.error(`Error fetching products for category ${category}:`, error);
+        return { success: false, error: `Failed to fetch products for ${category}.` };
+    }
+}
+
 
 export async function addVendorProductAction(productData: Omit<VendorProduct, 'productId'>): Promise<{ success: boolean; data?: VendorProduct; error?: string; }> {
     try {
