@@ -20,10 +20,6 @@ import { getVendorProducts, addVendorProduct, updateVendorProduct, deleteVendorP
 import { createOrder, getUserOrders, type Order, getSellerOrders } from '@/lib/orders-db';
 import type { CartItem } from '@/components/cart-sheet';
 
-/**
- * SERVER-ONLY function to find a user by ID.
- * This is now less critical without the admin SDK but can still be useful.
- */
 const findUserByIdOnServer = async (id: string): Promise<any | null> => {
     try {
         const userDocRef = doc(firestore, 'users', id);
@@ -38,29 +34,19 @@ const findUserByIdOnServer = async (id: string): Promise<any | null> => {
     }
 }
 
-
-// Helper to serialize any Firestore Timestamps in an object
 function serializeTimestamps(obj: any): any {
   if (obj === null || obj === undefined) {
     return obj;
   }
-
-  // Handle Firestore Timestamps by converting them to ISO strings
   if (obj instanceof Timestamp || (obj.toDate && typeof obj.toDate === 'function')) {
     return obj.toDate().toISOString();
   }
-  
-  // Handle Date objects
   if (obj instanceof Date) {
       return obj.toISOString();
   }
-
-  // Handle arrays by mapping over them
   if (Array.isArray(obj)) {
     return obj.map(serializeTimestamps);
   }
-
-  // Handle objects by iterating over their keys
   if (typeof obj === 'object') {
     const newObj: { [key: string]: any } = {};
     for (const key in obj) {
@@ -70,13 +56,9 @@ function serializeTimestamps(obj: any): any {
     }
     return newObj;
   }
-  
-  // Return primitives as is
   return obj;
 }
 
-
-// AI Actions now save messages
 interface DiagnoseTextQueryInput extends GenTextQueryInput {
     sessionId: string;
     userId: string;
@@ -93,10 +75,8 @@ interface GenerateRemediesInput extends GenRemediesInput {
     languageCode: string;
 }
 
-// Internal helper to translate the full remedy object.
 const translateRemedyObject = async (remedyData: any, languageCode: string) => {
     if (languageCode === 'en' || !languageCode) return remedyData;
-
     try {
         const [
             diseaseName,
@@ -113,7 +93,6 @@ const translateRemedyObject = async (remedyData: any, languageCode: string) => {
             translateText({ text: remedyData.pesticideRecommendation, targetLanguage: languageCode }),
             translateText({ text: remedyData.vendorInfo, targetLanguage: languageCode }),
         ]);
-
         return {
             ...remedyData,
             diseaseName: diseaseName.translatedText,
@@ -125,11 +104,9 @@ const translateRemedyObject = async (remedyData: any, languageCode: string) => {
         };
     } catch (error) {
         console.error("Translation failed in translateRemedyObject:", error);
-        // Fallback to original data if translation fails
         return remedyData;
     }
 };
-
 
 export async function getTextQueryAction(input: DiagnoseTextQueryInput) {
     try {
@@ -139,9 +116,7 @@ export async function getTextQueryAction(input: DiagnoseTextQueryInput) {
           content: input.query,
           createdAt: Timestamp.now(),
         });
-        
         const result = await diagnoseTextQuery(input);
-        
         if (result.isChitChat) {
             await addDoc(collection(firestore, `chatSessions/${input.sessionId}/messages`), {
               role: 'bot',
@@ -151,35 +126,28 @@ export async function getTextQueryAction(input: DiagnoseTextQueryInput) {
             });
             return { success: true };
         }
-        
         const remediesResult = await generateRemedies({
             diseaseName: result.diagnosis.disease,
             symptoms: result.diagnosis.symptoms,
             userLocation: input.userLocation,
         });
-
         const fullRemedyData = {
             diseaseName: result.diagnosis.disease,
             confidence: 0.9,
             remedies: remediesResult.remedies,
             prevention: remediesResult.prevention,
             fertilizerRecommendation: remediesResult.fertilizerRecommendation,
-            pesticideRecommendation: remediesResult.vendorInfo, // As per original logic
+            pesticideRecommendation: remediesResult.vendorInfo,
             vendorInfo: remediesResult.vendorInfo,
         };
-
         const finalContent = await translateRemedyObject(fullRemedyData, input.languageCode);
-
          await addDoc(collection(firestore, `chatSessions/${input.sessionId}/messages`), {
             role: 'bot',
             type: 'remedy',
             content: finalContent,
             createdAt: Timestamp.now(),
         });
-
-
         return { success: true };
-        
     } catch (error) {
         console.error('Error in text query flow:', error);
         const errorMessage = error instanceof Error ? error.message : 'Failed to process your query.';
@@ -192,7 +160,6 @@ export async function getTextQueryAction(input: DiagnoseTextQueryInput) {
         return { success: false, error: errorMessage };
     }
 }
-
 
 export async function translateTextAction(input: TranslateTextInput) {
     try {
@@ -232,34 +199,28 @@ export async function diagnoseImageAction(input: DiagnoseImageInput) {
             content: input.photoDataUri,
             createdAt: Timestamp.now(),
         });
-        
         const diagnosisResult = await diagnoseImage(input);
-
         const remediesResult = await generateRemedies({
             diseaseName: diagnosisResult.disease,
             symptoms: diagnosisResult.symptoms,
             userLocation: 'Bengaluru, India',
         });
-
          const fullRemedyData = {
             diseaseName: diagnosisResult.disease,
             confidence: diagnosisResult.confidence,
             remedies: remediesResult.remedies,
             prevention: remediesResult.prevention,
             fertilizerRecommendation: remediesResult.fertilizerRecommendation,
-            pesticideRecommendation: remediesResult.vendorInfo, // As per original logic
+            pesticideRecommendation: remediesResult.vendorInfo,
             vendorInfo: remediesResult.vendorInfo
         };
-        
         const finalContent = await translateRemedyObject(fullRemedyData, input.languageCode);
-
         await addDoc(collection(firestore, `chatSessions/${input.sessionId}/messages`), {
             role: 'bot',
             type: 'remedy',
             content: finalContent,
             createdAt: Timestamp.now(),
         });
-
         return { success: true };
     } catch (error) {
         console.error('Error in image diagnosis flow:', error);
@@ -274,7 +235,6 @@ export async function diagnoseImageAction(input: DiagnoseImageInput) {
     }
 }
 
-// Chat DB Actions
 export async function getChatSessionsAction(userId: string): Promise<{ success: boolean; data?: ChatSession[]; error?: string }> {
     try {
         const sessions = await getChatSessionsForUser(userId);
@@ -315,9 +275,6 @@ export async function deleteChatAction(sessionId: string): Promise<{ success: bo
     }
 }
 
-
-// Other existing actions...
-
 export async function getUsageGuidelinesAction(query: string, filterType: 'All' | 'Fertilizer' | 'Pesticide' | 'Seed' | 'Tool' | 'id'): Promise<{ success: boolean, data?: Guideline[], error?: string }> {
     try {
         const result = await fetchGuidelines(query, filterType);
@@ -342,15 +299,12 @@ export async function acceptContractAction(contractId: string, farmerId: string,
     try {
         const result = await acceptContract(contractId, farmerId, farmerName);
         if (result) {
-            // Notify the company that their open contract was accepted
             await createNotification({
                 userId: result.companyId,
                 fromUserName: farmerName,
                 message: `has accepted your open contract for ${result.cropType}.`,
                 link: `/contracts`,
             });
-
-             // Also ensure a chat session exists
             const chatId = [result.companyId, farmerId].sort().join('_');
             const chatRef = doc(firestore, 'chatSessions', chatId);
             const chatDoc = await getDoc(chatRef);
@@ -370,7 +324,6 @@ export async function acceptContractAction(contractId: string, farmerId: string,
     }
 }
 
-
 export async function updateContractStatusAction(contractId: string, status: Contract['status']): Promise<{ success: boolean; data?: Partial<Contract>; error?: string; }> {
     try {
         const result = await updateContractStatus(contractId, status);
@@ -387,8 +340,6 @@ export async function addFarmerUpdateAction(
 ): Promise<{ success: boolean; data?: FarmerUpdate; error?: string }> {
   try {
     const result = await addFarmerUpdate(contractId, updateData);
-
-    // After successfully adding an update, notify the company
     const contract = await getContract(contractId);
     if (contract && contract.farmerId) {
       const farmer = await findUserById(contract.farmerId);
@@ -401,7 +352,6 @@ export async function addFarmerUpdateAction(
         });
       }
     }
-
     return { success: true, data: serializeTimestamps(result) };
   } catch (error: any) {
     console.error('Error adding farmer update:', error);
@@ -422,8 +372,6 @@ export async function addFarmerUpdateAction(
 export async function addCompanyGuidelineAction(contractId: string, guidelineData: Omit<CompanyGuideline, 'id' | 'guidelineTimestamp' | 'contractId'>): Promise<{ success: boolean; data?: CompanyGuideline; error?: string; }> {
     try {
         const result = await addCompanyGuideline(contractId, guidelineData);
-        
-        // After successfully adding a guideline, notify the farmer
         const contract = await getContract(contractId);
         if (contract && contract.farmerId) {
             await createNotification({
@@ -433,14 +381,12 @@ export async function addCompanyGuidelineAction(contractId: string, guidelineDat
                 link: '/contracts'
             });
         }
-        
         return { success: true, data: serializeTimestamps(result) };
     } catch (error) {
         console.error('Error adding company guideline:', error);
         return { success: false, error: 'Failed to add company guideline.' };
     }
 }
-
 
 export async function getUsersAction(): Promise<{ success: boolean; data?: User[]; error?: string; }> {
     try {
@@ -462,7 +408,6 @@ export async function updateUserAction(userId: string, userData: Partial<User>):
     }
 }
 
-
 export async function deleteUserAction(userId: string): Promise<{ success: boolean; error?: string }> {
     try {
         await deleteUserFromDb(userId);
@@ -483,7 +428,6 @@ export async function deleteContractAction(contractId: string): Promise<{ succes
     }
 }
 
-// Forum Actions
 export async function getPostsAction(): Promise<{ success: boolean; data?: ForumPost[]; error?: string; }> {
     try {
         const result = await getPosts();
@@ -564,7 +508,6 @@ export async function togglePostLikeAction(postId: string, userId: string): Prom
     }
 }
 
-// Marketplace Actions
 export async function updateListingAction(listingId: string, listingData: Partial<Listing>): Promise<{ success: boolean, data?: Listing, error?: string }> {
     try {
         const result = await updateListingInDb(listingId, listingData);
@@ -597,7 +540,6 @@ export async function summarizeHistoryAction(
   }
 }
 
-// Notification Actions
 export async function getNotificationsAction(userId: string): Promise<{ success: boolean, data?: Notification[], error?: string }> {
     try {
         const result = await getNotificationsForUser(userId);
@@ -618,7 +560,6 @@ export async function markNotificationsReadAction(userId: string): Promise<{ suc
     }
 }
 
-// Admin actions for seller approval
 export async function approveSellerAction(sellerId: string): Promise<{ success: boolean, error?: string }> {
     try {
         await updateDoc(doc(firestore, 'sellers', sellerId), {
@@ -638,28 +579,23 @@ export async function rejectSellerAction(sellerId: string, reason: string): Prom
         if (!sellerDoc.exists()) {
             return { success: false, error: "Seller not found." };
         }
-
         const currentAttempts = sellerDoc.data()?.verificationAttempts || 0;
         const newAttempts = currentAttempts + 1;
-        
         let newStatus = 'needs_correction';
         if (newAttempts >= 3) {
             newStatus = 'banned';
         }
-
         await updateDoc(sellerRef, {
             status: newStatus,
             verificationAttempts: newAttempts,
             rejectionReason: reason,
         });
-
         return { success: true };
     } catch (error: any) {
          return { success: false, error: error.message };
     }
 }
 
-// Vendor Inventory Actions
 export async function getVendorProductsAction(sellerId: string): Promise<{ success: boolean; data?: VendorProduct[]; error?: string; }> {
     try {
         const result = await getVendorProducts(sellerId);
@@ -679,7 +615,6 @@ export async function getProductsByCategoryAction(category: 'Fertilizers' | 'Pes
         return { success: false, error: `Failed to fetch products for ${category}.` };
     }
 }
-
 
 export async function addVendorProductAction(productData: Omit<VendorProduct, 'productId'>): Promise<{ success: boolean; data?: VendorProduct; error?: string; }> {
     try {
@@ -711,25 +646,16 @@ export async function deleteVendorProductAction(productId: string): Promise<{ su
     }
 }
 
-
-// Order Actions
 export async function createOrderAction(
     userId: string,
     items: CartItem[],
     totalAmount: number
 ): Promise<{ success: boolean; data?: Order; error?: string }> {
     try {
-        // 1. Create the order
         const order = await createOrder({ userId, items, totalAmount });
-
-        // 2. Fetch the farmer's (buyer's) details
         const farmer = await findUserById(userId, 'users');
         const fromUserName = farmer?.name || 'A customer';
-
-        // 3. Create a set of unique seller IDs from the cart
         const sellerIds = new Set(items.map(item => item.sellerId));
-
-        // 4. Create a notification for each unique seller
         for (const sellerId of sellerIds) {
             await createNotification({
                 userId: sellerId,
@@ -738,7 +664,6 @@ export async function createOrderAction(
                 link: '/orders',
             });
         }
-
         return { success: true, data: serializeTimestamps(order) };
     } catch (error: any) {
         return { success: false, error: error.message || "Failed to create order." };
@@ -747,30 +672,18 @@ export async function createOrderAction(
 
 export async function getUserOrdersAction(userId: string): Promise<{ success: boolean; data?: Order[]; error?: string }> {
     try {
-        // First, check if the user is a seller.
         let user = await findUserById(userId, 'sellers');
-        let role: 'seller' | 'farmer' | 'company' | 'admin' | null = null;
         if (user && user.role === 'seller') {
-            role = 'seller';
+            const orders = await getSellerOrders(userId);
+            return { success: true, data: serializeTimestamps(orders) };
         } else {
-            // If not a seller, check if they are a user (farmer/company).
             user = await findUserById(userId, 'users');
             if (user) {
-                role = user.role as 'farmer' | 'company';
+                const orders = await getUserOrders(userId);
+                return { success: true, data: serializeTimestamps(orders) };
             }
         }
-        
-        if (!user || !role) {
-             return { success: false, error: "User not found." };
-        }
-
-        let orders: Order[];
-        if (role === 'seller') {
-            orders = await getSellerOrders(userId);
-        } else {
-            orders = await getUserOrders(userId);
-        }
-        return { success: true, data: serializeTimestamps(orders) };
+        return { success: false, error: "User not found." };
     } catch (error: any) {
         return { success: false, error: error.message || "Failed to fetch orders." };
     }

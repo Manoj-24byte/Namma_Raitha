@@ -1,5 +1,6 @@
 import { collection, addDoc, getDocs, query, orderBy, serverTimestamp, where, getDoc } from 'firebase/firestore';
 import { firestore } from './firebase';
+import { findUserById } from './users-db';
 
 // This type should reflect what's stored in the cart, not the VendorProduct.
 export interface OrderItem {
@@ -28,13 +29,11 @@ const ordersCollection = collection(firestore, 'orders');
 
 export const createOrder = async (orderData: { userId: string, items: OrderItem[], totalAmount: number }): Promise<Order> => {
     
-    // Create an array of unique seller IDs from the items in the cart.
-    // This is crucial for allowing sellers to query for their orders.
     const sellerIds = Array.from(new Set(orderData.items.map(item => item.sellerId)));
 
     const newOrderData = {
         ...orderData,
-        sellerIds, // Store the array of seller IDs
+        sellerIds,
         createdAt: serverTimestamp(),
         status: 'Order Placed' as OrderStatus,
     };
@@ -54,7 +53,6 @@ export const createOrder = async (orderData: { userId: string, items: OrderItem[
     } as Order;
 };
 
-
 export const getUserOrders = async (userId: string): Promise<Order[]> => {
     const q = query(ordersCollection, where("userId", "==", userId), orderBy("createdAt", "desc"));
     const snapshot = await getDocs(q);
@@ -70,7 +68,6 @@ export const getUserOrders = async (userId: string): Promise<Order[]> => {
 };
 
 export const getSellerOrders = async (sellerId: string): Promise<Order[]> => {
-    // This efficient query works because the security rules allow it.
     const q = query(ordersCollection, where("sellerIds", "array-contains", sellerId), orderBy("createdAt", "desc"));
     const snapshot = await getDocs(q);
 
@@ -78,21 +75,17 @@ export const getSellerOrders = async (sellerId: string): Promise<Order[]> => {
         return [];
     }
 
-    // The query returns all orders the seller is a part of.
-    // Now, we create a new list of "orders" where each order only contains the items for THIS seller.
     const sellerSpecificOrders: Order[] = snapshot.docs.map(doc => {
         const fullOrder = { ...doc.data(), orderId: doc.id } as Order;
         const sellerItems = fullOrder.items.filter(item => item.sellerId === sellerId);
-        
-        // Recalculate the total for just this seller's items in the order
         const sellerTotalAmount = sellerItems.reduce((acc, item) => acc + item.price * item.quantity, 0);
 
         return {
             ...fullOrder,
-            items: sellerItems, // The crucial change: only include the seller's items
-            totalAmount: sellerTotalAmount, // Show the subtotal for the seller
+            items: sellerItems,
+            totalAmount: sellerTotalAmount,
         };
-    }).filter(order => order.items.length > 0); // Ensure we don't show orders where the seller had no items
+    }).filter(order => order.items.length > 0);
     
     return sellerSpecificOrders;
 }

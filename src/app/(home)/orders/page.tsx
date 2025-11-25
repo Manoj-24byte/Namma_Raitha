@@ -1,5 +1,4 @@
 'use client';
-
 import { useEffect, useState } from 'react';
 import { useAuth } from '@/context/auth-context';
 import { getUserOrdersAction } from '@/app/actions';
@@ -101,7 +100,6 @@ function OrderHistoryClient() {
     </div>
   )
 }
-
 
 export default function OrdersPage() {
     return (
