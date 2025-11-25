@@ -23,6 +23,7 @@ export interface Order {
     createdAt: any;
     status: OrderStatus;
     sellerIds: string[]; // Denormalized for querying
+    isRated?: boolean;
 }
 
 const ordersCollection = collection(firestore, 'orders');
@@ -37,6 +38,7 @@ export const createOrder = async (orderData: { userId: string, items: OrderItem[
         sellerIds, // This field is crucial for the seller query.
         createdAt: serverTimestamp(),
         status: 'Order Placed' as OrderStatus,
+        isRated: false,
     };
     
     const docRef = await addDoc(ordersCollection, newOrderData);

@@ -27,7 +27,7 @@ type ProductRatingState = {
     comment: string;
 };
 
-function RatingDialog({ order, onRatingSubmit, onOpenChange }: { order: Order; onRatingSubmit: () => void, onOpenChange: (open: boolean) => void }) {
+function RatingDialog({ order, onRatingSubmit, onOpenChange }: { order: Order; onRatingSubmit: (orderId: string) => void, onOpenChange: (open: boolean) => void }) {
     const [ratings, setRatings] = useState<Record<string, ProductRatingState>>({});
     const [isSubmitting, setIsSubmitting] = useState(false);
     const { toast } = useToast();
@@ -51,18 +51,18 @@ function RatingDialog({ order, onRatingSubmit, onOpenChange }: { order: Order; o
         if (!user) return;
         setIsSubmitting(true);
         try {
-            await Promise.all(
-                Object.entries(ratings).map(([productId, { rating, comment }]) => 
-                    addProductRatingAction({
-                        productId,
-                        userId: user.id,
-                        rating,
-                        comment,
-                    })
-                )
-            );
+            await addProductRatingAction({
+                orderId: order.orderId,
+                ratings: Object.entries(ratings).map(([productId, { rating, comment }]) => ({
+                    productId,
+                    userId: user.id,
+                    rating,
+                    comment,
+                }))
+            });
+
             toast({ title: 'Ratings Submitted', description: 'Thank you for your feedback!' });
-            onRatingSubmit();
+            onRatingSubmit(order.orderId);
         } catch (error: any) {
             toast({ variant: 'destructive', title: 'Error', description: error.message || 'Failed to submit ratings.' });
         } finally {
@@ -194,7 +194,7 @@ function OrderHistoryClient() {
 
             {orders.map((order) => {
                 const isCancellable = order.status === 'Order Placed' && (Date.now() - new Date(order.createdAt).getTime()) < 24 * 60 * 60 * 1000;
-                const isRateable = user?.role === 'farmer' && order.status === 'Delivered';
+                const isRateable = user?.role === 'farmer' && order.status === 'Delivered' && !order.isRated;
                 
                 return (
                     <Card key={order.orderId} className={cn(order.status === 'Cancelled' && 'bg-muted/50')}>
@@ -264,9 +264,9 @@ function OrderHistoryClient() {
                 </AlertDialogContent>
             </AlertDialog>
             
-            {orderToRate && <RatingDialog order={orderToRate} onRatingSubmit={() => {
+            {orderToRate && <RatingDialog order={orderToRate} onRatingSubmit={(orderId) => {
                 setOrderToRate(null);
-                fetchOrders(); // Refresh orders to potentially hide the rate button
+                setOrders(prev => prev.map(o => o.orderId === orderId ? {...o, isRated: true} : o));
             }} onOpenChange={(open) => !open && setOrderToRate(null)} />}
         </div>
     </Dialog>
