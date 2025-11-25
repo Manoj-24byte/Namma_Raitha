@@ -739,9 +739,28 @@ export async function addProductRatingAction(params: {
     ratings: ProductRating[]
 }): Promise<{ success: boolean; error?: string }> {
     try {
+        // Find the user who is submitting the rating
+        const user = await findUserById(params.ratings[0].userId, 'users');
+        if (!user) {
+            throw new Error("User submitting the rating not found.");
+        }
+
         // 1. Update ratings for each product using a robust read-modify-write
         for (const rating of params.ratings) {
             await addProductRating(rating.productId, rating.userId, rating.rating, rating.comment);
+
+            // Get product to find sellerId for notification
+            const productDoc = await getDoc(doc(firestore, 'vendor_inventory', rating.productId));
+            if (productDoc.exists()) {
+                const product = productDoc.data() as VendorProduct;
+                // Send notification to the seller
+                await createNotification({
+                    userId: product.sellerId,
+                    fromUserName: user.name || 'A customer',
+                    message: `left a ${rating.rating}-star review on your product: ${product.productName}.`,
+                    link: `/seller-dashboard` // Link to seller dashboard
+                });
+            }
         }
 
         // 2. Mark the order as rated
