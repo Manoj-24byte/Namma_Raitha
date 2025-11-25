@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect, useCallback, useMemo } from 'react';
@@ -6,7 +5,7 @@ import Image from 'next/image';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
-import { ShoppingCart, Loader2 } from 'lucide-react';
+import { ShoppingCart, Star } from 'lucide-react';
 import { getUsageGuidelinesAction, translateTextAction, getProductsByCategoryAction } from '@/app/actions';
 import { Badge } from './ui/badge';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
@@ -27,6 +26,20 @@ interface ProductMarketplaceProps {
 interface EnrichedVendorProduct extends VendorProduct {
     seller?: User;
 }
+
+const renderStars = (rating: number) => {
+    const fullStars = Math.floor(rating);
+    const halfStar = rating % 1 !== 0;
+    const emptyStars = 5 - fullStars - (halfStar ? 1 : 0);
+    return (
+        <div className="flex items-center">
+            {[...Array(fullStars)].map((_, i) => <Star key={`full-${i}`} className="h-4 w-4 fill-yellow-400 text-yellow-400" />)}
+            {halfStar && <Star key="half" className="h-4 w-4" style={{ background: 'linear-gradient(to right, #FBBF24 50%, #D1D5DB 50%)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }} />}
+            {[...Array(emptyStars)].map((_, i) => <Star key={`empty-${i}`} className="h-4 w-4 text-gray-300" />)}
+        </div>
+    );
+};
+
 
 export function ProductMarketplace({ category }: ProductMarketplaceProps) {
   const { addToCart } = useCart();
@@ -79,8 +92,6 @@ export function ProductMarketplace({ category }: ProductMarketplaceProps) {
     setGuideline(null);
     setSelectedProduct(clickedProduct);
     
-    // For now, guidelines are matched by product name. This is brittle.
-    // A better approach would be a direct link or foreign key.
     try {
         const response = await getUsageGuidelinesAction(clickedProduct.productName, 'All');
         if (response.success && response.data && response.data.length > 0) {
@@ -163,31 +174,42 @@ export function ProductMarketplace({ category }: ProductMarketplaceProps) {
                 {isLoading ? (
                     Array.from({length: 6}).map((_, i) => <Skeleton key={i} className="h-96 w-full" />)
                 ) : products.length > 0 ? (
-                    products.map((product) => (
-                        <Card key={product.productId} className="flex flex-col">
-                            <div className="cursor-pointer flex-grow" onClick={() => handleProductClick(product)}>
-                              <CardHeader className="p-0">
-                                  <div className="relative w-full h-48">
-                                      <Image src={product.photoUrls[0]} alt={product.productName} fill className="object-cover rounded-t-lg" />
-                                  </div>
-                                  <div className="p-4">
-                                       <CardTitle className="text-lg">{product.productName}</CardTitle>
-                                       <Badge variant="secondary">{product.manufacturer}</Badge>
-                                  </div>
-                              </CardHeader>
-                              <CardContent className="flex-grow p-4 pt-0">
-                                  <p className="text-sm text-muted-foreground line-clamp-3">{product.description}</p>
-                              </CardContent>
-                            </div>
-                            <CardFooter className="p-4 pt-0 flex justify-between items-center mt-auto">
-                                <p className="text-xl font-bold text-primary">{formatCurrency(product.cost)}</p>
-                                <Button onClick={() => handleAddToCart(product)}>
-                                    <ShoppingCart className="mr-2 h-4 w-4"/>
-                                    {currentUiText.addToCart}
-                                </Button>
-                            </CardFooter>
-                        </Card>
-                    ))
+                    products.map((product) => {
+                        const totalRating = product.ratings?.reduce((acc, r) => acc + r.rating, 0) || 0;
+                        const averageRating = product.ratings?.length ? totalRating / product.ratings.length : 0;
+
+                        return (
+                            <Card key={product.productId} className="flex flex-col">
+                                <div className="cursor-pointer flex-grow" onClick={() => handleProductClick(product)}>
+                                <CardHeader className="p-0">
+                                    <div className="relative w-full h-48">
+                                        <Image src={product.photoUrls[0]} alt={product.productName} fill className="object-cover rounded-t-lg" />
+                                    </div>
+                                    <div className="p-4">
+                                        <CardTitle className="text-lg">{product.productName}</CardTitle>
+                                        <Badge variant="secondary">{product.manufacturer}</Badge>
+                                    </div>
+                                </CardHeader>
+                                <CardContent className="flex-grow p-4 pt-0">
+                                    {averageRating > 0 && (
+                                        <div className="flex items-center gap-2 mb-2">
+                                            {renderStars(averageRating)}
+                                            <span className="text-xs text-muted-foreground">({product.ratings.length} ratings)</span>
+                                        </div>
+                                    )}
+                                    <p className="text-sm text-muted-foreground line-clamp-3">{product.description}</p>
+                                </CardContent>
+                                </div>
+                                <CardFooter className="p-4 pt-0 flex justify-between items-center mt-auto">
+                                    <p className="text-xl font-bold text-primary">{formatCurrency(product.cost)}</p>
+                                    <Button onClick={() => handleAddToCart(product)}>
+                                        <ShoppingCart className="mr-2 h-4 w-4"/>
+                                        {currentUiText.addToCart}
+                                    </Button>
+                                </CardFooter>
+                            </Card>
+                        )
+                    })
                 ) : (
                     <p className="text-muted-foreground col-span-full text-center py-8">No products found in this category yet.</p>
                 )}

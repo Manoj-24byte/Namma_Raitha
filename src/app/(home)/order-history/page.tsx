@@ -1,11 +1,10 @@
-
 'use client';
 import { useEffect, useState } from 'react';
 import { useAuth } from '@/context/auth-context';
-import { getUserOrdersAction, cancelOrderAction } from '@/app/actions';
-import type { Order } from '@/lib/orders-db';
+import { getUserOrdersAction, cancelOrderAction, addProductRatingAction } from '@/app/actions';
+import type { Order, OrderItem } from '@/lib/orders-db';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
-import { Loader2, ShoppingCart, AlertCircle, CheckCircle } from 'lucide-react';
+import { Loader2, ShoppingCart, Star, ThumbsUp } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import Image from 'next/image';
 import { ProtectedRoute } from '@/components/protected-route';
@@ -13,6 +12,7 @@ import { Button } from '@/components/ui/button';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from './ui/dialog';
 
 const formatCurrency = (amount: number) => {
     return `Rs ${new Intl.NumberFormat('en-IN', {
@@ -21,15 +21,83 @@ const formatCurrency = (amount: number) => {
     }).format(amount)}`;
 }
 
+function RatingDialog({ order, onRatingSubmit }: { order: Order; onRatingSubmit: () => void }) {
+    const [ratings, setRatings] = useState<Record<string, number>>({});
+    const [isSubmitting, setIsSubmitting] = useState(false);
+    const { toast } = useToast();
+    const { user } = useAuth();
+
+    const handleSetRating = (productId: string, rating: number) => {
+        setRatings(prev => ({ ...prev, [productId]: rating }));
+    };
+    
+    const handleSubmitRatings = async () => {
+        if (!user) return;
+        setIsSubmitting(true);
+        try {
+            await Promise.all(
+                Object.entries(ratings).map(([productId, rating]) => 
+                    addProductRatingAction({
+                        productId,
+                        userId: user.id,
+                        rating,
+                    })
+                )
+            );
+            toast({ title: 'Ratings Submitted', description: 'Thank you for your feedback!' });
+            onRatingSubmit();
+        } catch (error: any) {
+            toast({ variant: 'destructive', title: 'Error', description: error.message || 'Failed to submit ratings.' });
+        }
+        setIsSubmitting(false);
+    }
+
+    return (
+        <DialogContent>
+            <DialogHeader>
+                <DialogTitle>Rate Products</DialogTitle>
+                <DialogDescription>Your feedback helps other farmers.</DialogDescription>
+            </DialogHeader>
+            <div className="space-y-4 py-4">
+                {order.items.map(item => (
+                    <div key={item.id} className="flex flex-col gap-2 p-2 border rounded-md">
+                        <p className="font-semibold">{item.name}</p>
+                         <div className="flex items-center gap-1">
+                            {[1, 2, 3, 4, 5].map((star) => (
+                                <Star
+                                    key={star}
+                                    className={cn(
+                                        'h-6 w-6 cursor-pointer',
+                                        (ratings[item.id] || 0) >= star ? 'text-yellow-400 fill-yellow-400' : 'text-muted-foreground'
+                                    )}
+                                    onClick={() => handleSetRating(item.id, star)}
+                                />
+                            ))}
+                        </div>
+                    </div>
+                ))}
+            </div>
+            <DialogFooter>
+                <Button variant="ghost" onClick={onRatingSubmit}>Cancel</Button>
+                <Button onClick={handleSubmitRatings} disabled={isSubmitting || Object.keys(ratings).length === 0}>
+                    {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                    Submit Ratings
+                </Button>
+            </DialogFooter>
+        </DialogContent>
+    );
+}
+
 function OrderHistoryClient() {
   const { user } = useAuth();
   const { toast } = useToast();
   const [orders, setOrders] = useState<Order[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [orderToCancel, setOrderToCancel] = useState<Order | null>(null);
+  const [orderToRate, setOrderToRate] = useState<Order | null>(null);
   const [isCancelling, setIsCancelling] = useState(false);
 
-  const fetchOrders = () => {
+  const fetchOrders = useCallback(() => {
     if (user?.id) {
       setIsLoading(true);
       getUserOrdersAction(user.id)
@@ -43,11 +111,11 @@ function OrderHistoryClient() {
         })
         .finally(() => setIsLoading(false));
     }
-  }
+  }, [user, toast]);
 
   useEffect(() => {
     fetchOrders();
-  }, [user]);
+  }, [fetchOrders]);
   
   const handleCancelOrder = async () => {
     if (!orderToCancel || !user) return;
@@ -92,80 +160,92 @@ function OrderHistoryClient() {
   }
 
   return (
-    <div className="space-y-6">
-        <Card>
-            <CardHeader>
-                <CardTitle>Your Order History</CardTitle>
-                <CardDescription>View the history and status of your past orders.</CardDescription>
-            </CardHeader>
-        </Card>
+    <Dialog onOpenChange={() => setOrderToRate(null)}>
+        <div className="space-y-6">
+            <Card>
+                <CardHeader>
+                    <CardTitle>Your Order History</CardTitle>
+                    <CardDescription>View the history and status of your past orders.</CardDescription>
+                </CardHeader>
+            </Card>
 
-        {orders.map((order) => {
-            const isCancellable = order.status === 'Order Placed' && (Date.now() - new Date(order.createdAt).getTime()) < 24 * 60 * 60 * 1000;
-            
-            return (
-                <Card key={order.orderId} className={cn(order.status === 'Cancelled' && 'bg-muted/50')}>
-                    <CardHeader>
-                        <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-2">
-                            <div>
-                                <CardTitle className="text-lg">Order #{order.orderId.substring(0, 8)}</CardTitle>
-                                <CardDescription>Placed on {new Date(order.createdAt).toLocaleDateString()}</CardDescription>
-                            </div>
-                             <div className="flex items-center gap-2">
-                                <Badge variant={getStatusVariant(order.status)}>{order.status}</Badge>
-                                {isCancellable && user?.role === 'farmer' && (
-                                    <Button size="sm" variant="destructive" onClick={() => setOrderToCancel(order)}>
-                                        Cancel Order
-                                    </Button>
-                                )}
-                            </div>
-                        </div>
-                    </CardHeader>
-                    <CardContent className={cn(order.status === 'Cancelled' && 'opacity-60')}>
-                        <div className="space-y-4">
-                            {order.items.map(item => (
-                                <div key={item.id} className="flex items-center gap-4 border-b pb-4 last:border-b-0">
-                                    <div className="relative h-16 w-16 rounded-md overflow-hidden bg-muted">
-                                        <Image src={item.image} alt={item.name} fill className="object-cover" />
-                                    </div>
-                                    <div className="flex-1">
-                                        <p className="font-semibold">{item.name}</p>
-                                        <p className="text-sm text-muted-foreground">Qty: {item.quantity} &times; {formatCurrency(item.price)}</p>
-                                        {user?.role === 'farmer' && <p className="text-xs text-muted-foreground">Sold by: {item.sellerName}</p>}
-                                    </div>
-                                    <p className="font-semibold">{formatCurrency(item.quantity * item.price)}</p>
+            {orders.map((order) => {
+                const isCancellable = order.status === 'Order Placed' && (Date.now() - new Date(order.createdAt).getTime()) < 24 * 60 * 60 * 1000;
+                const isRateable = user?.role === 'farmer' && order.status === 'Delivered';
+                
+                return (
+                    <Card key={order.orderId} className={cn(order.status === 'Cancelled' && 'bg-muted/50')}>
+                        <CardHeader>
+                            <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-2">
+                                <div>
+                                    <CardTitle className="text-lg">Order #{order.orderId.substring(0, 8)}</CardTitle>
+                                    <CardDescription>Placed on {new Date(order.createdAt).toLocaleDateString()}</CardDescription>
                                 </div>
-                            ))}
-                        </div>
-                    </CardContent>
-                    <CardFooter className="bg-muted/50 p-4 flex justify-end">
-                        <div className="text-right">
-                            <p className="text-sm text-muted-foreground">{user?.role === 'seller' ? 'Your Subtotal' : 'Order Total'}</p>
-                            <p className={cn("font-bold text-lg", order.status === 'Cancelled' && 'line-through')}>{formatCurrency(order.totalAmount)}</p>
-                        </div>
-                    </CardFooter>
-                </Card>
-            );
-        })}
+                                <div className="flex items-center gap-2">
+                                    <Badge variant={getStatusVariant(order.status)}>{order.status}</Badge>
+                                    {isCancellable && user?.role === 'farmer' && (
+                                        <Button size="sm" variant="destructive" onClick={() => setOrderToCancel(order)}>
+                                            Cancel Order
+                                        </Button>
+                                    )}
+                                    {isRateable && (
+                                        <DialogTrigger asChild>
+                                            <Button size="sm" variant="outline" onClick={() => setOrderToRate(order)}>
+                                                <Star className="mr-2 h-4 w-4" /> Rate Products
+                                            </Button>
+                                        </DialogTrigger>
+                                    )}
+                                </div>
+                            </div>
+                        </CardHeader>
+                        <CardContent className={cn(order.status === 'Cancelled' && 'opacity-60')}>
+                            <div className="space-y-4">
+                                {order.items.map(item => (
+                                    <div key={item.id} className="flex items-center gap-4 border-b pb-4 last:border-b-0">
+                                        <div className="relative h-16 w-16 rounded-md overflow-hidden bg-muted">
+                                            <Image src={item.image} alt={item.name} fill className="object-cover" />
+                                        </div>
+                                        <div className="flex-1">
+                                            <p className="font-semibold">{item.name}</p>
+                                            <p className="text-sm text-muted-foreground">Qty: {item.quantity} &times; {formatCurrency(item.price)}</p>
+                                            {user?.role === 'farmer' && <p className="text-xs text-muted-foreground">Sold by: {item.sellerName}</p>}
+                                        </div>
+                                        <p className="font-semibold">{formatCurrency(item.quantity * item.price)}</p>
+                                    </div>
+                                ))}
+                            </div>
+                        </CardContent>
+                        <CardFooter className="bg-muted/50 p-4 flex justify-end">
+                            <div className="text-right">
+                                <p className="text-sm text-muted-foreground">{user?.role === 'seller' ? 'Your Subtotal' : 'Order Total'}</p>
+                                <p className={cn("font-bold text-lg", order.status === 'Cancelled' && 'line-through')}>{formatCurrency(order.totalAmount)}</p>
+                            </div>
+                        </CardFooter>
+                    </Card>
+                );
+            })}
 
-        <AlertDialog open={!!orderToCancel} onOpenChange={() => setOrderToCancel(null)}>
-            <AlertDialogContent>
-                <AlertDialogHeader>
-                    <AlertDialogTitle>Are you sure?</AlertDialogTitle>
-                    <AlertDialogDescription>
-                        This will cancel your order. This action cannot be undone. You will need to place a new order if you still want the items.
-                    </AlertDialogDescription>
-                </AlertDialogHeader>
-                <AlertDialogFooter>
-                    <AlertDialogCancel>Go Back</AlertDialogCancel>
-                    <AlertDialogAction onClick={handleCancelOrder} disabled={isCancelling}>
-                        {isCancelling && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                        Yes, Cancel Order
-                    </AlertDialogAction>
-                </AlertDialogFooter>
-            </AlertDialogContent>
-        </AlertDialog>
-    </div>
+            <AlertDialog open={!!orderToCancel} onOpenChange={() => setOrderToCancel(null)}>
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+                        <AlertDialogDescription>
+                            This will cancel your order. This action cannot be undone. You will need to place a new order if you still want the items.
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel>Go Back</AlertDialogCancel>
+                        <AlertDialogAction onClick={handleCancelOrder} disabled={isCancelling}>
+                            {isCancelling && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                            Yes, Cancel Order
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
+            
+            {orderToRate && <RatingDialog order={orderToRate} onRatingSubmit={() => setOrderToRate(null)} />}
+        </div>
+    </Dialog>
   )
 }
 
