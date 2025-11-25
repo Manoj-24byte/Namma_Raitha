@@ -1,11 +1,10 @@
-
 'use client';
 
 import { ProtectedRoute } from '@/components/protected-route';
 import { Card, CardHeader, CardTitle, CardContent, CardDescription } from '@/components/ui/card';
 import { useAuth } from '@/context/auth-context';
 import { Button } from '@/components/ui/button';
-import { PlusCircle, MoreVertical, Pencil, Trash2, Loader2, Image as ImageIcon, Camera, Upload, Check, ShoppingCart, AlertTriangle } from 'lucide-react';
+import { PlusCircle, MoreVertical, Pencil, Trash2, Loader2, Image as ImageIcon, Camera, Upload, Check, ShoppingCart, AlertTriangle, Truck } from 'lucide-react';
 import { useEffect, useState, useMemo, useRef } from 'react';
 import type { VendorProduct } from '@/lib/types';
 import { getVendorProductsAction, addVendorProductAction, updateVendorProductAction, deleteVendorProductAction, getUserOrdersAction, updateOrderStatusAction } from '@/app/actions';
@@ -32,7 +31,7 @@ const formatCurrency = (amount: number) => {
     }).format(amount)}`;
 }
 
-function OrderTable({ orders, customerDetails, onAcceptOrder, isLoading, emptyMessage }: { orders: Order[], customerDetails: any, onAcceptOrder: (id: string) => void, isLoading: boolean, emptyMessage: string }) {
+function OrderTable({ orders, customerDetails, onUpdateStatus, isLoading, emptyMessage }: { orders: Order[], customerDetails: any, onUpdateStatus: (id: string, status: Order['status']) => void, isLoading: boolean, emptyMessage: string }) {
     if (isLoading) {
         return <div className="flex justify-center p-8"><Loader2 className="h-6 w-6 animate-spin" /><span>Loading orders...</span></div>
     }
@@ -47,7 +46,7 @@ function OrderTable({ orders, customerDetails, onAcceptOrder, isLoading, emptyMe
           case 'Cancelled': return 'destructive';
           default: return 'secondary';
       }
-  }
+    }
 
     return (
         <Table>
@@ -86,8 +85,12 @@ function OrderTable({ orders, customerDetails, onAcceptOrder, isLoading, emptyMe
                         <TableCell className="font-semibold">{formatCurrency(order.totalAmount)}</TableCell>
                         <TableCell className="text-right">
                              {order.status === 'Order Placed' ? (
-                                <Button size="sm" onClick={() => onAcceptOrder(order.orderId)}>
+                                <Button size="sm" onClick={() => onUpdateStatus(order.orderId, 'Processing')}>
                                     <Check className="mr-2 h-4 w-4" /> Accept Order
+                                </Button>
+                             ) : order.status === 'Processing' ? (
+                                <Button size="sm" variant="outline" onClick={() => onUpdateStatus(order.orderId, 'Delivered')}>
+                                    <Truck className="mr-2 h-4 w-4" /> Mark Delivered
                                 </Button>
                              ) : (
                                 <Badge variant={getStatusVariant(order.status)}>{order.status}</Badge>
@@ -231,10 +234,10 @@ function SellerDashboardClient() {
         }
     };
 
-    const handleAcceptOrder = async (orderId: string) => {
-        const result = await updateOrderStatusAction(orderId, 'Processing');
+    const handleUpdateStatus = async (orderId: string, status: Order['status']) => {
+        const result = await updateOrderStatusAction(orderId, status);
         if (result.success) {
-            toast({ title: 'Order Accepted', description: 'The customer has been notified.' });
+            toast({ title: 'Order Updated', description: `Order status changed to ${status}.` });
             loadData(); // Refresh orders
         } else {
             toast({ variant: 'destructive', title: 'Error', description: result.error });
@@ -330,7 +333,7 @@ function SellerDashboardClient() {
                            <OrderTable 
                              orders={newOrders}
                              customerDetails={customerDetails}
-                             onAcceptOrder={handleAcceptOrder}
+                             onUpdateStatus={handleUpdateStatus}
                              isLoading={isLoadingOrders}
                              emptyMessage="No new orders at the moment."
                            />
@@ -339,7 +342,7 @@ function SellerDashboardClient() {
                            <OrderTable 
                              orders={processingOrders}
                              customerDetails={customerDetails}
-                             onAcceptOrder={handleAcceptOrder}
+                             onUpdateStatus={handleUpdateStatus}
                              isLoading={isLoadingOrders}
                              emptyMessage="No orders are currently being processed."
                            />
@@ -348,7 +351,7 @@ function SellerDashboardClient() {
                            <OrderTable 
                              orders={completedOrders}
                              customerDetails={customerDetails}
-                             onAcceptOrder={handleAcceptOrder}
+                             onUpdateStatus={handleUpdateStatus}
                              isLoading={isLoadingOrders}
                              emptyMessage="No completed or cancelled orders found."
                            />
@@ -505,5 +508,3 @@ export default function SellerDashboardPage() {
         </ProtectedRoute>
     );
 }
-
-    
