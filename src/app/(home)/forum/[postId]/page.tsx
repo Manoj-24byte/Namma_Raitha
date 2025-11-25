@@ -86,7 +86,7 @@ export default function PostPage() {
 
   useEffect(() => {
     fetchPostAndComments();
-  }, [fetchPostAndComments]);
+  }, [postId, toast]);
 
   const onCommentSubmit = async (values: z.infer<typeof commentSchema>) => {
     if (!user) {
