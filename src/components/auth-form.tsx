@@ -136,83 +136,150 @@ const FarmerRegisterForm = ({ onSubmit, isSubmitting, T }: { onSubmit: (data: Fa
   const form = useForm<FarmerRegisterData>({
     resolver: zodResolver(farmerRegisterSchema),
     defaultValues: {
-      name: '', aadhaarNumber: '', phoneNumber: '', address: '', city: '', state: '', pincode: '', landSizeAcres: '' as any,
+      name: '',
+      aadhaarNumber: '',
+      phoneNumber: '',
+      address: '',
+      city: '',
+      state: '',
+      pincode: '',
+      landSizeAcres: '' as any,
     },
   });
 
   return (
     <Form {...form}>
       <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4 pt-4">
-        <FormField control={form.control} name="name" render={({ field }) => (
-          <FormItem>
-            <FormLabel className="mb-2 text-sm text-muted-foreground">{T.fullName}</FormLabel>
-            <FormControl><Input {...field} placeholder="" /></FormControl>
-            <FormMessage />
-          </FormItem>
-        )} />
-
-        <FormField control={form.control} name="aadhaarNumber" render={({ field }) => (
-          <FormItem>
-            <FormLabel className="mb-2 text-sm text-muted-foreground">{T.aadhaar}</FormLabel>
-            <FormControl>
-              <Input type="text" inputMode="numeric" maxLength={12} {...field} placeholder="" />
-            </FormControl>
-            <FormMessage />
-          </FormItem>
-        )} />
-
-        <FormField control={form.control} name="phoneNumber" render={({ field }) => (
-          <FormItem>
-            <FormLabel className="mb-2 text-sm text-muted-foreground">{T.phone}</FormLabel>
-            <FormControl>
-              <Input type="tel" inputMode="numeric" maxLength={10} {...field} placeholder="" />
-            </FormControl>
-            <FormMessage />
-          </FormItem>
-        )} />
-
-        <FormField control={form.control} name="address" render={({ field }) => (
-          <FormItem>
-            <FormLabel className="mb-2 text-sm text-muted-foreground">{T.address}</FormLabel>
-            <FormControl><Input {...field} placeholder="" /></FormControl>
-            <FormMessage />
-          </FormItem>
-        )} />
-
-        <div className="grid grid-cols-2 gap-4">
-          <FormField control={form.control} name="city" render={({ field }) => (
+        <FormField
+          control={form.control}
+          name="name"
+          render={({ field }) => (
             <FormItem>
-              <FormLabel className="mb-2 text-sm text-muted-foreground">{T.city}</FormLabel>
-              <FormControl><Input {...field} placeholder="" /></FormControl>
-              <FormMessage />
-            </FormItem>
-          )} />
-          <FormField control={form.control} name="state" render={({ field }) => (
-            <FormItem>
-              <FormLabel className="mb-2 text-sm text-muted-foreground">{T.state}</FormLabel>
-              <FormControl><Input {...field} placeholder="" /></FormControl>
-              <FormMessage />
-            </FormItem>
-          )} />
-        </div>
-
-        <div className="grid grid-cols-2 gap-4">
-          <FormField control={form.control} name="pincode" render={({ field }) => (
-            <FormItem>
-              <FormLabel className="mb-2 text-sm text-muted-foreground">{T.pincode}</FormLabel>
+              <FormLabel>{T.fullName}</FormLabel>
               <FormControl>
-                <Input type="text" inputMode="numeric" maxLength={6} {...field} placeholder="" />
+                <Input {...field} placeholder="" />
               </FormControl>
               <FormMessage />
             </FormItem>
-          )} />
-          <FormField control={form.control} name="landSizeAcres" render={({ field }) => (
+          )}
+        />
+
+        <FormField
+          control={form.control}
+          name="aadhaarNumber"
+          render={({ field }) => (
             <FormItem>
-              <FormLabel className="mb-2 text-sm text-muted-foreground">{T.landSize}</FormLabel>
-              <FormControl><Input type="number" step="0.1" {...field} placeholder="" /></FormControl>
+              <FormLabel>{T.aadhaar}</FormLabel>
+              <FormControl>
+                <Input
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={12}
+                  {...field}
+                  placeholder=""
+                />
+              </FormControl>
               <FormMessage />
             </FormItem>
-          )} />
+          )}
+        />
+
+        <FormField
+          control={form.control}
+          name="phoneNumber"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>{T.phone}</FormLabel>
+              <FormControl>
+                <Input
+                  type="tel"
+                  inputMode="numeric"
+                  maxLength={10}
+                  {...field}
+                  placeholder=""
+                />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+
+        <FormField
+          control={form.control}
+          name="address"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>{T.address}</FormLabel>
+              <FormControl>
+                <Input {...field} placeholder="" />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+
+        <div className="grid grid-cols-2 gap-4">
+          <FormField
+            control={form.control}
+            name="city"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>{T.city}</FormLabel>
+                <FormControl>
+                  <Input {...field} placeholder="" />
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+          <FormField
+            control={form.control}
+            name="state"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>{T.state}</FormLabel>
+                <FormControl>
+                  <Input {...field} placeholder="" />
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+        </div>
+
+        <div className="grid grid-cols-2 gap-4">
+          <FormField
+            control={form.control}
+            name="pincode"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>{T.pincode}</FormLabel>
+                <FormControl>
+                  <Input
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={6}
+                    {...field}
+                    placeholder=""
+                  />
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+          <FormField
+            control={form.control}
+            name="landSizeAcres"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>{T.landSize}</FormLabel>
+                <FormControl>
+                  <Input type="number" step="0.1" {...field} placeholder="" />
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
         </div>
 
         <Button type="submit" className="w-full mt-4" disabled={isSubmitting}>
@@ -624,4 +691,5 @@ export function AuthForm() {
     </Card>
   );
 }
+
     
