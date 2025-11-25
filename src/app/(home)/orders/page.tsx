@@ -39,7 +39,7 @@ function OrderHistoryClient() {
         })
         .finally(() => setIsLoading(false));
     }
-  }, [user, pathname]);
+  }, [user?.id, pathname]);
   
   if (isLoading) {
     return (
@@ -129,5 +129,3 @@ export default function OrdersPage() {
         </ProtectedRoute>
     )
 }
-
-    
