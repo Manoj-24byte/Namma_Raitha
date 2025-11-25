@@ -4,9 +4,9 @@
 import { useEffect, useState } from 'react';
 import { useAuth } from '@/context/auth-context';
 import { getUserOrdersAction } from '@/app/actions';
-import type { Order, OrderStatusUpdate } from '@/lib/orders-db';
+import type { Order } from '@/lib/orders-db';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
-import { Loader2, Package, CheckCircle, Truck, Home, ShoppingCart, User } from 'lucide-react';
+import { Loader2, Package, ShoppingCart, User } from 'lucide-react';
 import { Separator } from '@/components/ui/separator';
 import { Badge } from '@/components/ui/badge';
 import Image from 'next/image';
@@ -14,13 +14,6 @@ import { ProtectedRoute } from '@/components/protected-route';
 import { usePathname } from 'next/navigation';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 
-const statusIcons: Record<OrderStatusUpdate['status'], React.ReactNode> = {
-  'Order Placed': <CheckCircle className="h-5 w-5 text-green-500" />,
-  'Processing': <Loader2 className="h-5 w-5 animate-spin text-blue-500" />,
-  'Shipped': <Truck className="h-5 w-5 text-purple-500" />,
-  'Out for Delivery': <Truck className="h-5 w-5 text-yellow-500" />,
-  'Delivered': <Home className="h-5 w-5 text-green-700" />,
-};
 
 const formatCurrency = (amount: number) => {
     return `Rs ${new Intl.NumberFormat('en-IN', {
@@ -76,7 +69,6 @@ function OrderHistoryClient() {
         </Card>
 
         {orders.map((order) => {
-            const currentStatus = order.statusHistory[order.statusHistory.length - 1];
             return (
                 <Card key={order.orderId}>
                     <CardHeader>
@@ -85,7 +77,7 @@ function OrderHistoryClient() {
                                 <CardTitle className="text-lg">Order #{order.orderId.substring(0, 8)}</CardTitle>
                                 <CardDescription>Placed on {new Date(order.createdAt).toLocaleDateString()}</CardDescription>
                              </div>
-                             <Badge variant={currentStatus.status === 'Delivered' ? 'default' : 'secondary'}>{currentStatus.status}</Badge>
+                             <Badge variant={order.status === 'Delivered' ? 'default' : 'secondary'}>{order.status}</Badge>
                         </div>
                     </CardHeader>
                     <CardContent>
@@ -112,26 +104,6 @@ function OrderHistoryClient() {
                          <Separator className="my-4" />
                          <div className="flex justify-end font-bold text-lg">
                             Total: {formatCurrency(order.totalAmount)}
-                        </div>
-                        <Separator className="my-4" />
-                        <div>
-                            <h4 className="font-semibold mb-2">Order Tracking</h4>
-                            <div className="relative pl-3">
-                                {order.statusHistory.map((status, index) => (
-                                    <div key={index} className="flex gap-4 pb-6 last:pb-0">
-                                        <div className="relative">
-                                            {index < order.statusHistory.length -1 && <div className="h-full w-0.5 bg-border absolute left-1/2 -translate-x-1/2 top-8" />}
-                                            <div className="h-8 w-8 rounded-full bg-background border-2 flex items-center justify-center z-10 relative">
-                                                {statusIcons[status.status]}
-                                            </div>
-                                        </div>
-                                        <div>
-                                            <p className="font-semibold">{status.status}</p>
-                                            <p className="text-xs text-muted-foreground">{new Date(status.timestamp).toLocaleString()}</p>
-                                        </div>
-                                    </div>
-                                ))}
-                            </div>
                         </div>
                     </CardContent>
                 </Card>

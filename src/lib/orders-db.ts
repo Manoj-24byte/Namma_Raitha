@@ -7,34 +7,23 @@ import { v4 as uuidv4 } from 'uuid';
 
 export type OrderStatus = 'Order Placed' | 'Processing' | 'Shipped' | 'Out for Delivery' | 'Delivered';
 
-export interface OrderStatusUpdate {
-    status: OrderStatus;
-    timestamp: any;
-    notes?: string;
-}
-
 export interface Order {
     orderId: string;
     userId: string;
     items: CartItem[];
     totalAmount: number;
     createdAt: any;
-    statusHistory: OrderStatusUpdate[];
+    status: OrderStatus;
 }
 
 const ordersCollection = collection(firestore, 'orders');
 
 export const createOrder = async (orderData: { userId: string, items: CartItem[], totalAmount: number }): Promise<Order> => {
     
-    const initialStatus: OrderStatusUpdate = {
-        status: 'Order Placed',
-        timestamp: new Date() // Use client-side timestamp for initial creation in an array
-    };
-    
     const newOrderData = {
         ...orderData,
-        createdAt: serverTimestamp(), // This is okay as it's not in an array
-        statusHistory: [initialStatus]
+        createdAt: serverTimestamp(),
+        status: 'Order Placed' as OrderStatus,
     }
     
     const docRef = await addDoc(ordersCollection, newOrderData);
