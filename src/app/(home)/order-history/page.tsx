@@ -56,7 +56,7 @@ function OrderHistoryClient() {
     <div className="space-y-6">
         <Card>
             <CardHeader>
-                <CardTitle>Your Orders</CardTitle>
+                <CardTitle>Your Order History</CardTitle>
                 <CardDescription>View the history and status of your past orders.</CardDescription>
             </CardHeader>
         </Card>
@@ -101,7 +101,7 @@ function OrderHistoryClient() {
   )
 }
 
-export default function OrdersPage() {
+export default function OrderHistoryPage() {
     return (
         <ProtectedRoute allowedRoles={['farmer', 'seller']} loginPath="/">
             <div className="flex flex-col flex-1">

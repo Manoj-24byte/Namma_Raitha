@@ -34,7 +34,7 @@ const navItems: Record<UserRole, { href?: string; label: string; icon: React.Rea
   farmer: [
     { href: '/home', label: 'Home', icon: <Home className="h-5 w-5" /> },
     { label: 'AI Assistant', icon: <Bot className="h-5 w-5" />, action: 'toggleAIAssistant' },
-    { href: '/orders', label: 'My Orders', icon: <Package className="h-5 w-5" /> },
+    { href: '/order-history', label: 'Order History', icon: <Package className="h-5 w-5" /> },
     { href: '/chats', label: 'My Chats', icon: <MessagesSquare className="h-5 w-5" /> },
     { href: '/forum', label: 'Community Forum', icon: <MessageSquareText className="h-5 w-5" /> },
     { href: '/marketplace', label: 'Marketplace', icon: <Store className="h-5 w-5" /> },
@@ -46,7 +46,7 @@ const navItems: Record<UserRole, { href?: string; label: string; icon: React.Rea
   ],
   company: [
     { href: '/home', label: 'Home', icon: <Home className="h-5 w-5" /> },
-    { href: '/orders', label: 'My Orders', icon: <Package className="h-5 w-5" /> },
+    { href: '/order-history', label: 'Order History', icon: <Package className="h-5 w-5" /> },
     { href: '/chats', label: 'My Chats', icon: <MessagesSquare className="h-5 w-5" /> },
     { href: '/marketplace', label: 'Marketplace', icon: <Store className="h-5 w-5" /> },
     { href: '/contracts', label: 'Contracts', icon: <Briefcase className="h-5 w-5" /> },
@@ -54,7 +54,7 @@ const navItems: Record<UserRole, { href?: string; label: string; icon: React.Rea
   ],
   seller: [
       { href: '/seller-dashboard', label: 'Dashboard', icon: <LayoutDashboard className="h-5 w-5" /> },
-      { href: '/orders', label: 'Orders', icon: <Package className="h-5 w-5" /> },
+      { href: '/order-history', label: 'Order History', icon: <Package className="h-5 w-5" /> },
       { href: '/marketplace', label: 'Marketplace', icon: <Store className="h-5 w-5" /> },
       { href: '/chats', label: 'My Chats', icon: <MessagesSquare className="h-5 w-5" /> },
   ],
