@@ -211,7 +211,7 @@ const FarmerRegisterForm = ({ onSubmit, isSubmitting, T }: { onSubmit: (data: Fa
             <FormItem>
               <FormLabel>{T.address}</FormLabel>
               <FormControl>
-                <Input {...field} placeholder="House No, Street, Village" />
+                <Input {...field} placeholder="" />
               </FormControl>
               <FormMessage />
             </FormItem>
@@ -691,5 +691,3 @@ export function AuthForm() {
     </Card>
   );
 }
-
-    
