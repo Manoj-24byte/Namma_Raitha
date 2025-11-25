@@ -83,6 +83,7 @@ function SellerDashboardClient() {
         if (ordersResult.success && ordersResult.data) {
             const fetchedOrders = ordersResult.data;
             setOrders(fetchedOrders);
+            // Fetch customer details for the orders
             const customerIds = new Set(fetchedOrders.map(o => o.userId));
             const customerPromises = Array.from(customerIds).map(id => findUserById(id, 'users'));
             const customers = await Promise.all(customerPromises);
@@ -426,3 +427,5 @@ export default function SellerDashboardPage() {
         </ProtectedRoute>
     );
 }
+
+    
