@@ -69,6 +69,7 @@ export const getUserOrders = async (userId: string): Promise<Order[]> => {
 };
 
 export const getSellerOrders = async (sellerId: string): Promise<Order[]> => {
+    // This query is now secure because of the updated firestore.rules
     const q = query(ordersCollection, where("sellerIds", "array-contains", sellerId), orderBy("createdAt", "desc"));
     const snapshot = await getDocs(q);
 
@@ -90,7 +91,7 @@ export const getSellerOrders = async (sellerId: string): Promise<Order[]> => {
             items: sellerItems, // The crucial change: only include the seller's items
             totalAmount: sellerTotalAmount, // Show the subtotal for the seller
         };
-    });
+    }).filter(order => order.items.length > 0); // Ensure we don't show orders where the seller had no items
     
     return sellerSpecificOrders;
 }

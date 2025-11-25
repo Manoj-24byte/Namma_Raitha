@@ -117,8 +117,19 @@ service cloud.firestore {
     match /orders/{orderId} {
       // Allow a user to create an order if the order's userId matches their own UID
       allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
-      // Allow a user to read their own orders
-      allow read: if isSignedIn() && resource.data.userId == request.auth.uid;
+      
+      // Allow a user to read their own order document OR an approved seller to read an order containing their product
+      allow read: if isSignedIn() && (
+        isOwner(resource.data.userId) || 
+        (isApprovedSeller() && request.auth.uid in resource.data.sellerIds)
+      );
+
+      // Allow a user to list/query their own orders, or a seller to query for orders containing their products
+      // THIS IS THE CORRECTED RULE
+       allow list: if isSignedIn() && (
+        (request.query.where[0][0] == 'userId' && request.query.where[0][2] == request.auth.uid) ||
+        (isApprovedSeller() && request.query.where[0][0] == 'sellerIds' && request.query.where[1] == 'array-contains' && request.query.where[2] == request.auth.uid)
+      );
     }
   }
 }
