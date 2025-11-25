@@ -125,8 +125,10 @@ export function ProductMarketplace({ category }: ProductMarketplaceProps) {
     if (clickedProduct.ratings && clickedProduct.ratings.length > 0) {
         Promise.all(clickedProduct.ratings.map(async (rating) => {
             try {
-                const userDoc = await findUserById(rating.userId, 'users');
-                return { ...rating, reviewerName: userDoc?.name || 'Anonymous' };
+                // Search in both 'users' (farmers) and 'sellers' collections
+                const userDoc = await findUserById(rating.userId, 'users') || await findUserById(rating.userId, 'sellers');
+                const reviewerName = userDoc?.name || userDoc?.businessName || 'Anonymous';
+                return { ...rating, reviewerName };
             } catch {
                 return { ...rating, reviewerName: 'Anonymous' };
             }
@@ -309,7 +311,7 @@ export function ProductMarketplace({ category }: ProductMarketplaceProps) {
                       {enrichedRatings.map((rating, index) => {
                         const ratingDate = rating.ratedAt?.toDate 
                             ? rating.ratedAt.toDate().toLocaleDateString()
-                            : 'Just now';
+                            : (rating.ratedAt && typeof rating.ratedAt === 'string' ? new Date(rating.ratedAt).toLocaleDateString() : 'Recently');
                         return (
                             <div key={index} className="border-b pb-4 last:border-b-0">
                                 <div className="flex items-center justify-between">
@@ -335,3 +337,5 @@ export function ProductMarketplace({ category }: ProductMarketplaceProps) {
     </>
   );
 }
+
+    
