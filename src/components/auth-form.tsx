@@ -135,10 +135,19 @@ const BusinessLoginForm = ({ onSubmit, isSubmitting, T }: { onSubmit: (data: Bus
 const FarmerRegisterForm = ({ onSubmit, isSubmitting, T }: { onSubmit: (data: FarmerRegisterData) => void, isSubmitting: boolean, T: any }) => {
     const form = useForm<FarmerRegisterData>({
         resolver: zodResolver(farmerRegisterSchema),
+        // leave landSizeAcres blank so user must enter it (coerce will convert on submit)
         defaultValues: {
-            name: '', aadhaarNumber: '', phoneNumber: '', address: '', city: '', state: '', pincode: '', landSizeAcres: 0.1,
+            name: '',
+            aadhaarNumber: '',
+            phoneNumber: '',
+            address: '',
+            city: '',
+            state: '',
+            pincode: '',
+            landSizeAcres: '' as any,
         },
     });
+
     return (
         <Form {...form}>
             <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4 pt-4">
@@ -149,12 +158,13 @@ const FarmerRegisterForm = ({ onSubmit, isSubmitting, T }: { onSubmit: (data: Fa
                        <FormItem>
                            <FormLabel>{T.fullName}</FormLabel>
                            <FormControl>
-                               <Input {...field} />
+                               <Input {...field} placeholder={T.fullNamePlaceholder ?? 'e.g. Raju Kumar'} />
                            </FormControl>
                            <FormMessage />
                        </FormItem>
                    )}
                 />
+
                <FormField
                     control={form.control}
                     name="aadhaarNumber"
@@ -162,12 +172,20 @@ const FarmerRegisterForm = ({ onSubmit, isSubmitting, T }: { onSubmit: (data: Fa
                        <FormItem>
                            <FormLabel>{T.aadhaar}</FormLabel>
                            <FormControl>
-                               <Input type="number" {...field} />
+                               {/* use text to preserve leading zeros; inputMode numeric for mobile keypad */}
+                               <Input
+                                   type="text"
+                                   inputMode="numeric"
+                                   maxLength={12}
+                                   {...field}
+                                   placeholder={T.aadhaarPlaceholder ?? '123412341234'}
+                               />
                            </FormControl>
                            <FormMessage />
                        </FormItem>
                    )}
                 />
+
                <FormField
                     control={form.control}
                     name="phoneNumber"
@@ -175,12 +193,19 @@ const FarmerRegisterForm = ({ onSubmit, isSubmitting, T }: { onSubmit: (data: Fa
                        <FormItem>
                            <FormLabel>{T.phone}</FormLabel>
                            <FormControl>
-                               <Input type="tel" {...field} />
+                               <Input
+                                   type="tel"
+                                   inputMode="numeric"
+                                   maxLength={10}
+                                   {...field}
+                                   placeholder={T.phonePlaceholder ?? '9876543210'}
+                               />
                            </FormControl>
                            <FormMessage />
                        </FormItem>
                    )}
                 />
+
                <FormField
                     control={form.control}
                     name="address"
@@ -188,12 +213,13 @@ const FarmerRegisterForm = ({ onSubmit, isSubmitting, T }: { onSubmit: (data: Fa
                        <FormItem>
                            <FormLabel>{T.address}</FormLabel>
                            <FormControl>
-                               <Input {...field} placeholder={T.addressPlaceholder} />
+                               <Input {...field} placeholder={T.addressPlaceholder ?? 'House no, street, landmark'} />
                            </FormControl>
                            <FormMessage />
                        </FormItem>
                    )}
                 />
+
                <div className="grid grid-cols-2 gap-4">
                    <FormField
                         control={form.control}
@@ -202,7 +228,7 @@ const FarmerRegisterForm = ({ onSubmit, isSubmitting, T }: { onSubmit: (data: Fa
                            <FormItem>
                                <FormLabel>{T.city}</FormLabel>
                                <FormControl>
-                                   <Input {...field} />
+                                   <Input {...field} placeholder={T.cityPlaceholder ?? 'e.g. Mysuru'} />
                                </FormControl>
                                <FormMessage />
                            </FormItem>
@@ -215,13 +241,14 @@ const FarmerRegisterForm = ({ onSubmit, isSubmitting, T }: { onSubmit: (data: Fa
                            <FormItem>
                                <FormLabel>{T.state}</FormLabel>
                                <FormControl>
-                                   <Input {...field} />
+                                   <Input {...field} placeholder={T.statePlaceholder ?? 'e.g. Karnataka'} />
                                </FormControl>
                                <FormMessage />
                            </FormItem>
                        )}
                     />
                </div>
+
                <div className="grid grid-cols-2 gap-4">
                    <FormField
                         control={form.control}
@@ -230,7 +257,14 @@ const FarmerRegisterForm = ({ onSubmit, isSubmitting, T }: { onSubmit: (data: Fa
                            <FormItem>
                                <FormLabel>{T.pincode}</FormLabel>
                                <FormControl>
-                                   <Input type="number" {...field} />
+                                   {/* text + inputMode to preserve leading zeros */}
+                                   <Input
+                                       type="text"
+                                       inputMode="numeric"
+                                       maxLength={6}
+                                       {...field}
+                                       placeholder={T.pincodePlaceholder ?? '560001'}
+                                   />
                                </FormControl>
                                <FormMessage />
                            </FormItem>
@@ -243,13 +277,19 @@ const FarmerRegisterForm = ({ onSubmit, isSubmitting, T }: { onSubmit: (data: Fa
                            <FormItem>
                                <FormLabel>{T.landSize}</FormLabel>
                                <FormControl>
-                                   <Input type="number" step="0.1" {...field} />
+                                   <Input
+                                       type="number"
+                                       step="0.1"
+                                       {...field}
+                                       placeholder={T.landSizePlaceholder ?? 'e.g. 0.5'}
+                                   />
                                </FormControl>
                                <FormMessage />
                            </FormItem>
                        )}
                     />
                </div>
+
                 <Button type="submit" className="w-full mt-4" disabled={isSubmitting}>
                     {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : T.register}
                 </Button>
