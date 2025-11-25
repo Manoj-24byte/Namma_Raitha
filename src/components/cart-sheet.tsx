@@ -110,7 +110,7 @@ export function CartSheet({ children }: { children: React.ReactNode }) {
             });
             clearCart();
             setOpen(false);
-            router.push('/orders');
+            router.push('/order-history');
         } else {
             toast({ variant: 'destructive', title: 'Order Failed', description: result.error });
         }
