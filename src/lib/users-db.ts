@@ -42,23 +42,34 @@ export const fetchAllUsers = async (): Promise<User[]> => {
     try {
         const farmerSnapshot = await getDocs(query(usersCollection, where('role', '==', 'farmer')));
         const companySnapshot = await getDocs(query(usersCollection, where('role', '==', 'company')));
+        const sellerSnapshot = await getDocs(sellersCollection);
         
         const farmers: User[] = farmerSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as User));
         const companies: User[] = companySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as User));
+        const sellers: User[] = sellerSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as User));
 
-        return [...farmers, ...companies];
+        return [...farmers, ...companies, ...sellers];
     } catch (error) {
         console.error("Error fetching users from Firestore:", error);
         return [];
     }
 }
 
-export const findUserById = async (id: string, collectionName: 'users' | 'sellers' = 'users'): Promise<User | null> => {
-    const targetCollection = collectionName === 'sellers' ? sellersCollection : usersCollection;
-    const userDocRef = doc(firestore, targetCollection.path, id);
-    const userDoc = await getDoc(userDocRef);
-    if (userDoc.exists()) {
-        return { id: userDoc.id, ...userDoc.data() } as User;
+export const findUserById = async (id: string, collectionName?: 'users' | 'sellers'): Promise<User | null> => {
+    if (collectionName) {
+        const targetCollection = collectionName === 'sellers' ? sellersCollection : usersCollection;
+        const userDocRef = doc(firestore, targetCollection.path, id);
+        const userDoc = await getDoc(userDocRef);
+        if (userDoc.exists()) {
+            return { id: userDoc.id, ...userDoc.data() } as User;
+        }
+    } else {
+        // Search both if no collection is specified
+        let user = await findUserById(id, 'users');
+        if (!user) {
+            user = await findUserById(id, 'sellers');
+        }
+        return user;
     }
     return null;
 }

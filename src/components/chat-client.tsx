@@ -16,7 +16,7 @@ import { firestore } from '@/lib/firebase';
 import { collection, addDoc, query, where, onSnapshot, orderBy, serverTimestamp, doc, getDocs, writeBatch, setDoc, getDoc, updateDoc, collectionGroup } from 'firebase/firestore';
 import { errorEmitter } from '@/lib/error-emitter';
 import { FirestorePermissionError } from '@/lib/errors';
-import { fetchAllUsers } from '@/lib/users-db';
+import { fetchAllUsers, findUserById } from '@/lib/users-db';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogTrigger } from './ui/dialog';
 import { Separator } from './ui/separator';
 import { cn } from '@/lib/utils';
@@ -32,7 +32,7 @@ type Message = {
 type ChatSession = {
     id: string;
     participants: string[];
-    participantDetails: { [key: string]: { name: string; avatarUrl?: string; role: 'farmer' | 'company' } };
+    participantDetails: { [key: string]: { name: string; avatarUrl?: string; role: 'farmer' | 'company' | 'seller' } };
     lastMessage?: {
         content: string;
         senderId: string;
@@ -65,8 +65,8 @@ export function ChatClient() {
     const loadAllUsers = async () => {
         setIsLoading(true);
         try {
-            const users = await fetchAllUsers();
-            setAllUsers(users.filter(u => u.id !== currentUser.id && u.role !== 'admin'));
+            const usersAndSellers = await fetchAllUsers();
+            setAllUsers(usersAndSellers.filter(u => u.id !== currentUser.id && u.role !== 'admin'));
         } catch (error) {
             console.error("Failed to fetch users", error);
         } finally {
@@ -184,7 +184,7 @@ export function ChatClient() {
   }, [selectedSession, currentUser, markMessagesAsRead]);
 
   const getOtherParticipant = (session: ChatSession) => {
-      if (!session.participantDetails) return null;
+      if (!session.participantDetails || !currentUser) return null;
       const otherId = session.participants.find(p => p !== currentUser?.id);
       return otherId ? session.participantDetails[otherId] : null;
   }
@@ -212,7 +212,7 @@ export function ChatClient() {
         participants: [currentUser.id, otherUser.id],
         participantDetails: {
             [currentUser.id]: { name: currentUser.name || currentUser.companyName, avatarUrl: currentUser.avatarUrl || '', role: currentUser.role },
-            [otherUser.id]: { name: otherUser.name || otherUser.companyName, avatarUrl: otherUser.avatarUrl || '', role: otherUser.role }
+            [otherUser.id]: { name: otherUser.name || otherUser.companyName || otherUser.businessName, avatarUrl: otherUser.avatarUrl || '', role: otherUser.role }
         },
         unreadCounts: { [currentUser.id]: 0, [otherUser.id]: 0 }
     };
@@ -239,10 +239,7 @@ export function ChatClient() {
         if (!chatDocSnap.exists()) {
              batch.set(chatDocRef, {
                 participants: selectedSession.participants,
-                participantDetails: {
-                    [currentUser.id]: { name: currentUser.name || currentUser.companyName, avatarUrl: currentUser.avatarUrl || '', role: currentUser.role },
-                    [otherParticipantId]: selectedSession.participantDetails[otherParticipantId]
-                },
+                participantDetails: selectedSession.participantDetails,
                 unreadCounts: { [currentUser.id]: 0, [otherParticipantId]: 0 }
             });
         }
@@ -305,10 +302,10 @@ export function ChatClient() {
                         <div key={user.id} className="flex items-center gap-4 p-2 rounded-lg hover:bg-muted cursor-pointer" onClick={() => handleStartNewChat(user)}>
                              <Avatar>
                                 <AvatarImage src={user.avatarUrl} />
-                                <AvatarFallback>{(user.name || user.companyName || 'U').charAt(0)}</AvatarFallback>
+                                <AvatarFallback>{(user.name || user.companyName || user.businessName || 'U').charAt(0)}</AvatarFallback>
                             </Avatar>
                             <div className="flex-1">
-                                <p className="font-semibold">{user.name || user.companyName}</p>
+                                <p className="font-semibold">{user.name || user.companyName || user.businessName}</p>
                                 <p className="text-xs text-muted-foreground capitalize">{user.role}</p>
                             </div>
                         </div>
