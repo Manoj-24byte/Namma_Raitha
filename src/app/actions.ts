@@ -739,31 +739,19 @@ export async function addProductRatingAction(params: {
     ratings: ProductRating[]
 }): Promise<{ success: boolean; error?: string }> {
     try {
-        // Find the user who is submitting the rating
         const user = await findUserById(params.ratings[0].userId);
         if (!user) {
             throw new Error("User submitting the rating not found.");
         }
 
-        // Use a batch to perform all writes atomically
         const batch = writeBatch(firestore);
-
-        // A map to hold the fetched product data to avoid re-fetching
-        const productCache = new Map<string, VendorProduct>();
 
         for (const rating of params.ratings) {
             const productRef = doc(firestore, 'vendor_inventory', rating.productId);
+            const productDoc = await getDoc(productRef);
             
-            let productData: VendorProduct | undefined = productCache.get(rating.productId);
-            if (!productData) {
-                const productDoc = await getDoc(productRef);
-                 if (productDoc.exists()) {
-                    productData = productDoc.data() as VendorProduct;
-                    productCache.set(rating.productId, productData);
-                }
-            }
-            
-            if (productData) {
+            if (productDoc.exists()) {
+                const productData = productDoc.data() as VendorProduct;
                 const existingRatings = (productData.ratings || []) as { userId: string; rating: number; comment?: string; ratedAt: any }[];
                 const userRatingIndex = existingRatings.findIndex(r => r.userId === rating.userId);
 

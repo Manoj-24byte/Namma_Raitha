@@ -46,10 +46,10 @@ service cloud.firestore {
     // Vendor Inventory collection
     match /vendor_inventory/{productId} {
       allow read: if isSignedIn();
-      // Only an approved seller can add or delete their own products
+      // Only an approved seller can add, update, or delete their own products
       allow create, delete: if isApprovedSeller() && request.resource.data.sellerId == request.auth.uid;
-      // Allow any authenticated user to update (for adding ratings)
-      allow update: if isSignedIn();
+      // Allow any authenticated user to update (for adding ratings), or an approved seller to update their own product info
+      allow update: if (isSignedIn() && request.resource.data.sellerId != request.auth.uid) || (isApprovedSeller() && resource.data.sellerId == request.auth.uid);
     }
     
     // Forum Posts collection
@@ -123,7 +123,7 @@ service cloud.firestore {
         (isApprovedSeller() && request.auth.uid in resource.data.sellerIds)
       );
       
-      // Allow user/seller to update an order (e.g. status change)
+      // Allow user/seller to update an order (e.g. status change, or marking as rated)
       allow update: if isSignedIn() && (
         isOwner(resource.data.userId) || isApprovedSeller()
       );
@@ -138,5 +138,3 @@ service cloud.firestore {
     }
   }
 }
-
-    
