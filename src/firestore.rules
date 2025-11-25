@@ -118,13 +118,17 @@ service cloud.firestore {
       // Allow a user to create an order if the order's userId matches their own UID
       allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
       
-      // Allow a user to read their own order document or an approved seller to read an order containing their product
-      allow read: if isSignedIn() && (isOwner(resource.data.userId) || (isApprovedSeller() && resource.data.items[0].sellerId == request.auth.uid));
+      // Allow a user to read their own order document OR an approved seller to read an order containing their product
+      allow read: if isSignedIn() && (
+        isOwner(resource.data.userId) || 
+        (isApprovedSeller() && resource.data.items[0].sellerId == request.auth.uid)
+      );
 
-      // Allow a user to list/query their own orders, or a seller to query for orders of their products
-      allow list: if isSignedIn() && 
-                    (request.query.where[0][2] == request.auth.uid || 
-                    (isApprovedSeller() && request.query.where[0][2] == request.auth.uid));
+      // Allow a user to list/query their own orders, or a seller to query for orders containing their products
+      allow list: if isSignedIn() && (
+          (request.query.where[0][0] == 'userId' && request.query.where[0][2] == request.auth.uid) ||
+          (isApprovedSeller() && request.query.where[0][0] == 'items.sellerId' && request.query.where[0][2] == request.auth.uid)
+      );
     }
   }
 }
