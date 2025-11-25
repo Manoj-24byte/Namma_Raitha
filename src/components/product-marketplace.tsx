@@ -18,6 +18,8 @@ import type { VendorProduct } from '@/lib/vendor-inventory-db';
 import { findUserById, type User } from '@/lib/users-db';
 import { ScrollArea } from './ui/scroll-area';
 import { Separator } from './ui/separator';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from './ui/table';
+import { Avatar, AvatarFallback, AvatarImage } from './ui/avatar';
 
 
 type ProductCategory = 'Fertilizers' | 'Pesticides' | 'Tools' | 'Seeds';
@@ -30,7 +32,7 @@ interface EnrichedVendorProduct extends VendorProduct {
     seller?: User;
 }
 
-type EnrichedRating = VendorProduct['ratings'][0] & { reviewerName?: string };
+type EnrichedRating = VendorProduct['ratings'][0] & { reviewerName?: string, reviewerAvatar?: string };
 
 
 const renderStars = (rating: number) => {
@@ -129,12 +131,12 @@ export function ProductMarketplace({ category }: ProductMarketplaceProps) {
     if (clickedProduct.ratings && clickedProduct.ratings.length > 0) {
         Promise.all(clickedProduct.ratings.map(async (rating) => {
             try {
-                // Search in both 'users' (farmers) and 'sellers' collections
                 const userDoc = await findUserById(rating.userId, 'users') || await findUserById(rating.userId, 'sellers');
                 const reviewerName = userDoc?.name || userDoc?.businessName || 'Anonymous';
-                return { ...rating, reviewerName };
+                const reviewerAvatar = userDoc?.avatarUrl;
+                return { ...rating, reviewerName, reviewerAvatar };
             } catch {
-                return { ...rating, reviewerName: 'Anonymous' };
+                return { ...rating, reviewerName: 'Anonymous', reviewerAvatar: '' };
             }
         })).then(newEnrichedRatings => {
             setEnrichedRatings(newEnrichedRatings);
@@ -311,33 +313,44 @@ export function ProductMarketplace({ category }: ProductMarketplaceProps) {
                   {isRatingsLoading ? (
                       <Skeleton className="h-24 w-full" />
                   ) : enrichedRatings.length > 0 ? (
-                    <div className="space-y-4">
-                      {enrichedRatings.map((rating, index) => {
-                        let ratingDate = 'Recently';
-                        if (rating.ratedAt) {
-                            // Check if it's a Firestore Timestamp and convert it
-                            if (typeof rating.ratedAt.toDate === 'function') {
-                                ratingDate = rating.ratedAt.toDate().toLocaleDateString();
-                            } else if (typeof rating.ratedAt === 'string') {
-                                // If it's already a string, use it directly
-                                ratingDate = new Date(rating.ratedAt).toLocaleDateString();
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead className="w-[150px]">Reviewer</TableHead>
+                          <TableHead className="w-[120px]">Rating</TableHead>
+                          <TableHead>Comment</TableHead>
+                          <TableHead className="text-right">Date</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {enrichedRatings.map((rating, index) => {
+                          let ratingDate = 'Recently';
+                           if (rating.ratedAt) {
+                                if (typeof rating.ratedAt.toDate === 'function') {
+                                    ratingDate = rating.ratedAt.toDate().toLocaleDateString();
+                                } else if (typeof rating.ratedAt === 'string') {
+                                    ratingDate = new Date(rating.ratedAt).toLocaleDateString();
+                                }
                             }
-                        }
-                        
-                        return (
-                            <div key={index} className="border-b pb-4 last:border-b-0">
-                                <div className="flex items-center justify-between">
-                                    <div className='flex flex-col'>
-                                        {renderStars(rating.rating)}
-                                        <span className="text-xs font-semibold">{rating.reviewerName}</span>
-                                    </div>
-                                    <p className="text-xs text-muted-foreground">{ratingDate}</p>
+                          return (
+                            <TableRow key={index}>
+                              <TableCell>
+                                <div className="flex items-center gap-2">
+                                    <Avatar className="h-8 w-8">
+                                        <AvatarImage src={rating.reviewerAvatar} />
+                                        <AvatarFallback>{rating.reviewerName?.charAt(0) || 'A'}</AvatarFallback>
+                                    </Avatar>
+                                    <span className="font-medium">{rating.reviewerName}</span>
                                 </div>
-                                {rating.comment && <p className="text-sm mt-2 italic">"{rating.comment}"</p>}
-                            </div>
-                        )
-                      })}
-                    </div>
+                              </TableCell>
+                              <TableCell>{renderStars(rating.rating)}</TableCell>
+                              <TableCell className="text-muted-foreground italic">"{rating.comment || 'No comment'}"</TableCell>
+                              <TableCell className="text-right text-xs text-muted-foreground">{ratingDate}</TableCell>
+                            </TableRow>
+                          )
+                        })}
+                      </TableBody>
+                    </Table>
                   ) : (
                     <p className="text-sm text-muted-foreground">No reviews yet for this product.</p>
                   )}

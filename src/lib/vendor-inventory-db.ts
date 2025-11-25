@@ -62,6 +62,7 @@ export const addProductRating = async (productId: string, userId: string, rating
     }
 
     const productData = productSnap.data();
+    // Ensure existingRatings is always an array
     const existingRatings = (productData.ratings || []) as { userId: string; rating: number; comment?: string; ratedAt: any }[];
 
     const newRatingPayload = {
@@ -78,14 +79,16 @@ export const addProductRating = async (productId: string, userId: string, rating
         // User has rated before, update their rating
         updatedRatings = [...existingRatings];
         updatedRatings[userRatingIndex] = {
-            ...updatedRatings[userRatingIndex], // Preserve original ratedAt if needed, though overwriting is fine
-            ...newRatingPayload, // Overwrite with new rating, comment, and timestamp
+            ...updatedRatings[userRatingIndex],
+            rating: newRatingPayload.rating,
+            comment: newRatingPayload.comment,
+            ratedAt: newRatingPayload.ratedAt,
         };
     } else {
         // New rating, add it to the array
         updatedRatings = [...existingRatings, newRatingPayload];
     }
-
+    
     // Overwrite the entire array. This is the most reliable way.
     await updateDoc(productRef, {
         ratings: updatedRatings
@@ -94,5 +97,3 @@ export const addProductRating = async (productId: string, userId: string, rating
 
 
 export { type VendorProduct };
-
-    
