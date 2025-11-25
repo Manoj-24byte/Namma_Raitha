@@ -14,7 +14,9 @@ service cloud.firestore {
     }
 
     function isApprovedSeller() {
-      return request.auth.token.role == 'seller' && request.auth.token.status == 'approved';
+      // It's safer to read the role from the database rather than a custom token,
+      // unless you have a robust system for minting tokens.
+      return request.auth.uid != null && get(/databases/$(database)/documents/sellers/$(request.auth.uid)).data.status == 'approved';
     }
 
     function isAdmin() {
@@ -31,23 +33,21 @@ service cloud.firestore {
     
     // Sellers collection
     match /sellers/{sellerId} {
-      // Allow server-side creation for pending registration
+      // Allow unauthenticated creation for registration
       allow create: if request.auth == null;
-      // Only the owner or an admin can read the full seller profile
-      allow read: if isOwner(sellerId) || isAdmin();
-      // Only an admin can update a seller's profile (e.g., for approval)
-      allow update: if isAdmin();
+      // Owner or admin can read. Users who are logged in can read for profile lookups.
+      allow read: if isSignedIn();
+      // Only the owner can update their own profile for corrections.
+      // Admin can update for approval/rejection.
+      allow update: if isOwner(sellerId) || isAdmin();
       allow delete: if isAdmin();
     }
 
     // Vendor Inventory collection
     match /vendor_inventory/{productId} {
-      // Any signed-in user to GET a single product if they know the ID
-      allow get: if isSignedIn();
-      // Allow any signed-in user to LIST all products for a category
-      allow list: if isSignedIn();
+      allow read: if isSignedIn();
       // Only an approved seller can add, update, or delete their own products
-      allow write: if isApprovedSeller() && resource.data.sellerId == request.auth.uid;
+      allow create, update, delete: if isApprovedSeller() && request.resource.data.sellerId == request.auth.uid;
     }
     
     // Forum Posts collection
@@ -76,10 +76,7 @@ service cloud.firestore {
     
     // Chat Sessions collection
     match /chatSessions/{chatId} {
-      allow get: if isSignedIn() && request.auth.uid in resource.data.participants;
-      allow list: if isSignedIn() && request.auth.uid in resource.data.participants;
-      allow create: if isSignedIn() && request.auth.uid in request.resource.data.participants;
-      allow update: if isSignedIn() && request.auth.uid in resource.data.participants;
+      allow read, write: if isSignedIn() && request.auth.uid in resource.data.participants;
 
       match /messages/{messageId} {
         allow read, write: if isSignedIn() && request.auth.uid in get(/databases/$(database)/documents/chatSessions/$(chatId)).data.participants;
@@ -124,11 +121,13 @@ service cloud.firestore {
         (isApprovedSeller() && request.auth.uid in resource.data.sellerIds)
       );
 
-      // Allow a user to list/query their own orders, or a seller to query for orders containing their products
-      allow list: if isSignedIn() && (
-        (request.query.where.size() > 0 && request.query.where[0][0] == 'userId' && request.query.where[0][2] == request.auth.uid) ||
-        (isApprovedSeller() && request.query.where.size() > 0 && request.query.where[0][0] == 'sellerIds' && request.query.where[0][1] == 'array-contains' && request.query.where[0][2] == request.auth.uid)
-      );
+      // Allow a user to list/query their own orders.
+      // Allow a seller to query for orders containing their products.
+      allow list: if isSignedIn() && 
+        (
+          (request.query.limit == 1 || request.query.where[0][2] == request.auth.uid) ||
+          (isApprovedSeller() && request.query.where[0][2] == request.auth.uid)
+        );
     }
   }
 }

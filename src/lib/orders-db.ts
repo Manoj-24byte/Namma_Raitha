@@ -1,7 +1,6 @@
 
 import { collection, addDoc, getDocs, query, orderBy, serverTimestamp, where, getDoc } from 'firebase/firestore';
 import { firestore } from './firebase';
-import { findUserById } from './users-db';
 
 // This type should reflect what's stored in the cart, not the VendorProduct.
 export interface OrderItem {

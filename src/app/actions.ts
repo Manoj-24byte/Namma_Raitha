@@ -673,7 +673,7 @@ export async function createOrderAction(
 
 export async function getUserOrdersAction(userId: string): Promise<{ success: boolean; data?: Order[]; error?: string }> {
     try {
-        // First, check if the user is a seller.
+        // First, robustly check if the user is a seller.
         const sellerProfile = await findUserById(userId, 'sellers');
         if (sellerProfile && sellerProfile.role === 'seller') {
             const orders = await getSellerOrders(userId);

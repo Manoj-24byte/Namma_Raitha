@@ -28,6 +28,7 @@ function OrderHistoryClient() {
       getUserOrdersAction(user.id)
         .then((res) => {
           if (res.success && res.data) {
+            // The data is already sorted by the server action, no need to sort here.
             setOrders(res.data);
           }
         })
@@ -104,7 +105,7 @@ function OrderHistoryClient() {
 
 export default function OrderHistoryPage() {
     return (
-        <ProtectedRoute allowedRoles={['farmer', 'seller']} loginPath="/">
+        <ProtectedRoute allowedRoles={['farmer', 'company', 'seller']} loginPath="/">
             <div className="flex flex-col flex-1">
                 <main className="flex-grow container mx-auto p-4 md:p-8">
                     <OrderHistoryClient />
