@@ -42,16 +42,18 @@ service cloud.firestore {
 
     // Vendor Inventory collection
     match /vendor_inventory/{productId} {
-      // Any signed-in user can browse products
-      allow read: if isSignedIn();
+      // Any signed-in user to GET a single product if they know the ID
+      allow get: if isSignedIn();
+      // Allow any signed-in user to LIST all products for a category
+      allow list: if isSignedIn();
       // Only an approved seller can add, update, or delete their own products
       allow write: if isApprovedSeller() && resource.data.sellerId == request.auth.uid;
     }
     
     // Forum Posts collection
     match /forumPosts/{postId} {
-      allow read: if isSignedIn();
-      allow create: if isSignedIn();
+      allow list, get: if isSignedIn();
+      allow create: if isSignedIn() && request.resource.data.authorId == request.auth.uid;
       allow update: if isSignedIn() && (
         (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likes'])) ||
         (isOwner(resource.data.authorId))
@@ -60,7 +62,7 @@ service cloud.firestore {
       
       match /comments/{commentId} {
         allow read: if isSignedIn();
-        allow create: if isSignedIn();
+        allow create: if isSignedIn() && request.resource.data.authorId == request.auth.uid;
         allow update, delete: if isSignedIn() && isOwner(resource.data.authorId);
       }
     }
@@ -109,6 +111,14 @@ service cloud.firestore {
     match /notifications/{notificationId} {
       allow read, update: if isSignedIn() && isOwner(resource.data.userId);
       allow create, delete: if false; // Only server can create/delete
+    }
+
+    // Orders collection
+    match /orders/{orderId} {
+      // Allow a user to create an order if the order's userId matches their own UID
+      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
+      // Allow a user to read their own orders
+      allow read: if isSignedIn() && resource.data.userId == request.auth.uid;
     }
   }
 }
