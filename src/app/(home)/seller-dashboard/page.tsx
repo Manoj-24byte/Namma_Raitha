@@ -322,8 +322,8 @@ function SellerDashboardClient() {
                     <Tabs defaultValue="new">
                         <TabsList className="grid w-full grid-cols-3">
                             <TabsTrigger value="new">New Orders <Badge className="ml-2">{newOrders.length}</Badge></TabsTrigger>
-                            <TabsTrigger value="processing">In Progress</TabsTrigger>
-                            <TabsTrigger value="history">History</TabsTrigger>
+                            <TabsTrigger value="processing">In Progress <Badge className="ml-2">{processingOrders.length}</Badge></TabsTrigger>
+                            <TabsTrigger value="history">History <Badge className="ml-2">{completedOrders.length}</Badge></TabsTrigger>
                         </TabsList>
                         <TabsContent value="new">
                            <OrderTable 
