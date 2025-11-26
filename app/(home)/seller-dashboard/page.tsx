@@ -6,7 +6,7 @@ import { Card, CardHeader, CardTitle, CardContent, CardDescription } from '@/com
 import { useAuth } from '@/context/auth-context';
 import { Button } from '@/components/ui/button';
 import { PlusCircle, MoreVertical, Pencil, Trash2, Loader2, Image as ImageIcon, Camera, Upload, Check, ShoppingCart, AlertTriangle, Truck, Star } from 'lucide-react';
-import { useEffect, useState, useMemo, useRef } from 'react';
+import { useEffect, useState, useMemo, useRef, useCallback } from 'react';
 import type { VendorProduct } from '@/lib/types';
 import { getVendorProductsAction, addVendorProductAction, updateVendorProductAction, deleteVendorProductAction, getUserOrdersAction, updateOrderStatusAction } from '@/app/actions';
 import { useToast } from '@/hooks/use-toast';
@@ -535,3 +535,5 @@ export default function SellerDashboardPage() {
         </ProtectedRoute>
     );
 }
+
+    
