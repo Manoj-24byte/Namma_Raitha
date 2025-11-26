@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useEffect, useState, useCallback } from 'react';
@@ -86,7 +87,7 @@ export default function PostPage() {
 
   useEffect(() => {
     fetchPostAndComments();
-  }, [postId, toast]);
+  }, [fetchPostAndComments]);
 
   const onCommentSubmit = async (values: z.infer<typeof commentSchema>) => {
     if (!user) {

@@ -1,3 +1,4 @@
+
 import { ChatClient } from "@/components/chat-client";
 import { ProtectedRoute } from "@/components/protected-route";
 

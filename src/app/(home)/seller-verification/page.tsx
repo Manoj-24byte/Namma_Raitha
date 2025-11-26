@@ -23,7 +23,7 @@ export default function SellerVerificationPage() {
     }
   }, [user, router]);
 
-  if (loading || !user || !['pending', 'needs_correction'].includes(user.status)) {
+  if (loading || !user || !user.status || !['pending', 'needs_correction'].includes(user.status)) {
     return (
       <div className="flex h-screen w-full items-center justify-center">
         <Loader2 className="h-8 w-8 animate-spin" />

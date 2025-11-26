@@ -35,12 +35,9 @@ const formatCurrency = (amount: number) => {
 
 const renderStars = (rating: number) => {
     const fullStars = Math.floor(rating);
-    const halfStar = rating % 1 !== 0;
-    const emptyStars = 5 - fullStars - (halfStar ? 1 : 0);
     return (
         <div className="flex items-center">
             {[...Array(fullStars)].map((_, i) => <Star key={`full-${i}`} className="h-4 w-4 fill-yellow-400 text-yellow-400" />)}
-            {/* Not implementing half-star logic for this view to keep it simple */}
             {[...Array(5 - fullStars)].map((_, i) => <Star key={`empty-${i}`} className="h-4 w-4 text-gray-300" />)}
         </div>
     );
@@ -155,7 +152,7 @@ function SellerDashboardClient() {
         cancel: "Cancel",
     }), []);
 
-    const loadData = async () => {
+    const loadData = useCallback(async () => {
         if (!user) return;
         setIsLoadingProducts(true);
         setIsLoadingOrders(true);
@@ -172,7 +169,6 @@ function SellerDashboardClient() {
         if (ordersResult.success && ordersResult.data) {
             const fetchedOrders = ordersResult.data;
             setAllOrders(fetchedOrders);
-            // Fetch customer details for the orders
             const customerIds = new Set(fetchedOrders.map(o => o.userId));
             const customerPromises = Array.from(customerIds).map(id => findUserById(id, 'users'));
             const customers = await Promise.all(customerPromises);
@@ -185,13 +181,13 @@ function SellerDashboardClient() {
              toast({ variant: 'destructive', title: 'Error loading orders', description: ordersResult.error });
         }
         setIsLoadingOrders(false);
-    };
+    }, [user, toast]);
 
     useEffect(() => {
         if (user) {
             loadData();
         }
-    }, [user]);
+    }, [user, loadData]);
     
     useEffect(() => {
         if (isCameraDialogOpen) {
