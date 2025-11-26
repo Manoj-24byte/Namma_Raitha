@@ -40,7 +40,7 @@ export default function HomePageClient() {
         { title: T.features.guidelines, description: T.features.guidelinesCompanyDesc, icon: <BookOpen className="h-8 w-8 text-primary" />, path: "/guidelines" },
       ]
     };
-  }, [getUiText, userType]);
+  }, [getUiText]);
 
   const features = userType ? featuresData[userType] : [];
   const T = getUiText().home;

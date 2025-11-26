@@ -29,14 +29,12 @@ export function ProtectedRoute({ children, allowedRoles, loginPath }: ProtectedR
       if (user.role === 'admin') {
           router.replace('/admin/dashboard');
       } else if (user.role === 'seller') {
-          router.replace(user.status === 'pending' ? '/seller-verification' : '/seller-dashboard');
+          router.replace(user.status === 'pending' || user.status === 'needs_correction' ? '/seller-verification' : '/seller-dashboard');
       } else {
           router.replace('/home');
       }
-    } else if (user.role === 'seller' && user.status === 'pending') {
-        // If an approved seller tries to access a pending-only page (or vice versa), handle it.
-        // This logic assumes a seller trying to access a non-verification page should be approved.
-        // The /seller-verification page itself handles redirecting approved users.
+    } else if (user.role === 'seller' && user.status !== 'approved' && !window.location.pathname.includes('seller-verification')) {
+        // If a seller is not approved and is trying to access a page other than verification, redirect them.
         router.replace('/seller-verification');
     }
   }, [user, loading, router, allowedRoles, loginPath]);
@@ -45,6 +43,14 @@ export function ProtectedRoute({ children, allowedRoles, loginPath }: ProtectedR
   // This prevents content from flashing before the redirect happens.
   if (loading || !user || !allowedRoles.includes(user.role)) {
     return (
+      <div className="flex h-screen w-full items-center justify-center">
+        <Loader2 className="h-8 w-8 animate-spin" />
+      </div>
+    );
+  }
+  
+  if (user.role === 'seller' && user.status !== 'approved' && !window.location.pathname.includes('seller-verification')) {
+     return (
       <div className="flex h-screen w-full items-center justify-center">
         <Loader2 className="h-8 w-8 animate-spin" />
       </div>
