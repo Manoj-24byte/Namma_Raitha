@@ -5,35 +5,8 @@ import { Sidebar, SidebarProvider, SidebarInset } from '@/components/ui/sidebar'
 import { Header } from '@/components/header';
 import { CartSheet } from '@/components/cart-sheet';
 import { NavigationMenu } from '@/components/navigation-menu';
-import { AIAssistantProvider, useAIAssistant } from '@/context/ai-assistant-context';
-import { Button } from '@/components/ui/button';
-import { Bot } from 'lucide-react';
-import dynamic from 'next/dynamic';
-
-const AIAssistantWidget = dynamic(() =>
-  import('@/components/ai-assistant-widget').then((mod) => mod.AIAssistantWidget)
-);
-
-function AIAssistantContainer() {
-    const { isOpen, setOpen } = useAIAssistant();
-
-    return (
-        <div className="fixed bottom-6 right-6 z-50 flex flex-col gap-4">
-            {!isOpen && (
-                <Button
-                    size="lg"
-                    className="rounded-full h-16 w-16 shadow-lg"
-                    onClick={() => setOpen(true)}
-                >
-                    <Bot className="h-8 w-8" />
-                    <span className="sr-only">AI Assistant</span>
-                </Button>
-            )}
-            {isOpen && <AIAssistantWidget />}
-        </div>
-    );
-}
-
+import { AIAssistantProvider } from '@/context/ai-assistant-context';
+import { AIAssistantWidget } from '@/components/ai-assistant-widget';
 
 export default function HomeLayout({
   children,
@@ -56,7 +29,9 @@ export default function HomeLayout({
                           </main>
                       </SidebarInset>
                   </div>
-                  <AIAssistantContainer />
+                  <div className="fixed bottom-6 right-6 z-50">
+                    <AIAssistantWidget />
+                  </div>
               </div>
           </CartSheet>
         </SidebarProvider>

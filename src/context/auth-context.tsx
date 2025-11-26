@@ -4,9 +4,6 @@
 import * as React from 'react';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, useCallback, createContext, useContext } from 'react';
-import { onAuthStateChanged, User as FirebaseUser } from 'firebase/auth';
-import { auth } from '@/lib/firebase';
-import { findUserById } from '@/lib/users-db';
 
 interface User {
   id: string;
@@ -35,11 +32,12 @@ export function useAuth() {
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
-  const [loading, setLoading] = useState(true); // Start as true
+  const [loading, setLoading] = useState(true);
   const router = useRouter();
 
-  // This effect runs only on the client, after the initial render.
   useEffect(() => {
+    // This effect runs only on the client, after the initial render.
+    // This is the correct place to access localStorage.
     try {
       const storedUser = localStorage.getItem('loggedInUser');
       if (storedUser) {
@@ -49,7 +47,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       console.error("Failed to parse user from localStorage", error);
       localStorage.removeItem('loggedInUser');
     } finally {
-      // Once we've checked localStorage, we are no longer loading.
+      // Once we've checked localStorage, we are no longer in the initial loading state.
       setLoading(false);
     }
   }, []);

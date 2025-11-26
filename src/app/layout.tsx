@@ -27,13 +27,13 @@ export default function RootLayout({
             enableSystem
             disableTransitionOnChange
         >
-          <LanguageProvider>
-            <AuthProvider>
+          <AuthProvider>
+            <LanguageProvider>
               {children}
               <Toaster />
               <FirebaseErrorListener />
-            </AuthProvider>
-          </LanguageProvider>
+            </LanguageProvider>
+          </AuthProvider>
         </ThemeProvider>
       </body>
     </html>
