@@ -102,16 +102,16 @@ export async function getWeatherInfo(input: GetWeatherInfoInput): Promise<GetWea
     };
   });
 
-  // Now, use the AI *only* to generate the farming tip based on the real data
-  const tipGenerationPrompt = ai.definePrompt({
-    name: 'generateFarmingTip',
-    input: { schema: z.object({ forecastJson: z.string() }) },
-    output: { schema: z.object({ tip: z.string() }) },
-    prompt: `Based on the following 5-day weather forecast for a farmer in India, provide a concise and relevant farming tip (1-2 sentences). Weather: {{{forecastJson}}}`,
-  });
+  // Generate a static farming tip based on weather conditions.
+  let farmingTip = "Check local advisories for specific crop recommendations.";
+  if (current.condition.text.toLowerCase().includes('rain')) {
+    farmingTip = "Upcoming rain is great for soil moisture. Ensure your fields have good drainage to prevent waterlogging.";
+  } else if (current.temp_c > 30) {
+    farmingTip = "It's hot! Ensure your crops are well-irrigated and check for signs of heat stress.";
+  } else if (current.humidity > 85) {
+      farmingTip = "High humidity can increase the risk of fungal diseases. Ensure good air circulation around your plants.";
+  }
 
-  const tipResult = await tipGenerationPrompt({ forecastJson: JSON.stringify(dailyForecast) });
-  const farmingTip = tipResult.output?.tip || "Check local advisories for specific crop recommendations.";
 
   // Assemble and return the final, accurate data structure
   return {

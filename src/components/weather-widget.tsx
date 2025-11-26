@@ -58,17 +58,11 @@ export function WeatherWidget() {
         };
         
         const getCityFromCoords = async (lat: number, lon: number) => {
-            // Use the WeatherAPI for more accurate reverse geocoding
-            const apiKey = process.env.NEXT_PUBLIC_WEATHER_API_KEY || '8a3637651834479998f121402242109';
-            const url = `https://api.weatherapi.com/v1/search.json?key=${apiKey}&q=${lat},${lon}`;
+            // This uses a free, no-key-required API for reverse geocoding
             try {
-                const response = await fetch(url);
+                const response = await fetch(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lon}&localityLanguage=en`);
                 const data = await response.json();
-                if (data && data.length > 0) {
-                    // The API returns the best match first
-                    return data[0].name;
-                }
-                return 'Mysore'; // Fallback
+                return data.city || data.locality || 'Mysore';
             } catch {
                 return 'Mysore'; // Fallback
             }
@@ -78,7 +72,7 @@ export function WeatherWidget() {
             navigator.geolocation.getCurrentPosition(
                 async (position) => {
                     const city = await getCityFromCoords(position.coords.latitude, position.coords.longitude);
-                    fetchWeather({ city: city || 'Mysore' }); // Ensure fallback if city is undefined
+                    fetchWeather({ city });
                 },
                 () => { // Geolocation failed or was denied
                     setError('Location access denied. Showing weather for Mysore.');
