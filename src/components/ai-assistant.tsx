@@ -21,6 +21,7 @@ import { onSnapshot, query, collection, orderBy } from 'firebase/firestore';
 import { firestore } from '@/lib/firebase';
 import { errorEmitter } from '@/lib/error-emitter';
 import { FirestorePermissionError } from '@/lib/errors';
+import { Card } from './ui/card';
 
 export function AIAssistant() {
   const [isLoading, setIsLoading] = useState(false);
@@ -53,6 +54,8 @@ export function AIAssistant() {
         setSessions(sortedSessions);
         if (activeSessionId === null && sortedSessions.length > 0) {
             setActiveSessionId(sortedSessions[0].id);
+        } else if (sortedSessions.length === 0) {
+            setActiveSessionId(null);
         }
     } else {
         toast({ variant: 'destructive', title: T.error, description: res.error || T.errorLoadHistory});
@@ -65,13 +68,14 @@ export function AIAssistant() {
     setIsHistoryLoading(true); 
     const res = await createNewChatAction(user.id, T.untitledChat, T.welcome);
     if (res.success && res.data) {
-        await fetchSessions(); // Refetch all sessions to update the list
-        setActiveSessionId(res.data.id); // Set the new session as active
+        // Prepend the new session and set it as active
+        setSessions(prev => [res.data as ChatSession, ...prev]);
+        setActiveSessionId(res.data.id);
     } else {
          toast({ variant: 'destructive', title: T.error, description: T.errorCreateChat });
     }
     setIsHistoryLoading(false);
-  }, [user, T, toast, fetchSessions]);
+  }, [user, T, toast]);
 
   // Load sessions on user change, or clear them if user logs out
   useEffect(() => {
@@ -82,14 +86,7 @@ export function AIAssistant() {
         setMessages([]);
         setActiveSessionId(null);
     }
-  }, [user, fetchSessions]);
-
-  // If after loading there are no sessions, create one.
-  useEffect(() => {
-    if (!isHistoryLoading && sessions.length === 0 && user) {
-        createNewSession();
-    }
-  }, [isHistoryLoading, sessions, user, createNewSession]);
+  }, [user]);
 
   // Real-time listener for messages
   useEffect(() => {
@@ -272,7 +269,6 @@ export function AIAssistant() {
                     setActiveSessionId(newSessions[0].id);
                 } else {
                     setActiveSessionId(null);
-                    createNewSession();
                 }
             }
             return newSessions;
@@ -284,6 +280,21 @@ export function AIAssistant() {
 
     setSessionToDelete(null);
   }
+
+  const welcomeScreen = (
+    <div className="flex-1 flex flex-col items-center justify-center text-center p-8">
+      <Card className="p-8">
+        <h2 className="text-xl font-semibold mb-2">Welcome to the AI Assistant</h2>
+        <p className="text-muted-foreground mb-6">
+            Start a new conversation to get help with crop diagnosis and more.
+        </p>
+        <Button onClick={createNewSession}>
+            <Plus className="mr-2 h-4 w-4" />
+            New Chat
+        </Button>
+      </Card>
+    </div>
+  );
 
 
   return (
@@ -365,85 +376,91 @@ export function AIAssistant() {
                 </div>
             </header>
 
-            <div className="flex-1 overflow-hidden">
-                <ScrollArea className="h-full" viewportRef={viewportRef}>
-                    <div className="p-4 space-y-4">
-                        {isMessagesLoading ? (
-                             <div className="flex justify-center items-center h-full p-8">
-                                <div className="flex items-center gap-2 text-muted-foreground">
-                                    <Loader2 className="h-5 w-5 animate-spin" />
-                                    <span>{T.loadingChat}</span>
+            {activeSessionId ? (
+                <>
+                <div className="flex-1 overflow-hidden">
+                    <ScrollArea className="h-full" viewportRef={viewportRef}>
+                        <div className="p-4 space-y-4">
+                            {isMessagesLoading ? (
+                                <div className="flex justify-center items-center h-full p-8">
+                                    <div className="flex items-center gap-2 text-muted-foreground">
+                                        <Loader2 className="h-5 w-5 animate-spin" />
+                                        <span>{T.loadingChat}</span>
+                                    </div>
                                 </div>
-                             </div>
-                        ) : (
-                            messages.map((msg, index) => (
-                                <div key={index} className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
-                                    {msg.type === 'remedy' ? (
-                                        <div className="w-full">
-                                            <RemedyDisplay {...(msg.content as RemedyDisplayProps)} />
-                                        </div>
-                                    ) : (
-                                        <div className={`rounded-lg px-4 py-2 max-w-[90%] break-words ${msg.role === 'user' ? 'bg-primary text-primary-foreground' : 'bg-muted'}`}>
-                                            {msg.type === 'image' && typeof msg.content === 'string' && (
-                                                <div className="mb-2">
-                                                    <Image src={msg.content} alt="User upload" width={200} height={200} className="rounded-md" />
-                                                </div>
-                                            )}
-                                             {msg.type === 'text' && typeof msg.content === 'string' && msg.content}
-                                        </div>
-                                    )}
+                            ) : (
+                                messages.map((msg, index) => (
+                                    <div key={index} className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
+                                        {msg.type === 'remedy' ? (
+                                            <div className="w-full">
+                                                <RemedyDisplay {...(msg.content as RemedyDisplayProps)} />
+                                            </div>
+                                        ) : (
+                                            <div className={`rounded-lg px-4 py-2 max-w-[90%] break-words ${msg.role === 'user' ? 'bg-primary text-primary-foreground' : 'bg-muted'}`}>
+                                                {msg.type === 'image' && typeof msg.content === 'string' && (
+                                                    <div className="mb-2">
+                                                        <Image src={msg.content} alt="User upload" width={200} height={200} className="rounded-md" />
+                                                    </div>
+                                                )}
+                                                {msg.type === 'text' && typeof msg.content === 'string' && msg.content}
+                                            </div>
+                                        )}
+                                    </div>
+                                ))
+                            )}
+                            {isLoading && (
+                                <div className="flex justify-start">
+                                    <div className="rounded-lg px-4 py-2 bg-muted flex items-center gap-2">
+                                        <Loader2 className="h-4 w-4 animate-spin"/>
+                                        <span>{T.thinking}</span>
+                                    </div>
                                 </div>
-                            ))
-                        )}
-                        {isLoading && (
-                            <div className="flex justify-start">
-                                <div className="rounded-lg px-4 py-2 bg-muted flex items-center gap-2">
-                                    <Loader2 className="h-4 w-4 animate-spin"/>
-                                    <span>{T.thinking}</span>
-                                </div>
-                            </div>
-                        )}
-                    </div>
-                </ScrollArea>
-            </div>
-            
-            <div className="p-4 border-t bg-card mt-auto">
-                <form onSubmit={handleTextFormSubmit} className="relative">
-                    <Textarea
-                        placeholder={T.textareaPlaceholder}
-                        value={textQuery}
-                        onChange={(e) => setTextQuery(e.target.value)}
-                        disabled={isLoading || isListening}
-                        className="pr-24"
-                        onKeyDown={(e) => {
-                            if (e.key === 'Enter' && !e.shiftKey) {
-                                e.preventDefault();
-                                handleTextFormSubmit(e);
-                            }
-                        }}
-                    />
-                    <div className="absolute top-1/2 -translate-y-1/2 right-2 flex items-center gap-1">
-                        <Input
-                            id="file-upload-chat"
-                            type="file"
-                            ref={fileInputRef}
-                            className="hidden"
-                            onChange={handleFileChange}
-                            accept="image/*"
+                            )}
+                        </div>
+                    </ScrollArea>
+                </div>
+                
+                <div className="p-4 border-t bg-card mt-auto">
+                    <form onSubmit={handleTextFormSubmit} className="relative">
+                        <Textarea
+                            placeholder={T.textareaPlaceholder}
+                            value={textQuery}
+                            onChange={(e) => setTextQuery(e.target.value)}
                             disabled={isLoading || isListening}
+                            className="pr-24"
+                            onKeyDown={(e) => {
+                                if (e.key === 'Enter' && !e.shiftKey) {
+                                    e.preventDefault();
+                                    handleTextFormSubmit(e);
+                                }
+                            }}
                         />
-                        <Button type="button" variant="ghost" size="icon" onClick={() => fileInputRef.current?.click()} disabled={isLoading || isListening} title={T.uploadTitle}>
-                            <UploadCloud />
-                        </Button>
-                        <Button type="button" variant="ghost" size="icon" onClick={handleVoiceQuery} disabled={isLoading} title={T.voiceTitle}>
-                        {isListening ? <Waves className="text-red-500 animate-pulse" /> : <Mic />}
-                        </Button>
-                        <Button type="submit" size="icon" disabled={isLoading || isListening || !textQuery.trim()} title={T.sendTitle}>
-                            <Send />
-                        </Button>
-                    </div>
-                </form>
-            </div>
+                        <div className="absolute top-1/2 -translate-y-1/2 right-2 flex items-center gap-1">
+                            <Input
+                                id="file-upload-chat"
+                                type="file"
+                                ref={fileInputRef}
+                                className="hidden"
+                                onChange={handleFileChange}
+                                accept="image/*"
+                                disabled={isLoading || isListening}
+                            />
+                            <Button type="button" variant="ghost" size="icon" onClick={() => fileInputRef.current?.click()} disabled={isLoading || isListening} title={T.uploadTitle}>
+                                <UploadCloud />
+                            </Button>
+                            <Button type="button" variant="ghost" size="icon" onClick={handleVoiceQuery} disabled={isLoading} title={T.voiceTitle}>
+                            {isListening ? <Waves className="text-red-500 animate-pulse" /> : <Mic />}
+                            </Button>
+                            <Button type="submit" size="icon" disabled={isLoading || isListening || !textQuery.trim()} title={T.sendTitle}>
+                                <Send />
+                            </Button>
+                        </div>
+                    </form>
+                </div>
+                </>
+            ) : (
+                welcomeScreen
+            )}
         </div>
 
          <AlertDialog open={!!sessionToDelete} onOpenChange={() => setSessionToDelete(null)}>
@@ -466,8 +483,3 @@ export function AIAssistant() {
     </div>
   );
 }
-
-
-    
-
-    
