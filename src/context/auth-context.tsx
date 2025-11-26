@@ -35,6 +35,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const router = useRouter();
 
   React.useEffect(() => {
+    // This effect runs only on the client side
     try {
       const storedUser = localStorage.getItem('loggedInUser');
       if (storedUser) {
@@ -72,7 +73,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
 
     // Force a full reload to clear all component states
-    window.location.reload();
+    if (typeof window !== 'undefined') {
+        window.location.href = role === 'admin' ? '/admin/login' : '/';
+    }
 
   }, [user, router]);
 
@@ -99,5 +102,3 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
-
-    
