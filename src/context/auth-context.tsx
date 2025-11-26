@@ -1,3 +1,4 @@
+
 'use client';
 
 import * as React from 'react';
@@ -35,8 +36,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const router = useRouter();
 
   useEffect(() => {
-    // This effect runs only on the client side, after initial render.
-    // This safely avoids trying to access localStorage on the server.
     try {
       const storedUser = localStorage.getItem('loggedInUser');
       if (storedUser) {
