@@ -40,6 +40,7 @@ export function ChatClient() {
   const [isChatLoading, setIsChatLoading] = useState(false);
   const [isSending, setIsSending] = useState(false);
   const [isNewChatDialogOpen, setIsNewChatDialogOpen] = useState(false);
+  const [newMessage, setNewMessage] = useState('');
 
   const { user: currentUser } = useAuth();
   const { getUiText } = useLanguage();
@@ -445,5 +446,3 @@ export function ChatClient() {
     </div>
   );
 }
-
-    
