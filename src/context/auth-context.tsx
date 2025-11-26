@@ -1,4 +1,3 @@
-
 'use client';
 
 import * as React from 'react';
@@ -66,17 +65,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setUser(null);
     
     // Redirect to the correct login page after state is cleared.
-    if (role === 'admin') {
-        router.push('/admin/login');
-    } else {
-        router.push('/');
-    }
-
-    // Force a full reload to clear all component states
-    if (typeof window !== 'undefined') {
-        window.location.href = role === 'admin' ? '/admin/login' : '/';
-    }
-
+    // Pushing to the router is often enough, but a full reload can be a fallback.
+    const targetPath = role === 'admin' ? '/admin/login' : '/';
+    router.push(targetPath);
+    
   }, [user, router]);
 
   const updateUser = React.useCallback((newUserData: Partial<User>) => {
