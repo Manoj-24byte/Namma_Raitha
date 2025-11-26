@@ -1,8 +1,12 @@
+
 'use client';
 
 import * as React from 'react';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, useCallback, createContext, useContext } from 'react';
+import { onAuthStateChanged, User as FirebaseUser } from 'firebase/auth';
+import { auth } from '@/lib/firebase';
+import { findUserById } from '@/lib/users-db';
 
 interface User {
   id: string;
