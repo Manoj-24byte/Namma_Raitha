@@ -34,7 +34,10 @@ export type CropAdvisoryOutput = z.infer<typeof CropAdvisoryOutputSchema>;
  * It fetches real weather data and then uses an AI model to generate an advisory.
  */
 export async function getCropAdvisory(input: CropAdvisoryInput): Promise<CropAdvisoryOutput> {
-  const apiKey = process.env.WEATHER_API_KEY || '8a3637651834479998f121402242109';
+  const apiKey = process.env.WEATHER_API_KEY;
+  if (!apiKey) {
+    throw new Error("WEATHER_API_KEY is not set in the environment.");
+  }
   const apiUrl = `https://api.weatherapi.com/v1/forecast.json?key=${apiKey}&q=${input.city}&days=5&aqi=no&alerts=no`;
 
   try {
