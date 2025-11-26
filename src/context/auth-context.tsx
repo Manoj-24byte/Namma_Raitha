@@ -1,4 +1,3 @@
-
 'use client';
 
 import * as React from 'react';
@@ -32,9 +31,10 @@ export function useAuth() {
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(true); // Start as true
   const router = useRouter();
 
+  // This effect runs only on the client, after the initial render.
   useEffect(() => {
     try {
       const storedUser = localStorage.getItem('loggedInUser');
@@ -45,6 +45,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       console.error("Failed to parse user from localStorage", error);
       localStorage.removeItem('loggedInUser');
     } finally {
+      // Once we've checked localStorage, we are no longer loading.
       setLoading(false);
     }
   }, []);
@@ -77,6 +78,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
     setUser(null);
     
+    // Determine the correct logout path based on the user's role
     const targetPath = role === 'admin' ? '/admin/login' : '/';
     router.push(targetPath);
     
