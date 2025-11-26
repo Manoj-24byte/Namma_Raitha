@@ -49,23 +49,33 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const login = React.useCallback((userData: User) => {
-    localStorage.setItem('loggedInUser', JSON.stringify(userData));
-    setUser(userData);
+    try {
+      localStorage.setItem('loggedInUser', JSON.stringify(userData));
+      setUser(userData);
+    } catch (error) {
+      console.error("Failed to save user to localStorage", error);
+    }
   }, []);
   
   const adminLogin = React.useCallback(() => {
     const adminUser: User = { id: 'admin-user', role: 'admin', name: 'Admin' };
-    localStorage.setItem('loggedInUser', JSON.stringify(adminUser));
-    setUser(adminUser);
+    try {
+      localStorage.setItem('loggedInUser', JSON.stringify(adminUser));
+      setUser(adminUser);
+    } catch (error) {
+      console.error("Failed to save admin user to localStorage", error);
+    }
   }, []);
 
   const logout = React.useCallback(() => {
     const role = user?.role;
-    localStorage.removeItem('loggedInUser');
+    try {
+      localStorage.removeItem('loggedInUser');
+    } catch (error) {
+      console.error("Failed to remove user from localStorage", error);
+    }
     setUser(null);
     
-    // Redirect to the correct login page after state is cleared.
-    // Pushing to the router is often enough, but a full reload can be a fallback.
     const targetPath = role === 'admin' ? '/admin/login' : '/';
     router.push(targetPath);
     
@@ -78,7 +88,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (newUserData.companyName) {
             updatedUser.name = newUserData.companyName;
         }
-        localStorage.setItem('loggedInUser', JSON.stringify(updatedUser));
+        try {
+          localStorage.setItem('loggedInUser', JSON.stringify(updatedUser));
+        } catch (error) {
+          console.error("Failed to save updated user to localStorage", error);
+        }
         return updatedUser;
     });
   }, []);
