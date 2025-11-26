@@ -76,6 +76,12 @@ export default function HomePageClient() {
                   {T.subheading(userType)}
                 </p>
             </div>
+             {user.role === 'farmer' && (
+              <Button onClick={() => openAIAssistant(true)} size="lg">
+                  <Bot className="mr-2 h-5 w-5" />
+                  Ask AI Assistant
+              </Button>
+            )}
         </div>
 
         {user.role === 'farmer' && <CropAdvisoryCard />}

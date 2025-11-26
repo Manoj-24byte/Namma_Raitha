@@ -1,5 +1,4 @@
 
-
 'use client';
 
 import { ShoppingCart, Languages, Menu, LogOut, User, Sun } from 'lucide-react';
