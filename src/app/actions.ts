@@ -4,7 +4,8 @@ import { translateText, type TranslateTextInput } from '@/ai/flows/translate-tex
 import { getWeatherInfo, type GetWeatherInfoInput } from '@/ai/flows/get-weather-info';
 import { getCropAdvisory, type CropAdvisoryInput } from '@/ai/flows/get-crop-advisory';
 import { summarizeHistory } from '@/ai/flows/summarize-history';
-import { diagnose, type DiagnoseInput, type DiagnoseOutput } from '@/ai/flows/v1/diagnose';
+import { diagnose } from '@/ai/flows/v1/diagnose';
+import type { DiagnoseInput, DiagnoseOutput } from '@/ai/flows/v1/diagnose.types';
 import { fetchGuidelines, type Guideline } from '@/lib/guidelines-db';
 import { createContract, type Contract, updateContractStatus, addFarmerUpdate, FarmerUpdate, addCompanyGuideline, CompanyGuideline, deleteContract, acceptContract, getContract } from '@/lib/contracts-db';
 import { fetchAllUsers, type User, updateUserInDb, deleteUserFromDb, findUserById } from '@/lib/users-db';

@@ -7,38 +7,11 @@
 
 import { ai } from '@/ai/genkit';
 import { z } from 'zod';
-
-// STEP 1: DEFINE INPUT/OUTPUT SCHEMAS (API Contract)
-
-export const DiagnoseInputSchema = z.object({
-  user_id: z.string().describe('Firebase Authenticated UID'),
-  crop: z.string().describe('The crop type selected by the user, e.g., "tomato".'),
-  symptoms_text: z.string().optional().describe("Farmer's text description of symptoms."),
-  image_uri: z.string().optional().describe('Data URI for an uploaded image.'),
-  language_pref: z.enum(['en', 'kn']).describe('Preferred language for the output.'),
-});
-export type DiagnoseInput = z.infer<typeof DiagnoseInputSchema>;
-
-const PairedTextSchema = z.object({
-  en: z.string().describe('The English version of the text.'),
-  kn: z.string().describe('The verified Kannada translation of the text.'),
-});
-
-const RecommendedActionSchema = z.object({
-  title: PairedTextSchema,
-  details: PairedTextSchema,
-  safety_critical: z.boolean().describe('True if this action involves chemicals or physical risk.'),
-});
-
-export const DiagnoseOutputSchema = z.object({
-  top_label: PairedTextSchema.describe('The primary diagnosis label.'),
-  confidence: z.number().min(0).max(1).describe('The confidence score of the diagnosis (0 to 1).'),
-  severity: PairedTextSchema.describe('The estimated severity of the condition.'),
-  recommended_actions: z.array(RecommendedActionSchema).describe('A list of steps for the farmer to take.'),
-  escalate: z.boolean().describe('True if this case should be escalated to a human expert.'),
-  model_version: z.string().describe('The version tag of the diagnosis model used.'),
-});
-export type DiagnoseOutput = z.infer<typeof DiagnoseOutputSchema>;
+import {
+  DiagnoseInputSchema,
+  DiagnoseOutputSchema,
+  type DiagnoseOutput,
+} from './diagnose.types';
 
 
 // STEP 2: DEFINE THE CORE PROMPT
@@ -97,47 +70,40 @@ const translate = ai.defineFlow({ name: 'bilingualTranslate' }, async (text: str
 
 // STEP 4: DEFINE THE MAIN ORCHESTRATOR FLOW
 
-export const diagnose = ai.defineFlow(
-  {
-    name: 'v1DiagnoseFlow',
-    inputSchema: DiagnoseInputSchema,
-    outputSchema: DiagnoseOutputSchema,
-  },
-  async (input) => {
-    // 1. Get the primary diagnosis in English
-    const diagnosisResult = await diagnosisPrompt({
-      crop: input.crop,
-      symptoms_text: input.symptoms_text,
-      image_uri: input.image_uri,
-    });
-    const englishOutput = diagnosisResult.output;
-    if (!englishOutput) throw new Error('AI failed to generate a diagnosis.');
+export async function diagnose(input: z.infer<typeof DiagnoseInputSchema>): Promise<DiagnoseOutput> {
+  // 1. Get the primary diagnosis in English
+  const diagnosisResult = await diagnosisPrompt({
+    crop: input.crop,
+    symptoms_text: input.symptoms_text,
+    image_uri: input.image_uri,
+  });
+  const englishOutput = diagnosisResult.output;
+  if (!englishOutput) throw new Error('AI failed to generate a diagnosis.');
 
-    // 2. Translate all text fields to Kannada in parallel
-    const [topLabel, severity, ...actions] = await Promise.all([
-      translate(englishOutput.diagnosis),
-      translate(englishOutput.severity),
-      ...englishOutput.actions.map(async (action) => ({
-        title: await translate(action.title),
-        details: await translate(action.details),
-        safety_critical: action.safety_critical,
-      })),
-    ]);
+  // 2. Translate all text fields to Kannada in parallel
+  const [topLabel, severity, ...actions] = await Promise.all([
+    translate(englishOutput.diagnosis),
+    translate(englishOutput.severity),
+    ...englishOutput.actions.map(async (action) => ({
+      title: await translate(action.title),
+      details: await translate(action.details),
+      safety_critical: action.safety_critical,
+    })),
+  ]);
 
-    // 3. Determine if escalation is needed
-    const escalate = englishOutput.confidence < 0.5 || englishOutput.safety_risk;
+  // 3. Determine if escalation is needed
+  const escalate = englishOutput.confidence < 0.5 || englishOutput.safety_risk;
 
-    // 4. Assemble the final bilingual response
-    const finalResponse: DiagnoseOutput = {
-      top_label: topLabel,
-      confidence: englishOutput.confidence,
-      severity: severity,
-      recommended_actions: actions,
-      escalate,
-      model_version: 'diag_pv_v1.1', // Version tag
-    };
+  // 4. Assemble the final bilingual response
+  const finalResponse: DiagnoseOutput = {
+    top_label: topLabel,
+    confidence: englishOutput.confidence,
+    severity: severity,
+    recommended_actions: actions,
+    escalate,
+    model_version: 'diag_pv_v1.1', // Version tag
+  };
 
-    // Return the result based on user's language preference if needed, but for now we return the full object.
-    return finalResponse;
-  }
-);
+  // Return the result based on user's language preference if needed, but for now we return the full object.
+  return finalResponse;
+}
