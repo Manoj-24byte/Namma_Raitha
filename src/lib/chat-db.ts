@@ -1,16 +1,15 @@
+
 import { collection, addDoc, getDocs, query, orderBy, serverTimestamp, doc, where, updateDoc, deleteDoc, writeBatch, getDoc, Timestamp } from 'firebase/firestore';
 import { firestore } from './firebase';
-import { admin } from './firebase-admin';
-import { summarizeHistory } from '@/ai/flows/summarize-history';
-
 
 // TypeScript Interfaces
 export interface ChatMessage {
     id: string;
     senderId: string;
-    content: string;
+    content: string | object;
     timestamp: any;
-    isRead: boolean;
+    isRead?: boolean;
+    type?: 'text' | 'image' | 'remedy';
 }
 
 export interface ChatSession {
@@ -21,8 +20,9 @@ export interface ChatSession {
         senderId: string;
         timestamp: any;
     };
-    unreadCounts: { [userId: string]: number };
-    createdAt: any; // Added for sorting new chats
+    unreadCounts?: { [userId: string]: number };
+    createdAt: any;
+    title?: string;
 }
 
 // Collection References
@@ -64,7 +64,7 @@ export const getChatSessionsForUser = async (userId: string): Promise<ChatSessio
  * Fetch all messages for a given chat session.
  */
 export const getMessagesForSession = async (sessionId: string): Promise<ChatMessage[]> => {
-    const q = query(getMessagesCollection(sessionId), orderBy('timestamp', 'asc'));
+    const q = query(getMessagesCollection(sessionId), orderBy('createdAt', 'asc'));
     const snapshot = await getDocs(q);
     if (snapshot.empty) {
         return [];
@@ -78,17 +78,19 @@ export const getMessagesForSession = async (sessionId: string): Promise<ChatMess
 export const createNewChatSession = async (userId: string, title: string, welcomeMessage: string): Promise<ChatSession> => {
     const newSessionRef = doc(getSessionsCollection());
     
-    const sessionData: Omit<ChatSession, 'id'> = {
-        participants: [userId],
-        unreadCounts: {},
+    const sessionData: Partial<ChatSession> = {
+        participants: [userId, 'ai-assistant'], // AI assistant is a participant
+        unreadCounts: { [userId]: 0 },
         createdAt: serverTimestamp(),
+        title: title,
     };
     
-    const welcomeMessageData: Omit<ChatMessage, 'id'> & { timestamp: any } = {
-        senderId: 'bot',
+    const welcomeMessageData: Omit<ChatMessage, 'id'> & { createdAt: any } = {
+        senderId: 'ai-assistant',
+        type: 'text',
         content: welcomeMessage,
         isRead: false,
-        timestamp: serverTimestamp(),
+        createdAt: serverTimestamp(),
     };
 
     const batch = writeBatch(firestore);

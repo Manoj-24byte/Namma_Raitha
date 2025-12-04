@@ -41,6 +41,7 @@ const navItems: Record<UserRole, { href?: string; label: string; icon: React.Rea
     { href: '/contracts', label: 'Contracts', icon: <FileText className="h-5 w-5" /> },
     { href: '/fertilizers', label: 'Fertilizers', icon: <Wheat className="h-5 w-5" /> },
     { href: '/pesticides', label: 'Pesticides', icon: <SprayCan className="h-5 w-5" /> },
+    { href: '/seeds', label: 'Seeds', icon: <Wheat className="h-5 w-5" /> },
     { href: '/tools', label: 'Farming Tools', icon: <Wrench className="h-5 w-5" /> },
     { href: '/guidelines', label: 'Usage Guidelines', icon: <BookOpen className="h-5 w-5" /> },
     { href: '/design', label: 'Design Diagram', icon: <Share2 className="h-5 w-5" /> },
@@ -52,6 +53,7 @@ const navItems: Record<UserRole, { href?: string; label: string; icon: React.Rea
     { href: '/marketplace', label: 'Marketplace', icon: <Store className="h-5 w-5" /> },
     { href: '/contracts', label: 'Contracts', icon: <Briefcase className="h-5 w-5" /> },
     { href: '/guidelines', label: 'Usage Guidelines', icon: <BookOpen className="h-5 w-5" /> },
+    { href: '/design', label: 'Design Diagram', icon: <Share2 className="h-5 w-5" /> },
   ],
   seller: [
       { href: '/seller-dashboard', label: 'Dashboard', icon: <LayoutDashboard className="h-5 w-5" /> },
@@ -59,7 +61,10 @@ const navItems: Record<UserRole, { href?: string; label: string; icon: React.Rea
       { href: '/marketplace', label: 'Marketplace', icon: <Store className="h-5 w-5" /> },
       { href: '/chats', label: 'My Chats', icon: <MessagesSquare className="h-5 w-5" /> },
   ],
-  admin: [],
+  admin: [
+      { href: '/admin/dashboard', label: 'Dashboard', icon: <LayoutDashboard className="h-5 w-5" /> },
+      { href: '/design', label: 'Design Diagram', icon: <Share2 className="h-5 w-5" /> },
+  ],
 };
 
 

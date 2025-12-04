@@ -154,9 +154,9 @@ export function AIAssistant() {
         toast({ variant: 'destructive', title: T.error, description: response.error });
       }
       
-    } catch (e) {
+    } catch (e: any) {
       console.error(e);
-      toast({ variant: 'destructive', title: T.unexpectedError });
+      toast({ variant: 'destructive', title: T.unexpectedError, description: e.message });
     } finally {
       setIsLoading(false);
     }
@@ -190,7 +190,7 @@ export function AIAssistant() {
         recognitionRef.current = recognition;
       }
     }
-  }, [language, T, toast]);
+  }, [language, T, toast, handleDiagnose]);
   
   const handleVoiceQuery = useCallback(() => {
     if (recognitionRef.current) {
@@ -364,7 +364,7 @@ export function AIAssistant() {
                                 </div>
                             ) : (
                                 messages.map((msg, index) => (
-                                    <div key={msg.id || index} className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
+                                    <div key={msg.id || index} className={`flex ${msg.senderId === user?.id ? 'justify-end' : 'justify-start'}`}>
                                         {msg.type === 'remedy' && typeof msg.content === 'object' ? (
                                             <div className="w-full">
                                                 <RemedyDisplay {...(msg.content as DiagnoseOutput)} />
@@ -374,7 +374,7 @@ export function AIAssistant() {
                                                  <Image src={msg.content} alt="User upload" width={200} height={200} className="rounded-md" />
                                             </div>
                                         ) : (
-                                            <div className={`rounded-lg px-4 py-2 max-w-[90%] break-words ${msg.role === 'user' ? 'bg-primary text-primary-foreground' : 'bg-muted'}`}>
+                                            <div className={`rounded-lg px-4 py-2 max-w-[90%] break-words ${msg.senderId === user?.id ? 'bg-primary text-primary-foreground' : 'bg-muted'}`}>
                                                {typeof msg.content === 'string' && msg.content}
                                             </div>
                                         )}
