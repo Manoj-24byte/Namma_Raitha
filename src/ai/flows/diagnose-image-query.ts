@@ -1,11 +1,9 @@
+
 'use server';
 
 /**
  * @fileOverview This file defines a Genkit flow for diagnosing plant diseases from an image.
- *
- * - diagnoseImage - A function that handles the plant diagnosis process from an image.
- * - DiagnoseImageInput - The input type for the diagnoseImage function.
- * - DiagnoseImageOutput - The return type for the diagnoseImage function.
+ * @deprecated This flow is deprecated in favor of the new 'v1/diagnose' flow.
  */
 
 import {ai} from '@/ai/genkit';

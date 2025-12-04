@@ -1,74 +1,79 @@
+
 {
   "entities": {
-    "UserProfile": {
-      "title": "User Profile",
-      "description": "Base user profile for Farmers and Companies.",
+    "DiagnosisLog": {
+      "title": "Diagnosis Log",
+      "description": "Records every diagnosis request and its outcome.",
       "type": "object",
       "properties": {
-        "role": { "type": "string", "enum": ["farmer", "company"] }
-      }
-    },
-    "SellerProfile": {
-      "title": "Seller Profile",
-      "description": "Represents a vendor selling supplies on the marketplace.",
-      "type": "object",
-      "properties": {
-        "role": { "type": "string", "enum": ["seller"] },
-        "businessName": { "type": "string", "description": "The legal name of the seller's business." },
-        "email": { "type": "string", "format": "email", "description": "The seller's contact email." },
-        "phone": { "type": "string", "description": "The seller's contact phone number." },
-        "licenseNumber": { "type": "string", "description": "The seller's business or trade license number." },
-        "licenseUrl": { "type": "string", "format": "uri", "description": "URL to the uploaded license PDF in Firebase Storage." },
-        "status": {
-          "type": "string",
-          "enum": ["pending", "approved", "rejected", "needs_correction", "banned"],
-          "description": "The verification status of the seller account."
-        },
-        "verificationAttempts": {
-          "type": "number",
-          "description": "Counts the number of failed verification attempts."
-        },
-        "rejectionReason": {
-          "type": "string",
-          "description": "The reason provided by an admin for the latest rejection."
-        },
-        "businessDetails": {
+        "diagnosis_id": { "type": "string", "description": "Unique ID for the diagnosis event." },
+        "user_id": { "type": "string", "description": "The UID of the user requesting the diagnosis." },
+        "timestamp": { "type": "string", "format": "date-time" },
+        "language_pref": { "type": "string", "enum": ["en", "kn"] },
+        "request": {
           "type": "object",
           "properties": {
-            "address": { "type": "string" },
-            "city": { "type": "string" },
-            "pincode": { "type": "string" }
+            "crop": { "type": "string" },
+            "symptoms_text": { "type": "string" },
+            "image_uri": { "type": "string", "format": "uri" }
           }
-        }
+        },
+        "response": {
+          "type": "object",
+          "properties": {
+            "top_label": { "type": "string" },
+            "severity": { "type": "string" },
+            "recommended_actions": { "type": "array", "items": { "type": "string" } }
+          }
+        },
+        "model_version": { "type": "string" },
+        "processing_time_ms": { "type": "number" },
+        "confidence": { "type": "number" },
+        "error": { "type": "string", "description": "Records any error that occurred during processing." }
       },
-      "required": ["businessName", "email", "phone", "licenseUrl", "status", "verificationAttempts"]
+      "required": ["diagnosis_id", "user_id", "timestamp"]
     },
-    "VendorProduct": {
-      "title": "Vendor Inventory Product",
-      "description": "A product listed by an approved seller in their inventory.",
+    "EscalationTicket": {
+      "title": "Escalation Ticket",
+      "description": "A ticket created for human (agronomist) review.",
       "type": "object",
       "properties": {
-        "sellerId": { "type": "string", "description": "The UID of the seller who owns this product." },
-        "productName": { "type": "string" },
-        "category": { "type": "string", "enum": ["Fertilizers", "Pesticides", "Tools", "Seeds"] },
-        "manufacturer": { "type": "string", "description": "The company that manufactured the product." },
-        "cost": { "type": "number" },
-        "mfgDate": { "type": "string", "format": "date" },
-        "expiryDate": { "type": "string", "format": "date" },
-        "photoUrl": { "type": "string", "format": "uri" },
-        "manualUrl": { "type": "string", "format": "uri", "description": "URL to the product manual PDF." }
+        "ticket_id": { "type": "string", "description": "Matches the diagnosis_id." },
+        "user_id": { "type": "string" },
+        "status": { "type": "string", "enum": ["open", "in_progress", "closed"] },
+        "created_at": { "type": "string", "format": "date-time" },
+        "diagnosis_log_ref": { "type": "string", "description": "Firestore reference to the full log." },
+        "agronomist_id": { "type": "string", "description": "UID of the assigned agronomist." },
+        "notes": { "type": "string" }
       },
-      "required": ["sellerId", "productName", "category", "cost"]
+      "required": ["ticket_id", "user_id", "status", "created_at", "diagnosis_log_ref"]
+    },
+    "LabelQueueItem": {
+        "title": "Label Queue Item",
+        "description": "An item queued for human-in-the-loop labeling to improve the model.",
+        "type": "object",
+        "properties": {
+            "diagnosis_id": { "type": "string" },
+            "source_image_uri": { "type": "string", "format": "uri" },
+            "predicted_label": { "type": "string" },
+            "confidence": { "type": "number" },
+            "added_at": { "type": "string", "format": "date-time" }
+        },
+        "required": ["diagnosis_id", "source_image_uri", "predicted_label", "confidence", "added_at"]
     }
   },
   "firestore": {
-    "/sellers/{sellerId}": {
-      "schema": { "$ref": "#/entities/SellerProfile" },
-      "description": "Stores profile information for sellers (vendors)."
+    "/diagnosis_logs/{diagnosisId}": {
+      "schema": { "$ref": "#/entities/DiagnosisLog" },
+      "description": "Stores a log of every diagnosis request and its result for analytics and debugging."
     },
-    "/vendor_inventory/{productId}": {
-      "schema": { "$ref": "#/entities/VendorProduct" },
-      "description": "Stores product listings from approved sellers, separate from the farmer marketplace."
+    "/escalations/{ticketId}": {
+      "schema": { "$ref": "#/entities/EscalationTicket" },
+      "description": "Stores escalation tickets for low-confidence or high-risk diagnoses requiring human review."
+    },
+    "/label_queue/{itemId}": {
+      "schema": { "$ref": "#/entities/LabelQueueItem" },
+      "description": "Queue for low-confidence predictions to be reviewed by humans for active learning."
     }
   }
 }

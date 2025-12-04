@@ -1,11 +1,9 @@
+
 'use server';
 
 /**
  * @fileOverview This file defines a Genkit flow for generating remedies for diagnosed plant diseases using GenAI.
- *
- * - generateRemedies - A function that generates remedies for diagnosed plant diseases.
- * - GenerateRemediesInput - The input type for the generateRemedies function.
- * - GenerateRemediesOutput - The return type for the generateRemedies function.
+ * @deprecated This flow is deprecated in favor of the new 'v1/diagnose' flow.
  */
 
 import {ai} from '@/ai/genkit';

@@ -7,6 +7,7 @@ import { getWeatherInfo, type GetWeatherInfoInput } from '@/ai/flows/get-weather
 import { getCropAdvisory, type CropAdvisoryInput } from '@/ai/flows/get-crop-advisory';
 import { diagnoseImage, type DiagnoseImageInput as GenImageInput } from '@/ai/flows/diagnose-image-query';
 import { summarizeHistory } from '@/ai/flows/summarize-history';
+import { diagnose, type DiagnoseInput, type DiagnoseOutput } from '@/ai/flows/v1/diagnose';
 import { fetchGuidelines, type Guideline } from '@/lib/guidelines-db';
 import { createContract, type Contract, updateContractStatus, addFarmerUpdate, FarmerUpdate, addCompanyGuideline, CompanyGuideline, deleteContract, acceptContract, getContract } from '@/lib/contracts-db';
 import { fetchAllUsers, type User, updateUserInDb, deleteUserFromDb, findUserById } from '@/lib/users-db';
@@ -20,20 +21,7 @@ import { createNotification, getNotificationsForUser, markNotificationsAsRead, t
 import { getVendorProducts, addVendorProduct, updateVendorProduct, deleteVendorProduct, type VendorProduct, getProductsByCategory } from '@/lib/vendor-inventory-db';
 import { createOrder, getUserOrders, type Order, getSellerOrders, cancelOrder, updateOrderStatus, type OrderStatus } from '@/lib/orders-db';
 import type { CartItem } from '@/components/cart-sheet';
-
-const findUserByIdOnServer = async (id: string): Promise<any | null> => {
-    try {
-        const userDocRef = doc(firestore, 'users', id);
-        const userDoc = await getDoc(userDocRef);
-        if (userDoc.exists()) {
-            return { id: userDoc.id, ...userDoc.data() };
-        }
-        return null;
-    } catch (error) {
-        console.error("Error fetching user on server:", error);
-        return null;
-    }
-}
+import { v4 as uuidv4 } from 'uuid';
 
 function serializeTimestamps(obj: any): any {
   if (obj === null || obj === undefined) {
@@ -60,107 +48,127 @@ function serializeTimestamps(obj: any): any {
   return obj;
 }
 
-interface DiagnoseTextQueryInput extends GenTextQueryInput {
-    sessionId: string;
+export async function diagnoseAction(input: {
     userId: string;
-    languageCode: string;
-}
-interface DiagnoseImageInput extends GenImageInput {
+    crop: string;
+    symptoms_text?: string;
+    image_uri?: string;
+    language_pref: 'en' | 'kn';
     sessionId: string;
-    userId: string;
-    languageCode: string;
-}
-interface GenerateRemediesInput extends GenRemediesInput {
-    sessionId: string;
-    userId: string;
-    languageCode: string;
-}
+}): Promise<{ success: boolean; data?: DiagnoseOutput; error?: string }> {
+    const diagnosis_id = uuidv4();
+    const startTime = Date.now();
 
-const translateRemedyObject = async (remedyData: any, languageCode: string) => {
-    if (languageCode === 'en' || !languageCode) return remedyData;
     try {
-        const [
-            diseaseName,
-            remedies,
-            prevention,
-            fertilizerRecommendation,
-            pesticideRecommendation,
-            vendorInfo,
-        ] = await Promise.all([
-            translateText({ text: remedyData.diseaseName, targetLanguage: languageCode }),
-            translateText({ text: remedyData.remedies, targetLanguage: languageCode }),
-            translateText({ text: remedyData.prevention, targetLanguage: languageCode }),
-            translateText({ text: remedyData.fertilizerRecommendation, targetLanguage: languageCode }),
-            translateText({ text: remedyData.pesticideRecommendation, targetLanguage: languageCode }),
-            translateText({ text: remedyData.vendorInfo, targetLanguage: languageCode }),
-        ]);
-        return {
-            ...remedyData,
-            diseaseName: diseaseName.translatedText,
-            remedies: remedies.translatedText,
-            prevention: prevention.translatedText,
-            fertilizerRecommendation: fertilizerRecommendation.translatedText,
-            pesticideRecommendation: pesticideRecommendation.translatedText,
-            vendorInfo: vendorInfo.translatedText,
-        };
-    } catch (error) {
-        console.error("Translation failed in translateRemedyObject:", error);
-        return remedyData;
-    }
-};
-
-export async function getTextQueryAction(input: DiagnoseTextQueryInput) {
-    try {
-        await addDoc(collection(firestore, `chatSessions/${input.sessionId}/messages`), {
-          role: 'user',
-          type: 'text',
-          content: input.query,
-          createdAt: Timestamp.now(),
-        });
-        const result = await diagnoseTextQuery(input);
-        if (result.isChitChat) {
+        // 1. Add user message to chat
+        const userMessageContent = input.symptoms_text || input.image_uri;
+        if (userMessageContent) {
             await addDoc(collection(firestore, `chatSessions/${input.sessionId}/messages`), {
-              role: 'bot',
-              type: 'text',
-              content: result.response,
-              createdAt: Timestamp.now(),
+                role: 'user',
+                type: input.image_uri ? 'image' : 'text',
+                content: userMessageContent,
+                createdAt: serverTimestamp(),
             });
-            return { success: true };
         }
-        const remediesResult = await generateRemedies({
-            diseaseName: result.diagnosis.disease,
-            symptoms: result.diagnosis.symptoms,
-            userLocation: input.userLocation,
+        
+        // 2. Call the main diagnosis flow
+        const diagnosisResult = await diagnose({
+            user_id: input.userId,
+            crop: input.crop,
+            symptoms_text: input.symptoms_text,
+            image_uri: input.image_uri,
+            language_pref: input.language_pref,
         });
-        const fullRemedyData = {
-            diseaseName: result.diagnosis.disease,
-            confidence: 0.9,
-            remedies: remediesResult.remedies,
-            prevention: remediesResult.prevention,
-            fertilizerRecommendation: remediesResult.fertilizerRecommendation,
-            pesticideRecommendation: remediesResult.vendorInfo,
-            vendorInfo: remediesResult.vendorInfo,
-        };
-        const finalContent = await translateRemedyObject(fullRemedyData, input.languageCode);
-         await addDoc(collection(firestore, `chatSessions/${input.sessionId}/messages`), {
+
+        // 3. Add bot response to chat
+        await addDoc(collection(firestore, `chatSessions/${input.sessionId}/messages`), {
             role: 'bot',
             type: 'remedy',
-            content: finalContent,
-            createdAt: Timestamp.now(),
+            content: diagnosisResult, // Store the entire structured object
+            createdAt: serverTimestamp(),
         });
-        return { success: true };
-    } catch (error) {
-        console.error('Error in text query flow:', error);
-        const errorMessage = error instanceof Error ? error.message : 'Failed to process your query.';
+        
+        // 4. Asynchronous logging and escalation
+        const logAndEscalate = async () => {
+            const processing_time_ms = Date.now() - startTime;
+            const logEntry = {
+                diagnosis_id,
+                user_id: input.userId,
+                timestamp: serverTimestamp(),
+                language_pref: input.language_pref,
+                request: {
+                    crop: input.crop,
+                    symptoms_text: input.symptoms_text,
+                },
+                response: {
+                    ...diagnosisResult,
+                    top_label: diagnosisResult.top_label.en, // Log english version for consistency
+                },
+                model_version: diagnosisResult.model_version,
+                processing_time_ms,
+                confidence: diagnosisResult.confidence,
+            };
+
+            // Log to diagnosis_logs
+            await setDoc(doc(firestore, 'diagnosis_logs', diagnosis_id), logEntry);
+            
+            // Handle Escalation
+            if (diagnosisResult.escalate) {
+                const escalationTicket = {
+                    ticket_id: diagnosis_id,
+                    user_id: input.userId,
+                    status: 'open',
+                    created_at: serverTimestamp(),
+                    diagnosis_log_ref: doc(firestore, 'diagnosis_logs', diagnosis_id),
+                };
+                await setDoc(doc(firestore, 'escalations', diagnosis_id), escalationTicket);
+                // In a real scenario, an FCM push notification would be triggered here.
+            }
+            
+            // Handle labeling queue for active learning
+            if (diagnosisResult.confidence < 0.65) {
+                 await addDoc(collection(firestore, 'label_queue'), {
+                    diagnosis_id,
+                    source_image_uri: input.image_uri,
+                    predicted_label: diagnosisResult.top_label.en,
+                    confidence: diagnosisResult.confidence,
+                    added_at: serverTimestamp(),
+                 });
+            }
+        };
+        
+        // Don't wait for logging to complete to return response to user
+        logAndEscalate();
+
+        return { success: true, data: diagnosisResult };
+
+    } catch (error: any) {
+        console.error('Error in diagnoseAction:', error);
+        const errorMessage = error.message || 'Failed to process your request.';
+        
+        // Log error to chat
         await addDoc(collection(firestore, `chatSessions/${input.sessionId}/messages`), {
             role: 'bot',
             type: 'text',
-            content: errorMessage,
-            createdAt: Timestamp.now(),
+            content: `Sorry, an error occurred: ${errorMessage}`,
+            createdAt: serverTimestamp(),
         });
+        
+        // Log to diagnosis_logs for analysis
+        const logError = {
+            diagnosis_id,
+            user_id: input.userId,
+            timestamp: serverTimestamp(),
+            request: { crop: input.crop, symptoms_text: input.symptoms_text },
+            error: errorMessage,
+            processing_time_ms: Date.now() - startTime,
+        };
+        await setDoc(doc(firestore, 'diagnosis_logs', diagnosis_id), logError);
+
         return { success: false, error: errorMessage };
     }
 }
+
 
 export async function translateTextAction(input: TranslateTextInput) {
     try {
@@ -189,50 +197,6 @@ export async function getCropAdvisoryAction(input: CropAdvisoryInput) {
     } catch (error: any) {
         console.error('Error getting crop advisory:', error);
         return { success: false, error: error.message || 'Failed to get crop advisory.' };
-    }
-}
-
-export async function diagnoseImageAction(input: DiagnoseImageInput) {
-    try {
-         await addDoc(collection(firestore, `chatSessions/${input.sessionId}/messages`), {
-            role: 'user',
-            type: 'image',
-            content: input.photoDataUri,
-            createdAt: Timestamp.now(),
-        });
-        const diagnosisResult = await diagnoseImage(input);
-        const remediesResult = await generateRemedies({
-            diseaseName: diagnosisResult.disease,
-            symptoms: diagnosisResult.symptoms,
-            userLocation: 'Bengaluru, India',
-        });
-         const fullRemedyData = {
-            diseaseName: diagnosisResult.disease,
-            confidence: diagnosisResult.confidence,
-            remedies: remediesResult.remedies,
-            prevention: remediesResult.prevention,
-            fertilizerRecommendation: remediesResult.fertilizerRecommendation,
-            pesticideRecommendation: remediesResult.vendorInfo,
-            vendorInfo: remediesResult.vendorInfo
-        };
-        const finalContent = await translateRemedyObject(fullRemedyData, input.languageCode);
-        await addDoc(collection(firestore, `chatSessions/${input.sessionId}/messages`), {
-            role: 'bot',
-            type: 'remedy',
-            content: finalContent,
-            createdAt: Timestamp.now(),
-        });
-        return { success: true };
-    } catch (error) {
-        console.error('Error in image diagnosis flow:', error);
-        const errorMessage = error instanceof Error ? error.message : 'Failed to process your image.';
-         await addDoc(collection(firestore, `chatSessions/${input.sessionId}/messages`), {
-            role: 'bot',
-            type: 'text',
-            content: errorMessage,
-            createdAt: Timestamp.now(),
-        });
-        return { success: false, error: errorMessage };
     }
 }
 

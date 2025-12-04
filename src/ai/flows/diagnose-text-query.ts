@@ -3,10 +3,7 @@
 
 /**
  * @fileOverview This file defines a Genkit flow for diagnosing plant issues from a text query.
- *
- * - diagnoseTextQuery - A function that handles the plant diagnosis process from text.
- * - DiagnoseTextQueryInput - The input type for the diagnoseTextQuery function.
- * - DiagnoseTextQueryOutput - The return type for the diagnoseTextQuery function.
+ * @deprecated This flow is deprecated in favor of the new 'v1/diagnose' flow.
  */
 
 import {ai} from '@/ai/genkit';

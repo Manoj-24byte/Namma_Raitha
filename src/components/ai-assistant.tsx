@@ -1,14 +1,13 @@
 
-
 'use client';
 
 import { useState, type ChangeEvent, type FormEvent, useEffect, useRef, useCallback, useMemo } from 'react';
-import { UploadCloud, Mic, Loader2, Waves, Send, Leaf, MessageSquare, Plus, Trash2, PanelLeft, PanelLeftClose } from 'lucide-react';
+import { UploadCloud, Mic, Loader2, Waves, Send, Leaf, MessageSquare, Plus, Trash2, PanelLeft, PanelLeftClose, AlertTriangle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
-import { getTextQueryAction, diagnoseImageAction, getChatSessionsAction, createNewChatAction, deleteChatAction } from '@/app/actions';
-import { RemedyDisplay, type RemedyDisplayProps } from '@/components/remedy-display';
+import { diagnoseAction, createNewChatAction, deleteChatAction, getChatSessionsAction } from '@/app/actions';
+import { RemedyDisplay } from '@/components/remedy-display';
 import { Textarea } from './ui/textarea';
 import { ScrollArea } from './ui/scroll-area';
 import { useLanguage } from '@/context/language-context';
@@ -22,6 +21,7 @@ import { firestore } from '@/lib/firebase';
 import { errorEmitter } from '@/lib/error-emitter';
 import { FirestorePermissionError } from '@/lib/errors';
 import { Card } from './ui/card';
+import type { DiagnoseOutput } from '@/ai/flows/v1/diagnose';
 
 export function AIAssistant() {
   const [isLoading, setIsLoading] = useState(false);
@@ -86,7 +86,7 @@ export function AIAssistant() {
         setMessages([]);
         setActiveSessionId(null);
     }
-  }, [user]);
+  }, [user, fetchSessions]);
 
   // Real-time listener for messages
   useEffect(() => {
@@ -103,17 +103,18 @@ export function AIAssistant() {
         (snapshot) => {
             const newMessages = snapshot.docs.map(doc => ({
                 ...doc.data(),
+                id: doc.id,
                 createdAt: doc.data().createdAt?.toDate()
             } as ChatMessage));
             setMessages(newMessages);
             setIsMessagesLoading(false);
         },
         async (error) => {
-            console.error("Snapshot listener error:", error); // Keep original console log for general debugging
+            console.error("Snapshot listener error:", error);
              if (error.code === 'permission-denied') {
                 const permissionError = new FirestorePermissionError({
                     path: messagesCollectionRef.path,
-                    operation: 'list', // Listening to a collection is a 'list' operation
+                    operation: 'list',
                 });
                 errorEmitter.emit('permission-error', permissionError);
             } else {
@@ -133,27 +134,26 @@ export function AIAssistant() {
     }
   }, [messages, isLoading]);
 
-  const handleTextQuerySubmit = async (query: string) => {
-    if (!query.trim() || !activeSessionId || !user) return;
+  const handleDiagnose = async (params: { text?: string; imageUri?: string }) => {
+    if (!activeSessionId || !user) return;
     
     setIsLoading(true);
-    setTextQuery('');
+    if (params.text) setTextQuery('');
     
     try {
-      const diagnosisResponse = await getTextQueryAction({ 
-          query, 
-          userLocation: 'Bengaluru, India', 
-          sessionId: activeSessionId, 
+      const response = await diagnoseAction({ 
           userId: user.id,
-          languageCode: language,
+          crop: 'tomato', // Placeholder, should be dynamic in a real app
+          symptoms_text: params.text,
+          image_uri: params.imageUri,
+          language_pref: language as 'en' | 'kn',
+          sessionId: activeSessionId,
         });
       
-      if (!diagnosisResponse.success) {
-        toast({ variant: 'destructive', title: T.error, description: diagnosisResponse.error });
+      if (!response.success) {
+        toast({ variant: 'destructive', title: T.error, description: response.error });
       }
       
-      await fetchSessions(); // Refetch to get updated session title and order
-
     } catch (e) {
       console.error(e);
       toast({ variant: 'destructive', title: T.unexpectedError });
@@ -161,6 +161,7 @@ export function AIAssistant() {
       setIsLoading(false);
     }
   };
+
 
   useEffect(() => {
     if (typeof window !== 'undefined' && ('SpeechRecognition' in window || 'webkitSpeechRecognition' in window)) {
@@ -173,7 +174,7 @@ export function AIAssistant() {
         recognition.onresult = (event: any) => {
           const transcript = event.results[0][0].transcript;
           setTextQuery(transcript);
-          setTimeout(() => handleTextQuerySubmit(transcript), 0);
+          handleDiagnose({ text: transcript });
         };
 
         recognition.onerror = (event: any) => {
@@ -189,7 +190,7 @@ export function AIAssistant() {
         recognitionRef.current = recognition;
       }
     }
-  }, [language, T, handleTextQuerySubmit, toast]);
+  }, [language, T, toast]);
   
   const handleVoiceQuery = useCallback(() => {
     if (recognitionRef.current) {
@@ -208,53 +209,26 @@ export function AIAssistant() {
     }
   }, [isListening, toast, T]);
 
-  const handleTextFormSubmit = async (event: FormEvent) => {
+  const handleTextFormSubmit = (event: FormEvent) => {
     event.preventDefault();
     if (!textQuery.trim()) return;
-    await handleTextQuerySubmit(textQuery);
+    handleDiagnose({ text: textQuery });
   };
 
-  const handleDiagnose = async (photoDataUri: string) => {
-    if (!activeSessionId || !user) return;
-
-    setIsLoading(true);
-
-    try {
-      const imageDiagnosisResponse = await diagnoseImageAction({
-          photoDataUri, 
-          sessionId: activeSessionId, 
-          userId: user.id,
-          languageCode: language,
-        });
-      
-      if (!imageDiagnosisResponse.success) {
-        toast({ variant: 'destructive', title: T.error, description: imageDiagnosisResponse.error });
-      }
-      
-      await fetchSessions(); // Refetch to get updated session title and order
-
-    } catch (e) {
-        console.error(e);
-        toast({ variant: 'destructive', title: T.unexpectedError });
-    } finally {
-        setIsLoading(false);
-    }
-  };
-
-  const handleFileChange = useCallback(async (event: ChangeEvent<HTMLInputElement>) => {
+  const handleFileChange = (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (file) {
       const reader = new FileReader();
-      reader.onloadend = async () => {
+      reader.onloadend = () => {
         const dataUri = reader.result as string;
-        await handleDiagnose(dataUri);
+        handleDiagnose({ imageUri: dataUri });
       };
       reader.readAsDataURL(file);
     }
      if (fileInputRef.current) {
       fileInputRef.current.value = '';
     }
-  }, [handleDiagnose]);
+  };
 
   const handleDeleteSession = async () => {
     if (!sessionToDelete) return;
@@ -390,19 +364,18 @@ export function AIAssistant() {
                                 </div>
                             ) : (
                                 messages.map((msg, index) => (
-                                    <div key={index} className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
-                                        {msg.type === 'remedy' ? (
+                                    <div key={msg.id || index} className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
+                                        {msg.type === 'remedy' && typeof msg.content === 'object' ? (
                                             <div className="w-full">
-                                                <RemedyDisplay {...(msg.content as RemedyDisplayProps)} />
+                                                <RemedyDisplay {...(msg.content as DiagnoseOutput)} />
+                                            </div>
+                                        ) : msg.type === 'image' && typeof msg.content === 'string' ? (
+                                            <div className={`rounded-lg p-2 max-w-[90%] bg-primary text-primary-foreground`}>
+                                                 <Image src={msg.content} alt="User upload" width={200} height={200} className="rounded-md" />
                                             </div>
                                         ) : (
                                             <div className={`rounded-lg px-4 py-2 max-w-[90%] break-words ${msg.role === 'user' ? 'bg-primary text-primary-foreground' : 'bg-muted'}`}>
-                                                {msg.type === 'image' && typeof msg.content === 'string' && (
-                                                    <div className="mb-2">
-                                                        <Image src={msg.content} alt="User upload" width={200} height={200} className="rounded-md" />
-                                                    </div>
-                                                )}
-                                                {msg.type === 'text' && typeof msg.content === 'string' && msg.content}
+                                               {typeof msg.content === 'string' && msg.content}
                                             </div>
                                         )}
                                     </div>
