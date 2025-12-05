@@ -2,7 +2,7 @@
 'use server';
 
 import { generateText } from 'ai';
-import { google } from '@ai-sdk/google';
+import { createGoogleGenerativeAI } from '@ai-sdk/google';
 import { fetchGuidelines, type Guideline } from '@/lib/guidelines-db';
 import { createContract, type Contract, updateContractStatus, addFarmerUpdate, FarmerUpdate, addCompanyGuideline, CompanyGuideline, deleteContract, acceptContract, getContract } from '@/lib/contracts-db';
 import { fetchAllUsers, type User, updateUserInDb, deleteUserFromDb, findUserById, type Seller, fetchAllSellers } from '@/lib/users-db';
@@ -19,6 +19,9 @@ import type { CartItem } from '@/components/cart-sheet';
 import { v4 as uuidv4 } from 'uuid';
 import { DiagnoseInput, DiagnoseOutput, TranslateTextInput, TranslateTextOutput, GetWeatherInfoInput, GetWeatherInfoOutput, CropAdvisoryInput, CropAdvisoryOutput } from '@/lib/types';
 
+const google = createGoogleGenerativeAI({
+  apiKey: "AIzaSyBgjuppGc7VK-NM4z9l6-0Jice3XTNgQZ0",
+});
 
 // #region Serialize Timestamps
 function serializeTimestamps(obj: any): any {
