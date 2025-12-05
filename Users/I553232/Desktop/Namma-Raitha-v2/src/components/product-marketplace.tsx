@@ -80,8 +80,8 @@ export function ProductMarketplace({ category }: ProductMarketplaceProps) {
             productRes.data.map(async (product) => {
                 let seller = sellersCache.get(product.sellerId);
                 if (!seller) {
-                    // Try fetching from 'sellers' collection first, then 'users' as a fallback
-                    const sellerDoc = await findUserById(product.sellerId, 'sellers') || await findUserById(product.sellerId, 'users');
+                    // Use the robust findUserById function that checks all user collections
+                    const sellerDoc = await findUserById(product.sellerId);
                     if (sellerDoc) {
                         sellersCache.set(product.sellerId, sellerDoc);
                         seller = sellerDoc;
@@ -102,7 +102,7 @@ export function ProductMarketplace({ category }: ProductMarketplaceProps) {
     setRefetchProducts(() => fetchProductsAndSellers);
 
     // Cleanup on unmount
-    return () => setRefetchProducts(() => {});
+    return () => setRefetchProducts(() => () => {});
   }, [fetchProductsAndSellers, setRefetchProducts]);
 
 
@@ -133,7 +133,8 @@ export function ProductMarketplace({ category }: ProductMarketplaceProps) {
     if (clickedProduct.ratings && clickedProduct.ratings.length > 0) {
         Promise.all(clickedProduct.ratings.map(async (rating) => {
             try {
-                const userDoc = await findUserById(rating.userId, 'users') || await findUserById(rating.userId, 'sellers');
+                // Use the robust findUserById function here too
+                const userDoc = await findUserById(rating.userId);
                 const reviewerName = userDoc?.name || userDoc?.businessName || 'Anonymous';
                 const reviewerAvatar = userDoc?.avatarUrl;
                 return { ...rating, reviewerName, reviewerAvatar };
@@ -172,6 +173,7 @@ export function ProductMarketplace({ category }: ProductMarketplaceProps) {
       price: product.cost,
       image: product.photoUrls[0],
       sellerId: product.sellerId,
+      // More robust name retrieval
       sellerName: product.seller.businessName || product.seller.name || 'Unknown Seller'
     });
      toast({
@@ -365,4 +367,3 @@ export function ProductMarketplace({ category }: ProductMarketplaceProps) {
   );
 }
 
-    
