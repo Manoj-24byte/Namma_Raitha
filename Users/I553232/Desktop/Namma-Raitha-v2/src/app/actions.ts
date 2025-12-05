@@ -57,13 +57,9 @@ export async function diagnose(input: DiagnoseInput): Promise<DiagnoseOutput> {
           diagnosis: "Hello! How can I help you with your crops today? You can describe the symptoms or upload a photo."
       };
   }
-
-  // If we have an image, we use the vision model, otherwise text.
-  const model = google('gemini-1.5-flash-latest', {
-    apiKey: "AIzaSyB3YZTlDPMprY0kpG-HrGJw09GdN6qHCko"
-  });
+  const model = google('gemini-1.5-flash-latest');
   
-  const prompt = `You are an expert agronomist. A farmer has a question about their crops.
+  const textPrompt = `You are an expert agronomist. A farmer has a question about their crops.
 Analyze the user's input and provide a helpful diagnosis and recommendations.
 If the input is an image, describe what you see.
 Keep the response concise and easy to understand.
@@ -71,12 +67,11 @@ Keep the response concise and easy to understand.
 User's input: ${input.symptoms_text || '(No text provided, see image)'}
 `;
 
-  // The Vercel AI SDK can handle the image URI directly in the prompt.
   const { text } = await generateText({
     model,
-    prompt: input.image_uri 
-        ? [ { type: 'text', text: prompt }, { type: 'image', image: input.image_uri } ] 
-        : prompt,
+    prompt: textPrompt,
+    // The `Vercel AI SDK` `generateText` function expects the images to be in a separate `images` property, not mixed in the prompt array.
+    images: input.image_uri ? [input.image_uri] : undefined,
   });
 
   if (input.language_pref !== 'en') {
@@ -92,7 +87,7 @@ User's input: ${input.symptoms_text || '(No text provided, see image)'}
 
 export async function translateText(input: TranslateTextInput): Promise<TranslateTextOutput> {
     const { text: translatedText } = await generateText({
-        model: google('gemini-1.5-flash-latest', { apiKey: "AIzaSyB3YZTlDPMprY0kpG-HrGJw09GdN6qHCko" }),
+        model: google('gemini-1.5-flash-latest'),
         prompt: `Translate the following text to the language with code '${input.targetLanguage}'. Text: ${input.text}`
     });
     return { translatedText };
