@@ -16,9 +16,8 @@ import { createNotification, getNotificationsForUser, markNotificationsAsRead, t
 import { getVendorProducts, addVendorProduct, updateVendorProduct, deleteVendorProduct, type VendorProduct, getProductsByCategory } from '@/lib/vendor-inventory-db';
 import { createOrder, getUserOrders, type Order, getSellerOrders, cancelOrder, updateOrderStatus, type OrderStatus } from '@/lib/orders-db';
 import type { CartItem } from '@/components/cart-sheet';
-import { nanoid } from 'nanoid';
+import { v4 as uuidv4 } from 'uuid';
 import { DiagnoseInput, DiagnoseOutput, TranslateTextInput, TranslateTextOutput, GetWeatherInfoInput, GetWeatherInfoOutput, CropAdvisoryInput, CropAdvisoryOutput } from '@/lib/types';
-
 
 // #region Serialize Timestamps
 function serializeTimestamps(obj: any): any {
@@ -60,8 +59,8 @@ export async function diagnose(input: DiagnoseInput): Promise<DiagnoseOutput> {
   }
 
   // If we have an image, we use the vision model, otherwise text.
-  const model = google('gemini-1.5-flash-latest', { 
-    apiKey: "AIzaSyBgjuppGc7VK-NM4z9l6-0Jice3XTNgQZ0" 
+  const model = google('gemini-1.5-flash-latest', {
+    apiKey: "AIzaSyBgjuppGc7VK-NM4z9l6-0Jice3XTNgQZ0"
   });
   
   const prompt = `You are an expert agronomist. A farmer has a question about their crops.
@@ -93,9 +92,7 @@ User's input: ${input.symptoms_text || '(No text provided, see image)'}
 
 export async function translateText(input: TranslateTextInput): Promise<TranslateTextOutput> {
     const { text: translatedText } = await generateText({
-        model: google('gemini-1.5-flash-latest', { 
-          apiKey: "AIzaSyBgjuppGc7VK-NM4z9l6-0Jice3XTNgQZ0" 
-        }),
+        model: google('gemini-1.5-flash-latest', { apiKey: "AIzaSyBgjuppGc7VK-NM4z9l6-0Jice3XTNgQZ0" }),
         prompt: `Translate the following text to the language with code '${input.targetLanguage}'. Text: ${input.text}`
     });
     return { translatedText };
