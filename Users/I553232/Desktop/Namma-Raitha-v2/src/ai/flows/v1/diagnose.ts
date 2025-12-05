@@ -54,18 +54,25 @@ const diagnoseFlow = ai.defineFlow(
   },
   async (input: DiagnoseInput) => {
     let diagnosisResult: DiagnoseImageOutput | DiagnoseTextQueryOutput;
+    let identifiedCrop: string;
 
     // Step 1: Get initial diagnosis from either image or text
     if (input.image_uri) {
       diagnosisResult = await diagnoseImage(input);
+      // For image-based diagnosis, we assume the AI can identify the crop, 
+      // but for this implementation, we will pass a generic placeholder.
+      // A more advanced version could extract the crop from the diagnosis result.
+      identifiedCrop = (diagnosisResult as any).crop || 'the plant';
     } else {
-      diagnosisResult = await diagnoseTextQuery(input);
+      const textDiagnosisResult = await diagnoseTextQuery(input);
+      diagnosisResult = textDiagnosisResult;
+      identifiedCrop = textDiagnosisResult.crop || 'the plant';
     }
 
-    // Step 2: Generate remedies based on the diagnosis
+    // Step 2: Generate remedies based on the diagnosis and identified crop
     const remediesInput: GenerateRemediesInput = {
       disease: diagnosisResult.diagnosis,
-      crop: input.crop,
+      crop: identifiedCrop,
     };
     const remediesResult = await generateRemedies(remediesInput);
 
@@ -138,3 +145,6 @@ ai.defineFlow(
   },
   async (input) => translateText(input)
 );
+
+
+    
