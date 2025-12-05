@@ -334,19 +334,6 @@ export function MarketplaceClient() {
       setSelectedImageTimestamp(listing.captureTimestamp || null);
       setIsImageViewerOpen(true);
   }
-  
-  const handleAddToCart = (listing: Listing) => {
-    addToCart({
-      id: listing.listingId,
-      name: listing.productName,
-      price: parseFloat(listing.unitPrice.replace(/[^0-9.-]+/g,"")), // Extract number from price string
-      image: listing.imageURL,
-    });
-    toast({
-        title: getUiText().addedToCart,
-        description: getUiText().addedToCartDesc(listing.productName),
-    });
-  }
 
   const renderListingCard = (listing: Listing) => (
       <Card key={listing.listingId} className="flex flex-col overflow-hidden">
@@ -393,13 +380,9 @@ export function MarketplaceClient() {
             <div className="flex gap-2 mt-auto pt-4">
                {user?.id !== listing.sellerId ? (
                  <>
-                    <Button variant="outline" className="flex-1" onClick={() => handleContactSellerClick(listing)}>
+                    <Button variant="outline" className="w-full" onClick={() => handleContactSellerClick(listing)}>
                         <Phone className="mr-2 h-4 w-4" />
                         {T.contactSeller}
-                    </Button>
-                    <Button className="flex-1" onClick={() => handleAddToCart(listing)}>
-                        <ShoppingCart className="mr-2 h-4 w-4" />
-                        {getUiText().addToCart}
                     </Button>
                  </>
                ) : (
