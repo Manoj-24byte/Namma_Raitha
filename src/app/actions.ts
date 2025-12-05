@@ -60,9 +60,9 @@ export async function diagnose(input: DiagnoseInput): Promise<DiagnoseOutput> {
   }
 
   // If we have an image, we use the vision model, otherwise text.
-  const model = input.image_uri 
-    ? google('gemini-1.5-flash-latest') 
-    : google('gemini-1.5-flash-latest');
+  const model = google('gemini-1.5-flash-latest', { 
+    apiKey: "AIzaSyBgjuppGc7VK-NM4z9l6-0Jice3XTNgQZ0" 
+  });
   
   const prompt = `You are an expert agronomist. A farmer has a question about their crops.
 Analyze the user's input and provide a helpful diagnosis and recommendations.
@@ -93,7 +93,9 @@ User's input: ${input.symptoms_text || '(No text provided, see image)'}
 
 export async function translateText(input: TranslateTextInput): Promise<TranslateTextOutput> {
     const { text: translatedText } = await generateText({
-        model: google('gemini-1.5-flash-latest'),
+        model: google('gemini-1.5-flash-latest', { 
+          apiKey: "AIzaSyBgjuppGc7VK-NM4z9l6-0Jice3XTNgQZ0" 
+        }),
         prompt: `Translate the following text to the language with code '${input.targetLanguage}'. Text: ${input.text}`
     });
     return { translatedText };
@@ -789,5 +791,3 @@ export async function addProductRatingAction(params: {
         return { success: false, error: error.message || "Failed to add ratings." };
     }
 }
-
-    
