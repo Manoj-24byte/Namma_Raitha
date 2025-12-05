@@ -1,4 +1,5 @@
 
+
 import { collection, addDoc, getDocs, query, serverTimestamp, where, getDoc, doc, updateDoc, Timestamp } from 'firebase/firestore';
 import { firestore } from './firebase';
 
@@ -34,7 +35,17 @@ export const createOrder = async (orderData: { userId: string, items: OrderItem[
     const sellerIds = Array.from(new Set(orderData.items.map(item => item.sellerId)));
 
     const newOrderData = {
-        ...orderData,
+        userId: orderData.userId,
+        totalAmount: orderData.totalAmount,
+        items: orderData.items.map(item => ({
+            id: item.id,
+            name: item.name,
+            price: item.price,
+            image: item.image,
+            quantity: item.quantity,
+            sellerId: item.sellerId,
+            sellerName: item.sellerName, // Ensure sellerName is explicitly included
+        })),
         sellerIds, // This field is crucial for the seller query.
         createdAt: serverTimestamp(),
         status: 'Order Placed' as OrderStatus,
