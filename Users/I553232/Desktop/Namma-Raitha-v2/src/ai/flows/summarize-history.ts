@@ -14,7 +14,7 @@ import {z} from 'zod';
 const summarizeHistoryPrompt = ai.definePrompt(
   {
     name: 'summarizeHistoryPrompt',
-    input: {schema: z.any()}, // Using any for simplicity with complex history objects
+    input: {schema: z.object({history: z.string()})},
     output: {schema: z.object({title: z.string()})},
     prompt: `Based on the following conversation history, create a short, concise title of no more than 5 words.
 
@@ -24,7 +24,7 @@ const summarizeHistoryPrompt = ai.definePrompt(
 
 // Main exported function
 export async function summarizeHistory(
-  history: Array<{role: 'user' | 'model'; content: Array<{text: string}>}>
+  history: Array<{ role: 'user' | 'model'; content: Array<{ text: string }> }>
 ): Promise<string> {
   const historyText = history.map((h) => `${h.role}: ${h.content[0].text}`).join('\n');
   const {output} = await summarizeHistoryPrompt({history: historyText});

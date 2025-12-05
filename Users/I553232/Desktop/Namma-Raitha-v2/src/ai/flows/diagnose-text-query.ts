@@ -51,7 +51,7 @@ export async function diagnoseTextQuery(
   const diagnoseTextPrompt = ai.definePrompt(
     {
       name: 'diagnoseTextPrompt',
-      input: {schema: z.string()},
+      input: {schema: z.object({query: z.string()})},
       output: {schema: DiagnoseTextQueryOutputSchema},
       prompt: `You are an expert agronomist. Your task is to diagnose a plant issue from a text query.
 First, identify the crop. Then, identify the most likely disease or deficiency based on the symptoms described.

@@ -455,5 +455,3 @@ export function AIAssistant() {
     </div>
   );
 }
-
-    

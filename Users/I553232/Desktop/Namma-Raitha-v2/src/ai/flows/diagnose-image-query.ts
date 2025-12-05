@@ -49,7 +49,7 @@ export async function diagnoseImage(
   const diagnoseImagePrompt = ai.definePrompt(
     {
       name: 'diagnoseImagePrompt',
-      input: {schema: z.string()},
+      input: {schema: z.object({image_uri: z.string(), text: z.string()})},
       output: {schema: DiagnoseImageOutputSchema},
       prompt: `You are an expert agronomist. Your task is to diagnose a plant issue based on the provided image and text description.
 Your knowledge should be based on the PlantVillage dataset.

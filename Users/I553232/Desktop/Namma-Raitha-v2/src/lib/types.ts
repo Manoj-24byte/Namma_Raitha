@@ -109,5 +109,3 @@ export interface VendorProduct {
   expiryDate?: string;
   manualUrl?: string;
 }
-
-    
