@@ -48,68 +48,54 @@ function serializeTimestamps(obj: any): any {
 
 // #region Main AI Actions
 
-// Main diagnosis flow - REPLACED WITH STATIC DATA to remove API key error.
+// Main diagnosis flow - SIMPLIFIED to be dynamic
 export async function diagnose(input: DiagnoseInput): Promise<DiagnoseOutput> {
   const greetingRegex = /^(hi|hello|hey|yo|sup|h[ae]y|h[ea]llo|h[ie]y there|namaste|namaskara|salaam)$/i;
-  const inputText = (input.symptoms_text || '').toLowerCase();
 
-  if (inputText && greetingRegex.test(inputText.trim())) {
-    return {
-      diagnosis: "Hello! How can I help you with your crops today? You can describe the symptoms or upload a photo."
-    };
+  if (input.symptoms_text && greetingRegex.test(input.symptoms_text.trim())) {
+      return {
+          diagnosis: "Hello! How can I help you with your crops today? You can describe the symptoms or upload a photo."
+      };
   }
 
-  let staticDiagnosis = `This is a general sample diagnosis based on your input: "${input.symptoms_text || 'Image received'}".
-
-1. **Check for Pests:** Inspect the leaves (top and bottom) and stems for common pests.
-2. **Ensure Proper Watering:** Make sure the soil is moist but not waterlogged.
-3. **Check Soil Nutrients:** Consider using a balanced NPK fertilizer if you haven't recently.
-
-For a more accurate diagnosis, please consult a local agricultural expert.`;
+  // If we have an image, we use the vision model, otherwise text.
+  const model = google('gemini-1.5-flash-latest', {
+    apiKey: "AIzaSyB3YZTlDPMprY0kpG-HrGJw09GdN6qHCko"
+  });
   
-  if (inputText.includes('coconut')) {
-    staticDiagnosis = `Thank you for your query about **Coconut**. Based on the provided information, here are some recommendations:
+  const prompt = `You are an expert agronomist. A farmer has a question about their crops.
+Analyze the user's input and provide a helpful diagnosis and recommendations.
+If the input is an image, describe what you see.
+Keep the response concise and easy to understand.
 
-1.  **Check for Rhinoceros Beetle:** Look for burrowing holes in the crown. This is a common pest.
-2.  **Monitor for Leaf Spot:** Check for grey or brown spots on the leaves, which could indicate a fungal infection.
-3.  **Ensure Proper Drainage:** Coconuts are sensitive to waterlogging. Ensure the soil drains well.`;
-  } else if (inputText.includes('tomato')) {
-    staticDiagnosis = `Thank you for your query about **Tomato**. Based on the provided information, here are some general recommendations:
+User's input: ${input.symptoms_text || '(No text provided, see image)'}
+`;
 
-1.  **Check for Pests:** Inspect the leaves (top and bottom) and stems for common pests like aphids or whiteflies.
-2.  **Ensure Proper Watering:** Make sure the soil is moist but not waterlogged. Over-watering or under-watering can cause similar symptoms.
-3.  **Check Soil Nutrients:** Consider using a balanced NPK fertilizer if you haven't recently.`;
-  } else if (inputText.includes('pepper')) {
-    staticDiagnosis = `Thank you for your query about **Pepper**. Based on the provided information, here are some general recommendations:
-
-1.  **Look for Anthracnose:** Check for circular, water-soaked spots on fruits, which can turn black.
-2.  **Monitor for Aphids:** These small insects can cluster on new growth and the undersides of leaves.
-3.  **Check Calcium Levels:** Blossom-end rot (dark, sunken spots on the bottom of the fruit) is common and often related to a calcium deficiency.`;
-  } else if (inputText.includes('potato')) {
-    staticDiagnosis = `Thank you for your query about **Potato**. Based on the provided information, here are some general recommendations:
-
-1.  **Check for Late Blight:** Look for dark, water-soaked lesions on leaves and stems, a serious fungal disease.
-2.  **Inspect for Potato Beetles:** Check for yellow and black striped beetles and their orange larvae, which can defoliate plants quickly.
-3.  **Ensure Proper Hilling:** Keep the developing tubers covered with soil to prevent them from turning green and becoming toxic.`;
-  }
+  // The Vercel AI SDK can handle the image URI directly in the prompt.
+  const { text } = await generateText({
+    model,
+    prompt: input.image_uri 
+        ? [ { type: 'text', text: prompt }, { type: 'image', image: input.image_uri } ] 
+        : prompt,
+  });
 
   if (input.language_pref !== 'en') {
-    const translated = await translateText({ text: staticDiagnosis, targetLanguage: input.language_pref });
-    return { diagnosis: translated.translatedText };
+      const translated = await translateText({ text, targetLanguage: input.language_pref });
+      return { diagnosis: translated.translatedText };
   }
 
   return {
-    diagnosis: staticDiagnosis
+    diagnosis: text
   };
 }
 
 
 export async function translateText(input: TranslateTextInput): Promise<TranslateTextOutput> {
-    // This function is now static to prevent API key errors.
-    if (input.targetLanguage === 'en') {
-        return { translatedText: input.text };
-    }
-    return { translatedText: `${input.text} (Could not translate to ${input.targetLanguage})` };
+    const { text: translatedText } = await generateText({
+        model: google('gemini-1.5-flash-latest', { apiKey: "AIzaSyB3YZTlDPMprY0kpG-HrGJw09GdN6qHCko" }),
+        prompt: `Translate the following text to the language with code '${input.targetLanguage}'. Text: ${input.text}`
+    });
+    return { translatedText };
 }
 
 export async function getWeatherInfo(input: GetWeatherInfoInput): Promise<any> {

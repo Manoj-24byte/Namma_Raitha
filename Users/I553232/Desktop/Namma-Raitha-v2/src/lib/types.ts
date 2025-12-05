@@ -4,7 +4,6 @@ import { z } from 'zod';
 // #region Diagnose Types - SIMPLIFIED
 export const DiagnoseInputSchema = z.object({
   user_id: z.string().describe('Firebase Authenticated UID'),
-  // The crop is now determined by the AI from the text.
   symptoms_text: z.string().optional().describe("Farmer's text description of symptoms."),
   image_uri: z.string().optional().describe('Data URI for an uploaded image.'),
   language_pref: z.enum(['en', 'kn']).describe('Preferred language for the output.'),
@@ -94,3 +93,5 @@ export interface VendorProduct {
   expiryDate?: string;
   manualUrl?: string;
 }
+
+    
