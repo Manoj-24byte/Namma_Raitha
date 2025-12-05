@@ -164,7 +164,7 @@ export function AIAssistant() {
         });
       
       if (response.success && response.data) {
-        if ('followup_question' in response.data) {
+        if ('followup_question' in response.data && response.data.followup_question) {
             setFollowUp(response.data.followup_question);
         }
       } else {
