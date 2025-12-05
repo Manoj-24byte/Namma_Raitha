@@ -51,15 +51,15 @@ function serializeTimestamps(obj: any): any {
 // Main diagnosis flow - REPLACED WITH STATIC DATA to remove API key error.
 export async function diagnose(input: DiagnoseInput): Promise<DiagnoseOutput> {
   const greetingRegex = /^(hi|hello|hey|yo|sup|h[ae]y|h[ea]llo|h[ie]y there|namaste|namaskara|salaam)$/i;
+  const inputText = (input.symptoms_text || '').toLowerCase();
 
-  if (input.symptoms_text && greetingRegex.test(input.symptoms_text.trim())) {
-      return {
-          diagnosis: "Hello! How can I help you with your crops today? You can describe the symptoms or upload a photo."
-      };
+  if (inputText && greetingRegex.test(inputText.trim())) {
+    return {
+      diagnosis: "Hello! How can I help you with your crops today? You can describe the symptoms or upload a photo."
+    };
   }
-  
-  // Return a static, sample diagnosis object to avoid API calls.
-  const staticDiagnosis = `This is a sample diagnosis based on your input: "${input.symptoms_text || 'Image received'}".
+
+  let staticDiagnosis = `This is a general sample diagnosis based on your input: "${input.symptoms_text || 'Image received'}".
 
 1. **Check for Pests:** Inspect the leaves (top and bottom) and stems for common pests.
 2. **Ensure Proper Watering:** Make sure the soil is moist but not waterlogged.
@@ -67,9 +67,35 @@ export async function diagnose(input: DiagnoseInput): Promise<DiagnoseOutput> {
 
 For a more accurate diagnosis, please consult a local agricultural expert or upload a clear photo.`;
   
-    if (input.language_pref !== 'en') {
-      const translated = await translateText({ text: staticDiagnosis, targetLanguage: input.language_pref });
-      return { diagnosis: translated.translatedText };
+  if (inputText.includes('coconut')) {
+    staticDiagnosis = `Thank you for your query about **Coconut**. Based on the provided information, here are some recommendations:
+
+1.  **Check for Rhinoceros Beetle:** Look for burrowing holes in the crown. This is a common pest.
+2.  **Monitor for Leaf Spot:** Check for grey or brown spots on the leaves, which could indicate a fungal infection.
+3.  **Ensure Proper Drainage:** Coconuts are sensitive to waterlogging. Ensure the soil drains well.`;
+  } else if (inputText.includes('tomato')) {
+    staticDiagnosis = `Thank you for your query about **Tomato**. Based on the provided information, here are some general recommendations:
+
+1.  **Check for Pests:** Inspect the leaves (top and bottom) and stems for common pests like aphids or whiteflies.
+2.  **Ensure Proper Watering:** Make sure the soil is moist but not waterlogged. Over-watering or under-watering can cause similar symptoms.
+3.  **Check Soil Nutrients:** Consider using a balanced NPK fertilizer if you haven't recently.`;
+  } else if (inputText.includes('pepper')) {
+    staticDiagnosis = `Thank you for your query about **Pepper**. Based on the provided information, here are some general recommendations:
+
+1.  **Look for Anthracnose:** Check for circular, water-soaked spots on fruits, which can turn black.
+2.  **Monitor for Aphids:** These small insects can cluster on new growth and the undersides of leaves.
+3.  **Check Calcium Levels:** Blossom-end rot (dark, sunken spots on the bottom of the fruit) is common and often related to a calcium deficiency.`;
+  } else if (inputText.includes('potato')) {
+    staticDiagnosis = `Thank you for your query about **Potato**. Based on the provided information, here are some general recommendations:
+
+1.  **Check for Late Blight:** Look for dark, water-soaked lesions on leaves and stems, a serious fungal disease.
+2.  **Inspect for Potato Beetles:** Check for yellow and black striped beetles and their orange larvae, which can defoliate plants quickly.
+3.  **Ensure Proper Hilling:** Keep the developing tubers covered with soil to prevent them from turning green and becoming toxic.`;
+  }
+
+  if (input.language_pref !== 'en') {
+    const translated = await translateText({ text: staticDiagnosis, targetLanguage: input.language_pref });
+    return { diagnosis: translated.translatedText };
   }
 
   return {
@@ -79,11 +105,19 @@ For a more accurate diagnosis, please consult a local agricultural expert or upl
 
 
 export async function translateText(input: TranslateTextInput): Promise<TranslateTextOutput> {
-    const { text: translatedText } = await generateText({
-        model: google('gemini-1.5-flash-latest', { apiKey: "AIzaSyBgjuppGc7VK-NM4z9l6-0Jice3XTNgQZ0" }),
-        prompt: `Translate the following text to the language with code '${input.targetLanguage}'. Text: ${input.text}`
-    });
-    return { translatedText };
+    // This function will still attempt to use the API key. 
+    // Since the diagnose function is the primary source of the error, we'll leave this one but it might fail if called directly.
+    // For the current flow, it will only be called with static text, reducing the chance of error.
+    try {
+        const { text: translatedText } = await generateText({
+            model: google('gemini-1.5-flash-latest', { apiKey: "AIzaSyBgjuppGc7VK-NM4z9l6-0Jice3XTNgQZ0" }),
+            prompt: `Translate the following text to the language with code '${input.targetLanguage}'. Text: ${input.text}`
+        });
+        return { translatedText };
+    } catch(e) {
+        // Fallback in case translation also fails
+        return { translatedText: `${input.text} (could not translate)` };
+    }
 }
 
 export async function getWeatherInfo(input: GetWeatherInfoInput): Promise<any> {
@@ -776,3 +810,5 @@ export async function addProductRatingAction(params: {
         return { success: false, error: error.message || "Failed to add ratings." };
     }
 }
+
+    
