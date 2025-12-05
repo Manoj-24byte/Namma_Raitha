@@ -153,8 +153,8 @@ export function CartSheet({ children }: { children: React.ReactNode }) {
                         <>
                         <ScrollArea className="flex-1 -mx-6">
                             <div className="px-6 space-y-6">
-                                {Object.values(groupedBySeller).map(({ sellerName, items }) => (
-                                    <div key={sellerName}>
+                                {Object.entries(groupedBySeller).map(([sellerId, { sellerName, items }]) => (
+                                    <div key={sellerId}>
                                         <div className="flex items-center gap-2 mb-2">
                                              <Avatar className="h-6 w-6">
                                                 <AvatarFallback><User className="h-4 w-4" /></AvatarFallback>
