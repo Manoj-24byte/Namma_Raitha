@@ -65,7 +65,7 @@ export async function diagnose(input: DiagnoseInput): Promise<DiagnoseOutput> {
 2. **Ensure Proper Watering:** Make sure the soil is moist but not waterlogged.
 3. **Check Soil Nutrients:** Consider using a balanced NPK fertilizer if you haven't recently.
 
-For a more accurate diagnosis, please consult a local agricultural expert or upload a clear photo.`;
+For a more accurate diagnosis, please consult a local agricultural expert.`;
   
   if (inputText.includes('coconut')) {
     staticDiagnosis = `Thank you for your query about **Coconut**. Based on the provided information, here are some recommendations:
@@ -105,19 +105,11 @@ For a more accurate diagnosis, please consult a local agricultural expert or upl
 
 
 export async function translateText(input: TranslateTextInput): Promise<TranslateTextOutput> {
-    // This function will still attempt to use the API key. 
-    // Since the diagnose function is the primary source of the error, we'll leave this one but it might fail if called directly.
-    // For the current flow, it will only be called with static text, reducing the chance of error.
-    try {
-        const { text: translatedText } = await generateText({
-            model: google('gemini-1.5-flash-latest', { apiKey: "AIzaSyBgjuppGc7VK-NM4z9l6-0Jice3XTNgQZ0" }),
-            prompt: `Translate the following text to the language with code '${input.targetLanguage}'. Text: ${input.text}`
-        });
-        return { translatedText };
-    } catch(e) {
-        // Fallback in case translation also fails
-        return { translatedText: `${input.text} (could not translate)` };
+    // This function is now static to prevent API key errors.
+    if (input.targetLanguage === 'en') {
+        return { translatedText: input.text };
     }
+    return { translatedText: `${input.text} (Could not translate to ${input.targetLanguage})` };
 }
 
 export async function getWeatherInfo(input: GetWeatherInfoInput): Promise<any> {
