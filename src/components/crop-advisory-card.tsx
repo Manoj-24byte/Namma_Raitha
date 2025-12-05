@@ -1,14 +1,13 @@
-
 'use client';
 
 import { useEffect, useState } from 'react';
 import { useAuth } from '@/context/auth-context';
 import { getCropAdvisoryAction } from '@/app/actions';
-import type { CropAdvisoryOutput } from '@/ai/flows/get-crop-advisory';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from './ui/card';
 import { Skeleton } from './ui/skeleton';
 import { AlertTriangle, Info } from 'lucide-react';
 import { useLanguage } from '@/context/language-context';
+import type { CropAdvisoryOutput } from '@/lib/types';
 
 export function CropAdvisoryCard() {
   const { user } = useAuth();

@@ -9,7 +9,7 @@ import { Separator } from './ui/separator';
 import { useToast } from '@/hooks/use-toast';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { useLanguage } from '@/context/language-context';
-import type { DiagnoseOutput } from '@/ai/actions';
+import type { DiagnoseOutput } from '@/lib/types';
 
 export function RemedyDisplay(props: DiagnoseOutput) {
   const { language, getUiText } = useLanguage();

@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useEffect, useState } from 'react';
@@ -6,10 +5,11 @@ import { format } from 'date-fns';
 import { CardHeader, CardTitle } from './ui/card';
 import { Skeleton } from './ui/skeleton';
 import { getWeatherInfoAction } from '@/app/actions';
-import type { GetWeatherInfoOutput } from '@/ai/flows/get-weather-info';
 import { AlertCircle, Sun, Cloud, CloudRain, Droplets, Wind, Info, CloudSun, Calendar, CloudFog } from 'lucide-react';
 import { ScrollArea, ScrollBar } from './ui/scroll-area';
 import { Separator } from './ui/separator';
+import type { GetWeatherInfoOutput } from '@/lib/types';
+
 
 export const WeatherIcon = ({ condition, className }: { condition: string; className?: string }) => {
     const lowerCaseCondition = condition?.toLowerCase() || '';
