@@ -1,3 +1,4 @@
+
 'use server';
 
 import { generateText } from 'ai';
@@ -15,6 +16,7 @@ import { createNotification, getNotificationsForUser, markNotificationsAsRead, t
 import { getVendorProducts, addVendorProduct, updateVendorProduct, deleteVendorProduct, type VendorProduct, getProductsByCategory } from '@/lib/vendor-inventory-db';
 import { createOrder, getUserOrders, type Order, getSellerOrders, cancelOrder, updateOrderStatus, type OrderStatus } from '@/lib/orders-db';
 import type { CartItem } from '@/components/cart-sheet';
+import { nanoid } from 'nanoid';
 import { DiagnoseInput, DiagnoseOutput, TranslateTextInput, TranslateTextOutput, GetWeatherInfoInput, GetWeatherInfoOutput, CropAdvisoryInput, CropAdvisoryOutput } from '@/lib/types';
 
 
@@ -49,6 +51,14 @@ function serializeTimestamps(obj: any): any {
 
 // Main diagnosis flow - SIMPLIFIED and STATIC
 export async function diagnose(input: DiagnoseInput): Promise<DiagnoseOutput> {
+  const greetingRegex = /^(hi|hello|hey|yo|sup|h[ae]y|h[ea]llo|h[ie]y there|namaste|namaskara|salaam)$/i;
+
+  if (input.symptoms_text && greetingRegex.test(input.symptoms_text.trim())) {
+      return {
+          diagnosis: "Hello! How can I help you with your crops today? You can describe the symptoms or upload a photo."
+      };
+  }
+  
   const staticResponse = `Thank you for your query about ${input.crop}. Based on the provided information, here are some general recommendations:
 
 1.  **Check for Pests:** Inspect the leaves (top and bottom) and stems for common pests like aphids or whiteflies.
@@ -771,3 +781,5 @@ export async function addProductRatingAction(params: {
         return { success: false, error: error.message || "Failed to add ratings." };
     }
 }
+
+    
