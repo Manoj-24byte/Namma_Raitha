@@ -1,5 +1,7 @@
+
 'use server';
 
+import { diagnose, type DiagnoseInput, type DiagnoseOutput } from '@/ai/flows/v1/diagnose';
 import { fetchGuidelines, type Guideline } from '@/lib/guidelines-db';
 import { createContract, type Contract, updateContractStatus, addFarmerUpdate, FarmerUpdate, addCompanyGuideline, CompanyGuideline, deleteContract, acceptContract, getContract } from '@/lib/contracts-db';
 import { fetchAllUsers, type User, updateUserInDb, deleteUserFromDb, findUserById, type Seller, fetchAllSellers } from '@/lib/users-db';
@@ -14,7 +16,11 @@ import { getVendorProducts, addVendorProduct, updateVendorProduct, deleteVendorP
 import { createOrder, getUserOrders, type Order, getSellerOrders, cancelOrder, updateOrderStatus, type OrderStatus } from '@/lib/orders-db';
 import type { CartItem } from '@/components/cart-sheet';
 import { v4 as uuidv4 } from 'uuid';
-import { DiagnoseInput, DiagnoseOutput, TranslateTextInput, TranslateTextOutput, GetWeatherInfoInput, GetWeatherInfoOutput, CropAdvisoryInput, CropAdvisoryOutput } from '@/lib/types';
+import { TranslateTextInput, TranslateTextOutput, GetWeatherInfoInput, GetWeatherInfoOutput, CropAdvisoryInput, CropAdvisoryOutput } from '@/lib/types';
+import {translateText} from '@/ai/flows/translate-text';
+import {getWeatherInfo} from '@/ai/flows/get-weather-info';
+import {getCropAdvisory} from '@/ai/flows/get-crop-advisory';
+import {summarizeHistory} from '@/ai/flows/summarize-history';
 
 
 // #region Serialize Timestamps
@@ -44,76 +50,15 @@ function serializeTimestamps(obj: any): any {
 }
 // #endregion
 
-// #region Main AI Actions - Now Static
-
-// Main diagnosis flow - SIMPLIFIED and STATIC
-export async function diagnose(input: DiagnoseInput): Promise<DiagnoseOutput> {
-  const staticResponse = `Thank you for your query about ${input.crop}. Based on the provided information, here are some general recommendations:
-
-1.  **Check for Pests:** Inspect the leaves (top and bottom) and stems for common pests like aphids or whiteflies.
-2.  **Ensure Proper Watering:** Make sure the soil is moist but not waterlogged. Over-watering or under-watering can cause similar symptoms.
-3.  **Check Soil Nutrients:** Consider using a balanced NPK fertilizer if you haven't recently.
-
-For a more accurate diagnosis, please consult a local agricultural expert.
-`;
-  
-  if (input.language_pref !== 'en') {
-      // In a real scenario with a working AI, we would translate. Here we return a generic message.
-      return {
-          diagnosis: "Thank you for your query. For best results, please consult a local agricultural expert."
-      }
-  }
-
-  return {
-    diagnosis: staticResponse
-  };
-}
-
-
-export async function translateText(input: TranslateTextInput): Promise<TranslateTextOutput> {
-  // Static fallback
-  return { translatedText: input.text };
-}
-
-export async function getWeatherInfo(input: GetWeatherInfoInput): Promise<any> {
-    // This function now uses a static fallback
-    return {
-      city: input.city,
-      current: {
-        temp: '28°C',
-        condition: 'Partly cloudy',
-        humidity: '65%',
-        wind: '10 km/h',
-      },
-      hourlyForecast: [],
-      dailyForecast: [],
-      farmingTip: "Check local advisories for the most accurate information.",
-    };
-}
-
-
-export async function getCropAdvisory(input: CropAdvisoryInput): Promise<CropAdvisoryOutput> {
-    // Static fallback
-    return { isHighRisk: false };
-}
-
-export async function summarizeHistory(input: { history: { role: 'user' | 'model', content: string }[] }): Promise<string> {
-    // Static fallback
-    return "Chat Summary";
-}
-
-// #endregion
-
-
-// #region Diagnose Action (Client-facing) - SIMPLIFIED
 export async function diagnoseAction(input: {
     userId: string;
-    crop: string;
     symptoms_text?: string;
     image_uri?: string;
     language_pref: 'en' | 'kn';
     sessionId: string;
 }): Promise<{ success: boolean; data?: DiagnoseOutput; error?: string }> {
+    const diagnosis_id = uuidv4();
+    const startTime = Date.now();
 
     try {
         // 1. Add user message to chat
@@ -128,10 +73,10 @@ export async function diagnoseAction(input: {
             });
         }
         
-        // 2. Call the simplified diagnosis flow
+        // 2. Call the main diagnosis flow
         const diagnosisResult = await diagnose({
             user_id: input.userId,
-            crop: input.crop,
+            // The crop is now determined by the AI inside the flow
             symptoms_text: input.symptoms_text,
             image_uri: input.image_uri,
             language_pref: input.language_pref,
@@ -142,10 +87,61 @@ export async function diagnoseAction(input: {
             senderId: 'ai-assistant',
             role: 'bot',
             type: 'remedy',
-            content: diagnosisResult, // Store the simplified object
+            content: diagnosisResult, // Store the entire structured object
             createdAt: serverTimestamp(),
         });
         
+        // 4. Asynchronous logging and escalation
+        const logAndEscalate = async () => {
+            const processing_time_ms = Date.now() - startTime;
+            const logEntry = {
+                diagnosis_id,
+                user_id: input.userId,
+                timestamp: serverTimestamp(),
+                language_pref: input.language_pref,
+                request: {
+                    symptoms_text: input.symptoms_text,
+                },
+                response: {
+                    ...diagnosisResult,
+                    top_label: diagnosisResult.top_label.en, // Log english version for consistency
+                },
+                model_version: diagnosisResult.model_version,
+                processing_time_ms,
+                confidence: diagnosisResult.confidence,
+            };
+
+            // Log to diagnosis_logs
+            await setDoc(doc(firestore, 'diagnosis_logs', diagnosis_id), logEntry);
+            
+            // Handle Escalation
+            if (diagnosisResult.escalate) {
+                const escalationTicket = {
+                    ticket_id: diagnosis_id,
+                    user_id: input.userId,
+                    status: 'open',
+                    created_at: serverTimestamp(),
+                    diagnosis_log_ref: doc(firestore, 'diagnosis_logs', diagnosis_id),
+                };
+                await setDoc(doc(firestore, 'escalations', diagnosis_id), escalationTicket);
+                // In a real scenario, an FCM push notification would be triggered here.
+            }
+            
+            // Handle labeling queue for active learning
+            if (diagnosisResult.confidence < 0.65 && input.image_uri) {
+                 await addDoc(collection(firestore, 'label_queue'), {
+                    diagnosis_id,
+                    source_image_uri: input.image_uri,
+                    predicted_label: diagnosisResult.top_label.en,
+                    confidence: diagnosisResult.confidence,
+                    added_at: serverTimestamp(),
+                 });
+            }
+        };
+        
+        // Don't wait for logging to complete to return response to user
+        logAndEscalate();
+
         return { success: true, data: diagnosisResult };
 
     } catch (error: any) {
@@ -168,7 +164,7 @@ export async function diagnoseAction(input: {
         return { success: false, error: errorMessage };
     }
 }
-// #endregion
+
 
 export async function translateTextAction(input: TranslateTextInput): Promise<{ success: boolean; data?: TranslateTextOutput; error?: string }> {
     try {
@@ -503,10 +499,10 @@ export async function deleteListingAction(listingId: string): Promise<{ success:
 }
 
 export async function summarizeHistoryAction(
-  history: { role: 'user' | 'model'; content: string }[]
+  history: Array<{ role: 'user' | 'model'; content: Array<{ text: string }> }>
 ): Promise<{ success: boolean; data?: string; error?: string }> {
   try {
-    const title = await summarizeHistory({history});
+    const title = await summarizeHistory(history);
     return { success: true, data: title };
   } catch (error) {
     console.error('Error summarizing history:', error);
