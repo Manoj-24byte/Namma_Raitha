@@ -13,14 +13,9 @@ if (!apiKey) {
 
 const genAI = new GoogleGenerativeAI(apiKey);
 
-const textModel = genAI.getGenerativeModel({
-  model: 'gemini-pro',
-  apiVersion: 'v1',
-});
-
-const visionModel = genAI.getGenerativeModel({
-  model: 'gemini-pro-vision',
-  apiVersion: 'v1',
+// Use a single, stable model that supports both text and vision.
+const model = genAI.getGenerativeModel({
+  model: 'gemini-1.5-flash',
 });
 
 const generationConfig = {
@@ -65,7 +60,7 @@ export async function runPrompt(prompt: string, schema?: any) {
     });
   }
 
-  const result = await textModel.generateContent({
+  const result = await model.generateContent({
     contents: [{ role: 'user', parts }],
     generationConfig,
     safetySettings,
@@ -104,7 +99,7 @@ export async function runVisionPrompt(
     });
   }
 
-  const result = await visionModel.generateContent({
+  const result = await model.generateContent({
     contents: [{ role: 'user', parts: imageParts }],
     generationConfig,
     safetySettings,
