@@ -75,7 +75,7 @@ export function CartSheet({ children }: { children: React.ReactNode }) {
                 );
             }
             // Ensure sellerName is included when adding a new item
-            return [...prevCart, { ...newItem, quantity: 1, sellerName: newItem.sellerName || 'Unknown Seller' }];
+            return [...prevCart, { ...newItem, quantity: 1 }];
         });
     };
 
