@@ -21,14 +21,14 @@ import { DiagnoseInput, DiagnoseOutput, TranslateTextInput, TranslateTextOutput,
 
 
 // #region Disease Database (Moved from lib/disease-db.ts)
-export type DiseaseInfo = {
+type DiseaseInfo = {
     disease: { en: string, kn: string };
     keywords: { en: string[], kn: string[] };
     severity: { en: string, kn: string };
     actions: DiagnoseOutput['recommended_actions'];
 }
 
-export const diseaseDatabase: { [crop: string]: DiseaseInfo[] } = {
+const diseaseDatabase: { [crop: string]: DiseaseInfo[] } = {
     tomato: [
         {
             disease: { en: "Early Blight", kn: "ಮುಂಚಿನ ರೋಗ" },
@@ -326,7 +326,14 @@ export async function translateText(input: TranslateTextInput): Promise<Translat
 export async function getWeatherInfo(input: GetWeatherInfoInput): Promise<any> {
     const apiKey = process.env.WEATHER_API_KEY || '8a3637651834479998f121402242109';
     if (!apiKey) {
-      throw new Error("WEATHER_API_KEY is not set in the environment.");
+      // Fallback to static data if API key is not available
+      return {
+        city: input.city,
+        current: { temp: '28°C', condition: 'Partly cloudy', humidity: '65%', wind: '10 km/h' },
+        hourlyForecast: [],
+        dailyForecast: [],
+        farmingTip: "Could not fetch live weather. Check local advisories.",
+      };
     }
     const apiUrl = `https://api.weatherapi.com/v1/forecast.json?key=${apiKey}&q=${input.city}&days=5&aqi=no&alerts=no`;
   
@@ -973,6 +980,7 @@ export async function addProductRatingAction(params: {
 // #endregion
     
     
+
 
 
 
