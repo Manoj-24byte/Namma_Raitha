@@ -13,17 +13,20 @@ if (!apiKey) {
 
 const genAI = new GoogleGenerativeAI(apiKey);
 
-// Use a single, stable model that supports both text and vision.
-const model = genAI.getGenerativeModel({
-  model: 'gemini-1.5-flash',
+// Use two stable models: one for text-only, one for vision.
+const textModel = genAI.getGenerativeModel({
+  model: 'gemini-pro',
+});
+const visionModel = genAI.getGenerativeModel({
+  model: 'gemini-pro-vision',
 });
 
+
 const generationConfig = {
-  temperature: 0.9,
+  temperature: 0.7,
   topP: 1,
   topK: 1,
   maxOutputTokens: 2048,
-  responseMimeType: 'application/json',
 };
 
 const safetySettings = [
@@ -45,42 +48,21 @@ const safetySettings = [
   },
 ];
 
-export async function runPrompt(prompt: string, schema?: any) {
-  const parts = [
-    {
-      text: prompt,
-    },
-  ];
-
-  if (schema) {
-    parts.push({
-      text: `\nOutput JSON adhering to this schema:\n${JSON.stringify(
-        schema
-      )}`,
-    });
-  }
-
-  const result = await model.generateContent({
-    contents: [{ role: 'user', parts }],
+// Simplified function for text-only prompts
+export async function runPrompt(prompt: string): Promise<string> {
+  const result = await textModel.generateContent({
+    contents: [{ role: 'user', parts: [{ text: prompt }] }],
     generationConfig,
     safetySettings,
   });
-
-  try {
-    const jsonString = result.response.text();
-    return JSON.parse(jsonString);
-  } catch (e) {
-    console.error('Failed to parse JSON response from AI:', e);
-    // Handle cases where the response is not valid JSON
-    return { text: result.response.text() };
-  }
+  return result.response.text();
 }
 
+// Simplified function for vision prompts
 export async function runVisionPrompt(
   prompt: string,
-  imageUri: string,
-  schema?: any
-) {
+  imageUri: string
+): Promise<string> {
   const imageParts = [
     {
       inlineData: {
@@ -91,25 +73,11 @@ export async function runVisionPrompt(
     { text: prompt },
   ];
 
-  if (schema) {
-    imageParts.push({
-      text: `\nOutput JSON adhering to this schema:\n${JSON.stringify(
-        schema
-      )}`,
-    });
-  }
-
-  const result = await model.generateContent({
+  const result = await visionModel.generateContent({
     contents: [{ role: 'user', parts: imageParts }],
     generationConfig,
     safetySettings,
   });
 
-  try {
-    const jsonString = result.response.text();
-    return JSON.parse(jsonString);
-  } catch (e) {
-    console.error('Failed to parse JSON response from AI vision:', e);
-    return { text: result.response.text() };
-  }
+  return result.response.text();
 }

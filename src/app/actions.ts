@@ -46,95 +46,44 @@ function serializeTimestamps(obj: any): any {
 
 // #region Main AI Actions
 
-// Main diagnosis flow
+// Main diagnosis flow - SIMPLIFIED
 export async function diagnose(input: DiagnoseInput): Promise<DiagnoseOutput> {
-  const diagnosisPromptSchema = {
-    type: 'object',
-    properties: {
-      diagnosis: { type: 'string', description: 'The most likely disease based on input. Reference PlantVillage dataset.' },
-      confidence: { type: 'number', minimum: 0, maximum: 1 },
-      severity: { type: 'string', description: 'e.g., "early", "moderate", "severe"' },
-      safety_risk: { type: 'boolean', description: 'True if the diagnosis implies a significant safety risk (e.g., highly toxic pest).' },
-      actions: {
-        type: 'array',
-        items: {
-          type: 'object',
-          properties: {
-            title: { type: 'string', description: 'Title of the action, e.g., "Apply Fungicide"' },
-            details: { type: 'string', description: 'Details of the action step.' },
-            safety_critical: { type: 'boolean' },
-          },
-          required: ['title', 'details', 'safety_critical'],
-        },
-      },
-    },
-    required: ['diagnosis', 'confidence', 'severity', 'safety_risk', 'actions'],
-  };
-
-  const prompt = `You are an expert agronomist. Your task is to diagnose a plant issue for a farmer and provide safe, actionable recommendations based on the provided data.
-Your knowledge is based on the PlantVillage dataset.
+  const prompt = `You are an expert agronomist. Your task is to diagnose a plant issue for a farmer in India. Provide a concise, actionable summary in plain language.
+If an image is provided, prioritize it.
+Your response should include:
+1. The most likely disease or issue.
+2. A brief, simple explanation.
+3. 2-3 clear, actionable steps for the farmer to take.
 
 **Input Data:**
 - Crop: ${input.crop}
 ${input.symptoms_text ? `- Symptoms (from text): ${input.symptoms_text}` : ''}
-
-**Your Task:**
-1.  **Diagnose:** Identify the most likely disease or nutrient deficiency.
-2.  **Confidence:** Provide a confidence score for your diagnosis (0.0 to 1.0).
-3.  **Severity:** Estimate the severity of the issue.
-4.  **Safety Risk:** Flag if your diagnosis implies a safety risk for the farmer.
-5.  **Actions:** Provide a list of recommended actions. For each action, provide a title, details, and flag if it is safety-critical (e.g., involves chemical pesticides).
 `;
 
-  let englishOutput: any;
+  let diagnosisText: string;
+
   if (input.image_uri) {
-    englishOutput = await runVisionPrompt(prompt, input.image_uri, diagnosisPromptSchema);
+    diagnosisText = await runVisionPrompt(prompt, input.image_uri);
   } else {
-    englishOutput = await runPrompt(prompt, diagnosisPromptSchema);
+    diagnosisText = await runPrompt(prompt);
   }
 
-  if (!englishOutput) throw new Error('AI failed to generate a diagnosis.');
+  // Translate if needed
+  if (input.language_pref !== 'en') {
+      const translationResult = await runPrompt(`Translate the following text to the language with ISO 639-1 code '${input.language_pref}', ensuring agricultural accuracy: "${diagnosisText}"`);
+      diagnosisText = translationResult || diagnosisText;
+  }
 
-  // Bilingual translation
-  const translate = async (text: string) => {
-    if (!text) return { en: '', kn: '' };
-    if (input.language_pref === 'en') return { en: text, kn: text };
-    const translationResult = await runPrompt(`Translate the following English text to Kannada, ensuring agricultural accuracy: "${text}"`, {
-      type: 'object',
-      properties: { translatedText: { type: 'string' } },
-    });
-    return {
-      en: text,
-      kn: translationResult.translatedText || text,
-    };
-  };
-
-  const [topLabel, severity, ...actions] = await Promise.all([
-    translate(englishOutput.diagnosis),
-    translate(englishOutput.severity),
-    ...englishOutput.actions.map(async (action: any) => ({
-      title: await translate(action.title),
-      details: await translate(action.details),
-      safety_critical: action.safety_critical,
-    })),
-  ]);
-
-  const escalate = englishOutput.confidence < 0.5 || englishOutput.safety_risk;
-
+  // Return the simplified structure
   return {
-    top_label: topLabel,
-    confidence: englishOutput.confidence,
-    severity: severity,
-    recommended_actions: actions,
-    escalate,
-    model_version: 'diag_gemini_v1.5',
+    diagnosis: diagnosisText
   };
 }
 
+
 export async function translateText(input: TranslateTextInput): Promise<TranslateTextOutput> {
-  const prompt = `Translate the following text to the language with code '${input.targetLanguage}'. Text: ${input.text}`;
-  const result = await runPrompt(prompt, { type: 'object', properties: { translatedText: { type: 'string' } } });
-  return { translatedText: result.translatedText || input.text };
+  const result = await runPrompt(`Translate the following text to the language with code '${input.targetLanguage}'. Text: ${input.text}`);
+  return { translatedText: result || input.text };
 }
 
 export async function getWeatherInfo(input: GetWeatherInfoInput): Promise<any> {
@@ -151,8 +100,7 @@ export async function getWeatherInfo(input: GetWeatherInfoInput): Promise<any> {
     }
     const weatherData = await weatherResponse.json();
 
-    const tipPrompt = `Based on the following 5-day weather forecast for a farmer in India, provide a concise and relevant farming tip (1-2 sentences). Weather: ${JSON.stringify(weatherData.forecast.forecastday)}`;
-    const tipResult = await runPrompt(tipPrompt, { type: 'object', properties: { tip: { type: 'string' } } });
+    const tipResult = await runPrompt(`Based on the following 5-day weather forecast for a farmer in India, provide a concise and relevant farming tip (1-2 sentences). Weather: ${JSON.stringify(weatherData.forecast.forecastday)}`);
 
     // This part is just processing, not AI.
     const { location, current, forecast } = weatherData;
@@ -172,7 +120,7 @@ export async function getWeatherInfo(input: GetWeatherInfoInput): Promise<any> {
       },
       hourlyForecast,
       dailyForecast,
-      farmingTip: tipResult.tip || "Check local advisories.",
+      farmingTip: tipResult || "Check local advisories.",
     };
 }
 
@@ -187,30 +135,27 @@ export async function getCropAdvisory(input: CropAdvisoryInput): Promise<CropAdv
     if (!weatherResponse.ok) return { isHighRisk: false, riskTitle: undefined, riskDescription: undefined, preventativeTip: undefined };
     const weatherData = await weatherResponse.json();
 
-    const advisoryPrompt = `You are an expert agronomist and meteorologist. Analyze the following 5-day weather forecast JSON. Identify if the weather creates a high-risk environment for common crop diseases or pests (e.g., fungal infections in high humidity). If a risk is identified, set 'isHighRisk' to true, create a 'riskTitle', 'riskDescription', and a 'preventativeTip'. Otherwise, set 'isHighRisk' to false. Weather Data: ${JSON.stringify(weatherData)}`;
+    const advisoryPrompt = `You are an expert agronomist and meteorologist. Analyze the following 5-day weather forecast JSON. Identify if the weather creates a high-risk environment for common crop diseases or pests (e.g., fungal infections in high humidity). If a risk is identified, respond with a JSON object with 'isHighRisk' set to true, a 'riskTitle', 'riskDescription', and a 'preventativeTip'. Otherwise, respond with a JSON object with 'isHighRisk' set to false. Weather Data: ${JSON.stringify(weatherData)}`;
     
-    return await runPrompt(advisoryPrompt, {
-        type: 'object',
-        properties: {
-            isHighRisk: { type: 'boolean' },
-            riskTitle: { type: 'string' },
-            riskDescription: { type: 'string' },
-            preventativeTip: { type: 'string' },
-        }
-    }) as CropAdvisoryOutput;
+    const resultString = await runPrompt(advisoryPrompt);
+    try {
+        return JSON.parse(resultString);
+    } catch {
+        return { isHighRisk: false };
+    }
 }
 
 export async function summarizeHistory(input: { history: { role: 'user' | 'model', content: string }[] }): Promise<string> {
     const historyText = input.history.map(h => `${h.role}: ${h.content}`).join('\n');
     const prompt = `Based on the following conversation history, create a short, concise title of no more than 5 words.\n\n${historyText}`;
-    const result = await runPrompt(prompt, { type: 'object', properties: { title: { type: 'string' } } });
-    return result.title || "Chat Summary";
+    const result = await runPrompt(prompt);
+    return result || "Chat Summary";
 }
 
 // #endregion
 
 
-// #region Diagnose Action (Client-facing)
+// #region Diagnose Action (Client-facing) - SIMPLIFIED
 export async function diagnoseAction(input: {
     userId: string;
     crop: string;
@@ -219,8 +164,6 @@ export async function diagnoseAction(input: {
     language_pref: 'en' | 'kn';
     sessionId: string;
 }): Promise<{ success: boolean; data?: DiagnoseOutput; error?: string }> {
-    const diagnosis_id = uuidv4();
-    const startTime = Date.now();
 
     try {
         // 1. Add user message to chat
@@ -235,7 +178,7 @@ export async function diagnoseAction(input: {
             });
         }
         
-        // 2. Call the main diagnosis flow
+        // 2. Call the simplified diagnosis flow
         const diagnosisResult = await diagnose({
             user_id: input.userId,
             crop: input.crop,
@@ -249,62 +192,10 @@ export async function diagnoseAction(input: {
             senderId: 'ai-assistant',
             role: 'bot',
             type: 'remedy',
-            content: diagnosisResult, // Store the entire structured object
+            content: diagnosisResult, // Store the simplified object
             createdAt: serverTimestamp(),
         });
         
-        // 4. Asynchronous logging and escalation
-        const logAndEscalate = async () => {
-            const processing_time_ms = Date.now() - startTime;
-            const logEntry = {
-                diagnosis_id,
-                user_id: input.userId,
-                timestamp: serverTimestamp(),
-                language_pref: input.language_pref,
-                request: {
-                    crop: input.crop,
-                    symptoms_text: input.symptoms_text,
-                },
-                response: {
-                    ...diagnosisResult,
-                    top_label: diagnosisResult.top_label.en, // Log english version for consistency
-                },
-                model_version: diagnosisResult.model_version,
-                processing_time_ms,
-                confidence: diagnosisResult.confidence,
-            };
-
-            // Log to diagnosis_logs
-            await setDoc(doc(firestore, 'diagnosis_logs', diagnosis_id), logEntry);
-            
-            // Handle Escalation
-            if (diagnosisResult.escalate) {
-                const escalationTicket = {
-                    ticket_id: diagnosis_id,
-                    user_id: input.userId,
-                    status: 'open',
-                    created_at: serverTimestamp(),
-                    diagnosis_log_ref: doc(firestore, 'diagnosis_logs', diagnosis_id),
-                };
-                await setDoc(doc(firestore, 'escalations', diagnosis_id), escalationTicket);
-                // In a real scenario, an FCM push notification would be triggered here.
-            }
-            
-            // Handle labeling queue for active learning
-            if (diagnosisResult.confidence < 0.65 && input.image_uri) {
-                 await addDoc(collection(firestore, 'label_queue'), {
-                    diagnosis_id,
-                    source_image_uri: input.image_uri,
-                    predicted_label: diagnosisResult.top_label.en,
-                    confidence: diagnosisResult.confidence,
-                    added_at: serverTimestamp(),
-                 });
-            }
-        };
-        
-        // Don't wait for logging to complete to return response to user
-        logAndEscalate();
-
         return { success: true, data: diagnosisResult };
 
     } catch (error: any) {
@@ -312,24 +203,17 @@ export async function diagnoseAction(input: {
         const errorMessage = error.message || 'Failed to process your request.';
         
         // Log error to chat
-        await addDoc(collection(firestore, `chatSessions/${input.sessionId}/messages`), {
-            senderId: 'ai-assistant',
-            role: 'bot',
-            type: 'text',
-            content: `Sorry, an error occurred: ${errorMessage}`,
-            createdAt: serverTimestamp(),
-        });
-        
-        // Log to diagnosis_logs for analysis
-        const logError = {
-            diagnosis_id,
-            user_id: input.userId,
-            timestamp: serverTimestamp(),
-            request: { crop: input.crop, symptoms_text: input.symptoms_text },
-            error: errorMessage,
-            processing_time_ms: Date.now() - startTime,
-        };
-        await setDoc(doc(firestore, 'diagnosis_logs', diagnosis_id), logError);
+        try {
+            await addDoc(collection(firestore, `chatSessions/${input.sessionId}/messages`), {
+                senderId: 'ai-assistant',
+                role: 'bot',
+                type: 'text',
+                content: `Sorry, an error occurred: ${errorMessage}`,
+                createdAt: serverTimestamp(),
+            });
+        } catch (dbError) {
+            console.error("Failed to log error to chat DB:", dbError);
+        }
 
         return { success: false, error: errorMessage };
     }
