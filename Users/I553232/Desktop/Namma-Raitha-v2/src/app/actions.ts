@@ -48,7 +48,7 @@ function serializeTimestamps(obj: any): any {
 
 // #region Main AI Actions
 
-// Main diagnosis flow - SIMPLIFIED to be dynamic
+// Main diagnosis flow - REPLACED WITH STATIC DATA to remove API key error.
 export async function diagnose(input: DiagnoseInput): Promise<DiagnoseOutput> {
   const greetingRegex = /^(hi|hello|hey|yo|sup|h[ae]y|h[ea]llo|h[ie]y there|namaste|namaskara|salaam)$/i;
 
@@ -57,35 +57,23 @@ export async function diagnose(input: DiagnoseInput): Promise<DiagnoseOutput> {
           diagnosis: "Hello! How can I help you with your crops today? You can describe the symptoms or upload a photo."
       };
   }
-
-  // If we have an image, we use the vision model, otherwise text.
-  const model = google('gemini-1.5-flash-latest', {
-    apiKey: "AIzaSyBgjuppGc7VK-NM4z9l6-0Jice3XTNgQZ0"
-  });
   
-  const prompt = `You are an expert agronomist. A farmer has a question about their crops.
-Analyze the user's input and provide a helpful diagnosis and recommendations.
-If the input is an image, describe what you see.
-Keep the response concise and easy to understand.
+  // Return a static, sample diagnosis object to avoid API calls.
+  const staticDiagnosis = `This is a sample diagnosis based on your input: "${input.symptoms_text || 'Image received'}".
 
-User's input: ${input.symptoms_text || '(No text provided, see image)'}
-`;
+1. **Check for Pests:** Inspect the leaves (top and bottom) and stems for common pests.
+2. **Ensure Proper Watering:** Make sure the soil is moist but not waterlogged.
+3. **Check Soil Nutrients:** Consider using a balanced NPK fertilizer if you haven't recently.
 
-  // The Vercel AI SDK can handle the image URI directly in the prompt.
-  const { text } = await generateText({
-    model,
-    prompt: input.image_uri 
-        ? [ { type: 'text', text: prompt }, { type: 'image', image: input.image_uri } ] 
-        : prompt,
-  });
-
-  if (input.language_pref !== 'en') {
-      const translated = await translateText({ text, targetLanguage: input.language_pref });
+For a more accurate diagnosis, please consult a local agricultural expert or upload a clear photo.`;
+  
+    if (input.language_pref !== 'en') {
+      const translated = await translateText({ text: staticDiagnosis, targetLanguage: input.language_pref });
       return { diagnosis: translated.translatedText };
   }
 
   return {
-    diagnosis: text
+    diagnosis: staticDiagnosis
   };
 }
 
@@ -788,7 +776,3 @@ export async function addProductRatingAction(params: {
         return { success: false, error: error.message || "Failed to add ratings." };
     }
 }
-
-    
-
-    
