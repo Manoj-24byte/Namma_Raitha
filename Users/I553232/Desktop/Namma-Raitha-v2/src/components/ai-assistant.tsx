@@ -20,7 +20,7 @@ import { firestore } from '@/lib/firebase';
 import { errorEmitter } from '@/lib/error-emitter';
 import { FirestorePermissionError } from '@/lib/errors';
 import { Card } from './ui/card';
-import type { DiagnoseOutput } from '@/ai/actions';
+import type { DiagnoseOutput } from '@/lib/types';
 
 export function AIAssistant() {
   const [isLoading, setIsLoading] = useState(false);
