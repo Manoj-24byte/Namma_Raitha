@@ -1,4 +1,3 @@
-
 'use server';
 
 import {
@@ -14,12 +13,8 @@ if (!apiKey) {
 
 const genAI = new GoogleGenerativeAI(apiKey);
 
-const textModel = genAI.getGenerativeModel({
-  model: 'gemini-pro',
-});
-
-const visionModel = genAI.getGenerativeModel({
-  model: 'gemini-pro-vision',
+const model = genAI.getGenerativeModel({
+  model: 'gemini-1.5-flash-latest',
 });
 
 const generationConfig = {
@@ -64,7 +59,7 @@ export async function runPrompt(prompt: string, schema?: any) {
     });
   }
 
-  const result = await textModel.generateContent({
+  const result = await model.generateContent({
     contents: [{ role: 'user', parts }],
     generationConfig,
     safetySettings,
@@ -103,7 +98,7 @@ export async function runVisionPrompt(
     });
   }
 
-  const result = await visionModel.generateContent({
+  const result = await model.generateContent({
     contents: [{ role: 'user', parts: imageParts }],
     generationConfig,
     safetySettings,
@@ -117,4 +112,3 @@ export async function runVisionPrompt(
     return { text: result.response.text() };
   }
 }
-
