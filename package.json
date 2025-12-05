@@ -41,6 +41,7 @@
     "embla-carousel-react": "^8.6.0",
     "firebase": "^10.12.2",
     "lucide-react": "^0.475.0",
+    "nanoid": "3.3.7",
     "next": "15.3.3",
     "next-themes": "^0.3.0",
     "react": "^18.3.1",
