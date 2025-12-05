@@ -2,7 +2,7 @@
 'use server';
 
 import { generateText } from 'ai';
-import { createGoogleGenerativeAI } from '@ai-sdk/google';
+import { google } from '@ai-sdk/google';
 import { fetchGuidelines, type Guideline } from '@/lib/guidelines-db';
 import { createContract, type Contract, updateContractStatus, addFarmerUpdate, FarmerUpdate, addCompanyGuideline, CompanyGuideline, deleteContract, acceptContract, getContract } from '@/lib/contracts-db';
 import { fetchAllUsers, type User, updateUserInDb, deleteUserFromDb, findUserById, type Seller, fetchAllSellers } from '@/lib/users-db';
@@ -19,8 +19,8 @@ import type { CartItem } from '@/components/cart-sheet';
 import { v4 as uuidv4 } from 'uuid';
 import { DiagnoseInput, DiagnoseOutput, TranslateTextInput, TranslateTextOutput, GetWeatherInfoInput, GetWeatherInfoOutput, CropAdvisoryInput, CropAdvisoryOutput } from '@/lib/types';
 
-const google = createGoogleGenerativeAI({
-  apiKey: "AIzaSyBgjuppGc7VK-NM4z9l6-0Jice3XTNgQZ0",
+const aiClient = google({
+    apiKey: "AIzaSyBgjuppGc7VK-NM4z9l6-0Jice3XTNgQZ0"
 });
 
 // #region Serialize Timestamps
@@ -64,8 +64,8 @@ export async function diagnose(input: DiagnoseInput): Promise<DiagnoseOutput> {
 
   // If we have an image, we use the vision model, otherwise text.
   const model = input.image_uri 
-    ? google('gemini-1.5-flash-latest') 
-    : google('gemini-1.5-flash-latest');
+    ? aiClient('gemini-1.5-flash-latest') 
+    : aiClient('gemini-1.5-flash-latest');
   
   const prompt = `You are an expert agronomist. A farmer has a question about their crops.
 Analyze the user's input and provide a helpful diagnosis and recommendations.
@@ -96,7 +96,7 @@ User's input: ${input.symptoms_text || '(No text provided, see image)'}
 
 export async function translateText(input: TranslateTextInput): Promise<TranslateTextOutput> {
     const { text: translatedText } = await generateText({
-        model: google('gemini-1.5-flash-latest'),
+        model: aiClient('gemini-1.5-flash-latest'),
         prompt: `Translate the following text to the language with code '${input.targetLanguage}'. Text: ${input.text}`
     });
     return { translatedText };
@@ -792,3 +792,5 @@ export async function addProductRatingAction(params: {
         return { success: false, error: error.message || "Failed to add ratings." };
     }
 }
+
+    
