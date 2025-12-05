@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, type ChangeEvent, type FormEvent, useEffect, useRef, useCallback, useMemo } from 'react';
@@ -142,7 +143,6 @@ export function AIAssistant() {
     try {
       const response = await diagnoseAction({ 
           userId: user.id,
-          crop: 'tomato', // Placeholder, should be dynamic in a real app
           symptoms_text: params.text,
           image_uri: params.imageUri,
           language_pref: language as 'en' | 'kn',
@@ -455,3 +455,5 @@ export function AIAssistant() {
     </div>
   );
 }
+
+    

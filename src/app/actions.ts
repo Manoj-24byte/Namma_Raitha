@@ -47,9 +47,9 @@ function serializeTimestamps(obj: any): any {
 }
 // #endregion
 
-// #region Main AI Actions - Now Static
+// #region Main AI Actions
 
-// Main diagnosis flow - SIMPLIFIED and STATIC
+// Main diagnosis flow - SIMPLIFIED to be dynamic
 export async function diagnose(input: DiagnoseInput): Promise<DiagnoseOutput> {
   const greetingRegex = /^(hi|hello|hey|yo|sup|h[ae]y|h[ea]llo|h[ie]y there|namaste|namaskara|salaam)$/i;
 
@@ -58,39 +58,49 @@ export async function diagnose(input: DiagnoseInput): Promise<DiagnoseOutput> {
           diagnosis: "Hello! How can I help you with your crops today? You can describe the symptoms or upload a photo."
       };
   }
+
+  // If we have an image, we use the vision model, otherwise text.
+  const model = input.image_uri 
+    ? google('gemini-1.5-flash-latest') 
+    : google('gemini-1.5-flash-latest');
   
-  const staticResponse = `Thank you for your query about ${input.crop}. Based on the provided information, here are some general recommendations:
+  const prompt = `You are an expert agronomist. A farmer has a question about their crops.
+Analyze the user's input and provide a helpful diagnosis and recommendations.
+If the input is an image, describe what you see.
+Keep the response concise and easy to understand.
 
-1.  **Check for Pests:** Inspect the leaves (top and bottom) and stems for common pests like aphids or whiteflies.
-2.  **Ensure Proper Watering:** Make sure the soil is moist but not waterlogged. Over-watering or under-watering can cause similar symptoms.
-3.  **Check Soil Nutrients:** Consider using a balanced NPK fertilizer if you haven't recently.
-
-For a more accurate diagnosis, please consult a local agricultural expert.
+User's input: ${input.symptoms_text || '(No text provided, see image)'}
 `;
-  
+
+  // The Vercel AI SDK can handle the image URI directly in the prompt.
+  const { text } = await generateText({
+    model,
+    prompt: input.image_uri 
+        ? [ { type: 'text', text: prompt }, { type: 'image', image: input.image_uri } ] 
+        : prompt,
+  });
+
   if (input.language_pref !== 'en') {
-      // In a real scenario with a working AI, we would translate. Here we return a generic message.
-      return {
-          diagnosis: "Thank you for your query. For best results, please consult a local agricultural expert."
-      }
+      const translated = await translateText({ text, targetLanguage: input.language_pref });
+      return { diagnosis: translated.translatedText };
   }
 
   return {
-    diagnosis: staticResponse
+    diagnosis: text
   };
 }
 
 
 export async function translateText(input: TranslateTextInput): Promise<TranslateTextOutput> {
-    const { text } = await generateText({
-        model: google('gemini-1.5-flash'),
+    const { text: translatedText } = await generateText({
+        model: google('gemini-1.5-flash-latest'),
         prompt: `Translate the following text to the language with code '${input.targetLanguage}'. Text: ${input.text}`
     });
-    return { translatedText: text };
+    return { translatedText };
 }
 
 export async function getWeatherInfo(input: GetWeatherInfoInput): Promise<any> {
-    // This function now uses a static fallback
+    // This function now uses a static fallback to avoid external API issues.
     return {
       city: input.city,
       current: {
@@ -119,10 +129,9 @@ export async function summarizeHistory(input: { history: { role: 'user' | 'model
 // #endregion
 
 
-// #region Diagnose Action (Client-facing) - SIMPLIFIED
+// #region Diagnose Action (Client-facing)
 export async function diagnoseAction(input: {
     userId: string;
-    crop: string;
     symptoms_text?: string;
     image_uri?: string;
     language_pref: 'en' | 'kn';
@@ -145,7 +154,6 @@ export async function diagnoseAction(input: {
         // 2. Call the simplified diagnosis flow
         const diagnosisResult = await diagnose({
             user_id: input.userId,
-            crop: input.crop,
             symptoms_text: input.symptoms_text,
             image_uri: input.image_uri,
             language_pref: input.language_pref,
