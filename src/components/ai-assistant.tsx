@@ -2,7 +2,7 @@
 'use client';
 
 import { useState, type ChangeEvent, type FormEvent, useEffect, useRef, useCallback, useMemo } from 'react';
-import { UploadCloud, Mic, Loader2, Waves, Send, Leaf, MessageSquare, Plus, Trash2, PanelLeft, PanelLeftClose, AlertTriangle } from 'lucide-react';
+import { UploadCloud, Mic, Loader2, Waves, Send, Leaf, MessageSquare, Plus, Trash2, PanelLeft, PanelLeftClose, AlertTriangle, Check } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
@@ -22,6 +22,9 @@ import { errorEmitter } from '@/lib/error-emitter';
 import { FirestorePermissionError } from '@/lib/errors';
 import { Card } from './ui/card';
 import type { DiagnoseOutput } from '@/lib/types';
+import { Badge } from './ui/badge';
+
+const CROP_OPTIONS = ['Tomato', 'Potato', 'Pepper', 'Coconut', 'Other'];
 
 export function AIAssistant() {
   const [isLoading, setIsLoading] = useState(false);
@@ -34,6 +37,10 @@ export function AIAssistant() {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [sessionToDelete, setSessionToDelete] = useState<ChatSession | null>(null);
   const [isHistoryOpen, setIsHistoryOpen] = useState(true);
+  
+  const [followUp, setFollowUp] = useState<any>(null);
+  const [selectedCrop, setSelectedCrop] = useState<string | null>(null);
+
 
   const { toast } = useToast();
   const { language, getUiText } = useLanguage();
@@ -71,6 +78,8 @@ export function AIAssistant() {
         // Prepend the new session and set it as active
         setSessions(prev => [res.data as ChatSession, ...prev]);
         setActiveSessionId(res.data.id);
+        setFollowUp(null); // Reset any follow-ups
+        setSelectedCrop(null);
     } else {
          toast({ variant: 'destructive', title: T.error, description: T.errorCreateChat });
     }
@@ -94,6 +103,9 @@ export function AIAssistant() {
         setMessages([]);
         return;
     };
+    
+    setFollowUp(null); // Reset follow-up when changing chats
+    setSelectedCrop(null);
 
     setIsMessagesLoading(true);
     const messagesCollectionRef = collection(firestore, 'chatSessions', activeSessionId, 'messages');
@@ -134,22 +146,28 @@ export function AIAssistant() {
     }
   }, [messages, isLoading]);
 
-  const handleDiagnose = async (params: { text?: string; imageUri?: string }) => {
+  const handleDiagnose = async (params: { crop?: string; text?: string; imageUri?: string }) => {
     if (!activeSessionId || !user) return;
     
+    setFollowUp(null);
     setIsLoading(true);
     if (params.text) setTextQuery('');
     
     try {
       const response = await diagnoseAction({ 
           userId: user.id,
+          crop: params.crop,
           symptoms_text: params.text,
           image_uri: params.imageUri,
           language_pref: language as 'en' | 'kn',
           sessionId: activeSessionId,
         });
       
-      if (!response.success) {
+      if (response.success && response.data) {
+        if ('followup_question' in response.data) {
+            setFollowUp(response.data.followup_question);
+        }
+      } else {
         toast({ variant: 'destructive', title: T.error, description: response.error });
       }
       
@@ -173,7 +191,6 @@ export function AIAssistant() {
         recognition.onresult = (event: any) => {
           const transcript = event.results[0][0].transcript;
           setTextQuery(transcript);
-          handleDiagnose({ text: transcript });
         };
 
         recognition.onerror = (event: any) => {
@@ -189,7 +206,7 @@ export function AIAssistant() {
         recognitionRef.current = recognition;
       }
     }
-  }, [language, T, toast, handleDiagnose]);
+  }, [language, T, toast]);
   
   const handleVoiceQuery = useCallback(() => {
     if (recognitionRef.current) {
@@ -211,23 +228,56 @@ export function AIAssistant() {
   const handleTextFormSubmit = (event: FormEvent) => {
     event.preventDefault();
     if (!textQuery.trim()) return;
-    handleDiagnose({ text: textQuery });
+    handleDiagnose({ crop: selectedCrop || undefined, text: textQuery });
   };
 
   const handleFileChange = (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
-    if (file) {
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        const dataUri = reader.result as string;
-        handleDiagnose({ imageUri: dataUri });
-      };
-      reader.readAsDataURL(file);
-    }
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = (e) => {
+        const img = document.createElement('img');
+        img.onload = () => {
+            const canvas = document.createElement('canvas');
+            const MAX_WIDTH = 800;
+            const MAX_HEIGHT = 800;
+            let width = img.width;
+            let height = img.height;
+
+            if (width > height) {
+                if (width > MAX_WIDTH) {
+                    height *= MAX_WIDTH / width;
+                    width = MAX_WIDTH;
+                }
+            } else {
+                if (height > MAX_HEIGHT) {
+                    width *= MAX_HEIGHT / height;
+                    height = MAX_HEIGHT;
+                }
+            }
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext('2d');
+            ctx?.drawImage(img, 0, 0, width, height);
+
+            const dataUri = canvas.toDataURL('image/jpeg', 0.8); // Compress to JPEG
+            handleDiagnose({ crop: selectedCrop || undefined, imageUri: dataUri });
+        };
+        img.src = e.target?.result as string;
+    };
+    reader.readAsDataURL(file);
+
      if (fileInputRef.current) {
       fileInputRef.current.value = '';
     }
   };
+  
+  const handleCropSelect = (crop: string) => {
+      setSelectedCrop(crop);
+      // Immediately ask for symptoms
+      handleDiagnose({ crop });
+  }
 
   const handleDeleteSession = async () => {
     if (!sessionToDelete) return;
@@ -252,6 +302,32 @@ export function AIAssistant() {
     }
 
     setSessionToDelete(null);
+  }
+  
+  const renderFollowUp = () => {
+    if (!followUp) return null;
+    
+    if (followUp.type === 'crop_select') {
+        return (
+            <div className="p-4 bg-muted/50 rounded-lg">
+                <p className="text-sm font-medium mb-3">{followUp.text}</p>
+                <div className="flex flex-wrap gap-2">
+                    {CROP_OPTIONS.map(crop => (
+                        <Button 
+                            key={crop} 
+                            variant={selectedCrop === crop ? 'default' : 'outline'}
+                            onClick={() => handleCropSelect(crop)}
+                        >
+                            {selectedCrop === crop && <Check className="mr-2 h-4 w-4" />}
+                            {crop}
+                        </Button>
+                    ))}
+                </div>
+            </div>
+        )
+    }
+
+    return null; // For other follow-up types
   }
 
   const welcomeScreen = (
@@ -342,10 +418,11 @@ export function AIAssistant() {
                     >
                         {isHistoryOpen ? <PanelLeftClose /> : <PanelLeft />}
                     </Button>
-                    <h2 className="text-lg font-semibold flex items-center gap-2">
+                     <div className="flex items-center gap-2">
                         <Leaf className="text-primary"/>
-                        {T.title}
-                    </h2>
+                        <h2 className="text-lg font-semibold">{T.title}</h2>
+                        {selectedCrop && <Badge variant="secondary">{selectedCrop}</Badge>}
+                    </div>
                 </div>
             </header>
 
@@ -380,6 +457,7 @@ export function AIAssistant() {
                                     </div>
                                 ))
                             )}
+                             {renderFollowUp()}
                             {isLoading && (
                                 <div className="flex justify-start">
                                     <div className="rounded-lg px-4 py-2 bg-muted flex items-center gap-2">
