@@ -80,7 +80,8 @@ export function ProductMarketplace({ category }: ProductMarketplaceProps) {
             productRes.data.map(async (product) => {
                 let seller = sellersCache.get(product.sellerId);
                 if (!seller) {
-                    const sellerDoc = await findUserById(product.sellerId, 'sellers');
+                    // Try fetching from 'sellers' collection first, then 'users' as a fallback
+                    const sellerDoc = await findUserById(product.sellerId, 'sellers') || await findUserById(product.sellerId, 'users');
                     if (sellerDoc) {
                         sellersCache.set(product.sellerId, sellerDoc);
                         seller = sellerDoc;
@@ -171,7 +172,7 @@ export function ProductMarketplace({ category }: ProductMarketplaceProps) {
       price: product.cost,
       image: product.photoUrls[0],
       sellerId: product.sellerId,
-      sellerName: product.seller.businessName || 'Unknown Seller'
+      sellerName: product.seller.businessName || product.seller.name || 'Unknown Seller'
     });
      toast({
       title: currentUiText.addedToCart,
@@ -268,7 +269,7 @@ export function ProductMarketplace({ category }: ProductMarketplaceProps) {
                 <>
                     <DialogTitle>{selectedProduct.productName}</DialogTitle>
                     <DialogDescription>{selectedProduct.description}</DialogDescription>
-                    <div className="text-sm text-muted-foreground pt-2">Sold by: {selectedProduct.seller?.businessName || 'Unknown Vendor'}</div>
+                    <div className="text-sm text-muted-foreground pt-2">Sold by: {selectedProduct.seller?.businessName || selectedProduct.seller?.name || 'Unknown Vendor'}</div>
                 </>
               ) : (
                 <>

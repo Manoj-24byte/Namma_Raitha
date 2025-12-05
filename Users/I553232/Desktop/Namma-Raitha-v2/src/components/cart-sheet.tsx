@@ -28,7 +28,7 @@ export type CartItem = {
 
 interface CartContextType {
   cart: CartItem[];
-  addToCart: (item: Omit<CartItem, 'quantity' | 'sellerName'> & { sellerName?: string }) => void;
+  addToCart: (item: Omit<CartItem, 'quantity'>) => void;
   removeFromCart: (id: string) => void;
   updateQuantity: (id: string, quantity: number) => void;
   clearCart: () => void;
@@ -74,7 +74,8 @@ export function CartSheet({ children }: { children: React.ReactNode }) {
                     item.id === newItem.id ? { ...item, quantity: item.quantity + 1 } : item
                 );
             }
-            return [...prevCart, { ...newItem, quantity: 1 }];
+            // Ensure sellerName is included when adding a new item
+            return [...prevCart, { ...newItem, quantity: 1, sellerName: newItem.sellerName || 'Unknown Seller' }];
         });
     };
 
