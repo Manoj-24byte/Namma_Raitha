@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, type ChangeEvent, type FormEvent, useEffect, useRef, useCallback, useMemo } from 'react';
@@ -21,7 +20,7 @@ import { firestore } from '@/lib/firebase';
 import { errorEmitter } from '@/lib/error-emitter';
 import { FirestorePermissionError } from '@/lib/errors';
 import { Card } from './ui/card';
-import type { DiagnoseOutput } from '@/ai/flows/v1/diagnose';
+import type { DiagnoseOutput } from '@/ai/actions';
 
 export function AIAssistant() {
   const [isLoading, setIsLoading] = useState(false);

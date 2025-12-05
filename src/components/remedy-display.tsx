@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect, useMemo, useCallback } from 'react';
@@ -10,7 +9,7 @@ import { Separator } from './ui/separator';
 import { useToast } from '@/hooks/use-toast';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { useLanguage } from '@/context/language-context';
-import type { DiagnoseOutput, RecommendedAction } from '@/ai/flows/v1/diagnose';
+import type { DiagnoseOutput } from '@/ai/actions';
 
 export function RemedyDisplay(props: DiagnoseOutput) {
   const { language, getUiText } = useLanguage();

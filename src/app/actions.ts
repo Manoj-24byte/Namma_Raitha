@@ -1,14 +1,9 @@
-
 'use server';
-import { translateText, type TranslateTextInput } from '@/ai/flows/translate-text';
-import { getWeatherInfo, type GetWeatherInfoInput } from '@/ai/flows/get-weather-info';
-import { getCropAdvisory, type CropAdvisoryInput } from '@/ai/flows/get-crop-advisory';
-import { summarizeHistory } from '@/ai/flows/summarize-history';
-import { diagnose } from '@/ai/flows/v1/diagnose';
-import type { DiagnoseInput, DiagnoseOutput } from '@/ai/flows/v1/diagnose.types';
+import { runPrompt, runVisionPrompt } from '@/lib/gemini';
+import { z } from 'zod';
 import { fetchGuidelines, type Guideline } from '@/lib/guidelines-db';
 import { createContract, type Contract, updateContractStatus, addFarmerUpdate, FarmerUpdate, addCompanyGuideline, CompanyGuideline, deleteContract, acceptContract, getContract } from '@/lib/contracts-db';
-import { fetchAllUsers, type User, updateUserInDb, deleteUserFromDb, findUserById } from '@/lib/users-db';
+import { fetchAllUsers, type User, updateUserInDb, deleteUserFromDb, findUserById, type Seller, fetchAllSellers } from '@/lib/users-db';
 import { Timestamp, doc, setDoc, writeBatch, collection, addDoc, getDoc, updateDoc, serverTimestamp } from 'firebase/firestore';
 import { firestore } from '@/lib/firebase';
 import { getPosts, addPostToDb, ForumPost, getPost, getCommentsForPost, addCommentToDb, ForumComment, togglePostLike, updatePost, deletePost } from '@/lib/forum-db';
@@ -21,6 +16,7 @@ import { createOrder, getUserOrders, type Order, getSellerOrders, cancelOrder, u
 import type { CartItem } from '@/components/cart-sheet';
 import { v4 as uuidv4 } from 'uuid';
 
+// #region Serialize Timestamps
 function serializeTimestamps(obj: any): any {
   if (obj === null || obj === undefined) {
     return obj;
@@ -45,7 +41,242 @@ function serializeTimestamps(obj: any): any {
   }
   return obj;
 }
+// #endregion
 
+// #region Diagnose Types
+export const DiagnoseInputSchema = z.object({
+  user_id: z.string().describe('Firebase Authenticated UID'),
+  crop: z.string().describe('The crop type selected by the user, e.g., "tomato".'),
+  symptoms_text: z.string().optional().describe("Farmer's text description of symptoms."),
+  image_uri: z.string().optional().describe('Data URI for an uploaded image.'),
+  language_pref: z.enum(['en', 'kn']).describe('Preferred language for the output.'),
+});
+export type DiagnoseInput = z.infer<typeof DiagnoseInputSchema>;
+
+const PairedTextSchema = z.object({
+  en: z.string().describe('The English version of the text.'),
+  kn: z.string().describe('The verified Kannada translation of the text.'),
+});
+
+const RecommendedActionSchema = z.object({
+  title: PairedTextSchema,
+  details: PairedTextSchema,
+  safety_critical: z.boolean().describe('True if this action involves chemicals or physical risk.'),
+});
+
+export const DiagnoseOutputSchema = z.object({
+  top_label: PairedTextSchema.describe('The primary diagnosis label.'),
+  confidence: z.number().min(0).max(1).describe('The confidence score of the diagnosis (0 to 1).'),
+  severity: PairedTextSchema.describe('The estimated severity of the condition.'),
+  recommended_actions: z.array(RecommendedActionSchema).describe('A list of steps for the farmer to take.'),
+  escalate: z.boolean().describe('True if this case should be escalated to a human expert.'),
+  model_version: z.string().describe('The version tag of the diagnosis model used.'),
+});
+export type DiagnoseOutput = z.infer<typeof DiagnoseOutputSchema>;
+// #endregion
+
+// #region Translate Types
+export const TranslateTextInputSchema = z.object({
+  text: z.string().describe('The text to translate.'),
+  targetLanguage: z.string().describe('The target language code (e.g., "kn" for Kannada, "en" for English).'),
+});
+export type TranslateTextInput = z.infer<typeof TranslateTextInputSchema>;
+
+export const TranslateTextOutputSchema = z.object({
+  translatedText: z.string().describe('The translated text.'),
+});
+export type TranslateTextOutput = z.infer<typeof TranslateTextOutputSchema>;
+// #endregion
+
+// #region Weather Types
+export const GetWeatherInfoInputSchema = z.object({
+  city: z.string().describe("The city name to fetch weather for."),
+});
+export type GetWeatherInfoInput = z.infer<typeof GetWeatherInfoInputSchema>;
+// #endregion
+
+// #region Advisory Types
+export const CropAdvisoryInputSchema = z.object({
+  city: z.string().describe("The city name to fetch the weather forecast for and generate an advisory."),
+});
+export type CropAdvisoryInput = z.infer<typeof CropAdvisoryInputSchema>;
+
+export const CropAdvisoryOutputSchema = z.object({
+  isHighRisk: z.boolean(),
+  riskTitle: z.string().optional(),
+  riskDescription: z.string().optional(),
+  preventativeTip: z.string().optional(),
+});
+export type CropAdvisoryOutput = z.infer<typeof CropAdvisoryOutputSchema>;
+// #endregion
+
+// #region Main AI Actions
+
+// Main diagnosis flow
+export async function diagnose(input: DiagnoseInput): Promise<DiagnoseOutput> {
+  const diagnosisPromptSchema = {
+    type: 'object',
+    properties: {
+      diagnosis: { type: 'string', description: 'The most likely disease based on input. Reference PlantVillage dataset.' },
+      confidence: { type: 'number', minimum: 0, maximum: 1 },
+      severity: { type: 'string', description: 'e.g., "early", "moderate", "severe"' },
+      safety_risk: { type: 'boolean', description: 'True if the diagnosis implies a significant safety risk (e.g., highly toxic pest).' },
+      actions: {
+        type: 'array',
+        items: {
+          type: 'object',
+          properties: {
+            title: { type: 'string', description: 'Title of the action, e.g., "Apply Fungicide"' },
+            details: { type: 'string', description: 'Details of the action step.' },
+            safety_critical: { type: 'boolean' },
+          },
+          required: ['title', 'details', 'safety_critical'],
+        },
+      },
+    },
+    required: ['diagnosis', 'confidence', 'severity', 'safety_risk', 'actions'],
+  };
+
+  const prompt = `You are an expert agronomist. Your task is to diagnose a plant issue for a farmer and provide safe, actionable recommendations based on the provided data.
+Your knowledge is based on the PlantVillage dataset.
+
+**Input Data:**
+- Crop: ${input.crop}
+${input.symptoms_text ? `- Symptoms (from text): ${input.symptoms_text}` : ''}
+
+**Your Task:**
+1.  **Diagnose:** Identify the most likely disease or nutrient deficiency.
+2.  **Confidence:** Provide a confidence score for your diagnosis (0.0 to 1.0).
+3.  **Severity:** Estimate the severity of the issue.
+4.  **Safety Risk:** Flag if your diagnosis implies a safety risk for the farmer.
+5.  **Actions:** Provide a list of recommended actions. For each action, provide a title, details, and flag if it is safety-critical (e.g., involves chemical pesticides).
+`;
+
+  let englishOutput: any;
+  if (input.image_uri) {
+    englishOutput = await runVisionPrompt(prompt, input.image_uri, diagnosisPromptSchema);
+  } else {
+    englishOutput = await runPrompt(prompt, diagnosisPromptSchema);
+  }
+
+  if (!englishOutput) throw new Error('AI failed to generate a diagnosis.');
+
+  // Bilingual translation
+  const translate = async (text: string) => {
+    if (!text) return { en: '', kn: '' };
+    if (input.language_pref === 'en') return { en: text, kn: text };
+    const translationResult = await runPrompt(`Translate the following English text to Kannada, ensuring agricultural accuracy: "${text}"`, {
+      type: 'object',
+      properties: { translatedText: { type: 'string' } },
+    });
+    return {
+      en: text,
+      kn: translationResult.translatedText || text,
+    };
+  };
+
+  const [topLabel, severity, ...actions] = await Promise.all([
+    translate(englishOutput.diagnosis),
+    translate(englishOutput.severity),
+    ...englishOutput.actions.map(async (action: any) => ({
+      title: await translate(action.title),
+      details: await translate(action.details),
+      safety_critical: action.safety_critical,
+    })),
+  ]);
+
+  const escalate = englishOutput.confidence < 0.5 || englishOutput.safety_risk;
+
+  return {
+    top_label: topLabel,
+    confidence: englishOutput.confidence,
+    severity: severity,
+    recommended_actions: actions,
+    escalate,
+    model_version: 'diag_gemini_v1.5',
+  };
+}
+
+export async function translateText(input: TranslateTextInput): Promise<TranslateTextOutput> {
+  const prompt = `Translate the following text to the language with code '${input.targetLanguage}'. Text: ${input.text}`;
+  const result = await runPrompt(prompt, { type: 'object', properties: { translatedText: { type: 'string' } } });
+  return { translatedText: result.translatedText || input.text };
+}
+
+export async function getWeatherInfo(input: GetWeatherInfoInput): Promise<any> {
+    const apiKey = process.env.WEATHER_API_KEY;
+    if (!apiKey) {
+      throw new Error("WEATHER_API_KEY is not set in the environment.");
+    }
+    const apiUrl = `https://api.weatherapi.com/v1/forecast.json?key=${apiKey}&q=${input.city}&days=5&aqi=no&alerts=no`;
+  
+    const weatherResponse = await fetch(apiUrl);
+  
+    if (!weatherResponse.ok) {
+      throw new Error(`Failed to fetch weather data: ${weatherResponse.statusText}`);
+    }
+    const weatherData = await weatherResponse.json();
+
+    const tipPrompt = `Based on the following 5-day weather forecast for a farmer in India, provide a concise and relevant farming tip (1-2 sentences). Weather: ${JSON.stringify(weatherData.forecast.forecastday)}`;
+    const tipResult = await runPrompt(tipPrompt, { type: 'object', properties: { tip: { type: 'string' } } });
+
+    // This part is just processing, not AI.
+    const { location, current, forecast } = weatherData;
+    const allHours = [...forecast.forecastday[0].hour, ...(forecast.forecastday[1] ? forecast.forecastday[1].hour : [])];
+    const upcomingHours = allHours.filter((hour: any) => new Date(hour.time_epoch * 1000) >= new Date()).slice(0, 8);
+    // This is just data transformation, not included for brevity
+    const hourlyForecast = upcomingHours.map((h: any) => ({ hour: h.time.split(' ')[1], temp: `${Math.round(h.temp_c)}°C`, condition: h.condition.text }));
+    const dailyForecast = forecast.forecastday.map((d:any) => ({ day: d.date, high: `${Math.round(d.day.maxtemp_c)}°C`, low: `${Math.round(d.day.mintemp_c)}°C`, condition: d.day.condition.text }));
+
+    return {
+      city: location.name,
+      current: {
+        temp: `${Math.round(current.temp_c)}°C`,
+        condition: current.condition.text,
+        humidity: `${current.humidity}%`,
+        wind: `${Math.round(current.wind_kph)} km/h`,
+      },
+      hourlyForecast,
+      dailyForecast,
+      farmingTip: tipResult.tip || "Check local advisories.",
+    };
+}
+
+
+export async function getCropAdvisory(input: CropAdvisoryInput): Promise<CropAdvisoryOutput> {
+    const apiKey = process.env.WEATHER_API_KEY;
+    if (!apiKey) {
+      throw new Error("WEATHER_API_KEY is not set in the environment.");
+    }
+    const apiUrl = `https://api.weatherapi.com/v1/forecast.json?key=${apiKey}&q=${input.city}&days=5&aqi=no&alerts=no`;
+    const weatherResponse = await fetch(apiUrl);
+    if (!weatherResponse.ok) return { isHighRisk: false };
+    const weatherData = await weatherResponse.json();
+
+    const advisoryPrompt = `You are an expert agronomist and meteorologist. Analyze the following 5-day weather forecast JSON. Identify if the weather creates a high-risk environment for common crop diseases or pests (e.g., fungal infections in high humidity). If a risk is identified, set 'isHighRisk' to true, create a 'riskTitle', 'riskDescription', and a 'preventativeTip'. Otherwise, set 'isHighRisk' to false. Weather Data: ${JSON.stringify(weatherData)}`;
+    
+    return await runPrompt(advisoryPrompt, {
+        type: 'object',
+        properties: {
+            isHighRisk: { type: 'boolean' },
+            riskTitle: { type: 'string' },
+            riskDescription: { type: 'string' },
+            preventativeTip: { type: 'string' },
+        }
+    }) as CropAdvisoryOutput;
+}
+
+export async function summarizeHistory(input: { history: { role: 'user' | 'model', content: string }[] }): Promise<string> {
+    const historyText = input.history.map(h => `${h.role}: ${h.content}`).join('\n');
+    const prompt = `Based on the following conversation history, create a short, concise title of no more than 5 words.\n\n${historyText}`;
+    const result = await runPrompt(prompt, { type: 'object', properties: { title: { type: 'string' } } });
+    return result.title || "Chat Summary";
+}
+
+// #endregion
+
+
+// #region Diagnose Action (Client-facing)
 export async function diagnoseAction(input: {
     userId: string;
     crop: string;
@@ -126,7 +357,7 @@ export async function diagnoseAction(input: {
             }
             
             // Handle labeling queue for active learning
-            if (diagnosisResult.confidence < 0.65) {
+            if (diagnosisResult.confidence < 0.65 && input.image_uri) {
                  await addDoc(collection(firestore, 'label_queue'), {
                     diagnosis_id,
                     source_image_uri: input.image_uri,
@@ -169,9 +400,9 @@ export async function diagnoseAction(input: {
         return { success: false, error: errorMessage };
     }
 }
+// #endregion
 
-
-export async function translateTextAction(input: TranslateTextInput) {
+export async function translateTextAction(input: TranslateTextInput): Promise<{ success: boolean; data?: TranslateTextOutput; error?: string }> {
     try {
         const result = await translateText(input);
         return { success: true, data: result };
@@ -181,7 +412,7 @@ export async function translateTextAction(input: TranslateTextInput) {
     }
 }
 
-export async function getWeatherInfoAction(input: GetWeatherInfoInput) {
+export async function getWeatherInfoAction(input: GetWeatherInfoInput): Promise<{ success: boolean; data?: any; error?: string }> {
     try {
         const result = await getWeatherInfo(input);
         return { success: true, data: result };
@@ -191,7 +422,7 @@ export async function getWeatherInfoAction(input: GetWeatherInfoInput) {
     }
 }
 
-export async function getCropAdvisoryAction(input: CropAdvisoryInput) {
+export async function getCropAdvisoryAction(input: CropAdvisoryInput): Promise<{ success: boolean; data?: CropAdvisoryOutput; error?: string }> {
     try {
         const result = await getCropAdvisory(input);
         return { success: true, data: result };
@@ -363,6 +594,15 @@ export async function getUsersAction(): Promise<{ success: boolean; data?: User[
         return { success: false, error: 'Failed to fetch users.' };
     }
 }
+export async function getSellersAction(): Promise<{ success: boolean; data?: Seller[]; error?: string; }> {
+    try {
+        const result = await fetchAllSellers();
+        return { success: true, data: serializeTimestamps(result) };
+    } catch (error) {
+        console.error('Error fetching sellers:', error);
+        return { success: false, error: 'Failed to fetch sellers.' };
+    }
+}
 
 export async function updateUserAction(userId: string, userData: Partial<User>): Promise<{ success: boolean; data?: User; error?: string; }> {
     try {
@@ -495,10 +735,10 @@ export async function deleteListingAction(listingId: string): Promise<{ success:
 }
 
 export async function summarizeHistoryAction(
-  history: Array<{ role: 'user' | 'model'; content: Array<{ text: string }> }>
+  history: { role: 'user' | 'model'; content: string }[]
 ): Promise<{ success: boolean; data?: string; error?: string }> {
   try {
-    const title = await summarizeHistory(history);
+    const title = await summarizeHistory({history});
     return { success: true, data: title };
   } catch (error) {
     console.error('Error summarizing history:', error);
