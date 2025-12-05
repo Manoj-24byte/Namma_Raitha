@@ -21,14 +21,14 @@ import { DiagnoseInput, DiagnoseOutput, TranslateTextInput, TranslateTextOutput,
 
 
 // #region Disease Database
-export type DiseaseInfo = {
+type DiseaseInfo = {
     disease: { en: string, kn: string };
     keywords: { en: string[], kn: string[] };
     severity: { en: string, kn: string };
     actions: DiagnoseOutput['recommended_actions'];
 }
 
-export const diseaseDatabase: { [crop: string]: DiseaseInfo[] } = {
+const diseaseDatabase: { [crop: string]: DiseaseInfo[] } = {
     tomato: [
         {
             disease: { en: "Early Blight", kn: "ಮುಂಚಿನ ರೋಗ" },
@@ -973,6 +973,7 @@ export async function addProductRatingAction(params: {
 // #endregion
     
     
+
 
 
 
