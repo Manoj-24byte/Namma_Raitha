@@ -91,6 +91,30 @@ const BusinessLoginForm = ({ onSubmit, isSubmitting, T }: { onSubmit: (data: Bus
         resolver: zodResolver(businessLoginSchema),
         defaultValues: { email: '', password: '' },
     });
+    const { toast } = useToast();
+
+    const handleForgotPassword = async () => {
+        const email = form.getValues('email');
+        if (!email) {
+            form.trigger('email'); // Trigger validation to show error
+            return;
+        }
+
+        try {
+            await sendPasswordResetEmail(auth, email);
+            toast({
+                title: 'Password Reset Email Sent',
+                description: `If an account exists for ${email}, a password reset link has been sent.`,
+            });
+        } catch (error: any) {
+            console.error('Error sending password reset email:', error);
+            // Show a generic message to avoid disclosing which emails are registered
+             toast({
+                title: 'Password Reset Email Sent',
+                description: `If an account exists for ${email}, a password reset link has been sent.`,
+            });
+        }
+    }
 
     return (
         <Form {...form}>
@@ -106,7 +130,12 @@ const BusinessLoginForm = ({ onSubmit, isSubmitting, T }: { onSubmit: (data: Bus
                 )} />
                  <FormField control={form.control} name="password" render={({ field }) => (
                     <FormItem>
-                        <FormLabel>Password</FormLabel>
+                        <div className="flex justify-between items-center">
+                            <FormLabel>Password</FormLabel>
+                            <Button type="button" variant="link" className="h-auto p-0 text-xs" onClick={handleForgotPassword}>
+                                Forgot Password?
+                            </Button>
+                        </div>
                         <FormControl>
                             <Input type="password" {...field} />
                         </FormControl>
