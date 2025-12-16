@@ -95,20 +95,8 @@ const BusinessLoginForm = ({ onSubmit, isSubmitting, T }: { onSubmit: (data: Bus
 
     const handleForgotPassword = async () => {
         const email = form.getValues('email');
-        if (!email) {
+        if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
             form.trigger('email'); // Trigger validation to show error
-            return;
-        }
-        
-        // Check if user exists before sending email
-        const userExists = await findUserByEmail(email);
-
-        if (!userExists) {
-            toast({
-                variant: 'destructive',
-                title: 'User Not Found',
-                description: 'No account found with this email. Please register instead.',
-            });
             return;
         }
 
@@ -116,14 +104,14 @@ const BusinessLoginForm = ({ onSubmit, isSubmitting, T }: { onSubmit: (data: Bus
             await sendPasswordResetEmail(auth, email);
             toast({
                 title: 'Password Reset Email Sent',
-                description: 'A password reset link has been sent to your email address.',
+                description: `If an account exists for ${email}, a password reset link has been sent.`,
             });
         } catch (error: any) {
             console.error('Error sending password reset email:', error);
+            // Show a generic message even on error to avoid disclosing which emails are registered.
              toast({
-                variant: 'destructive',
-                title: 'Error',
-                description: 'Failed to send password reset email. Please try again later.',
+                title: 'Password Reset Email Sent',
+                description: `If an account exists for ${email}, a password reset link has been sent.`,
             });
         }
     }
@@ -564,5 +552,3 @@ export function AuthForm() {
     </Card>
   );
 }
-
-    
