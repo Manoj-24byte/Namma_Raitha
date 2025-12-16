@@ -20,7 +20,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { DiagnoseInput, DiagnoseOutput, TranslateTextInput, TranslateTextOutput, GetWeatherInfoInput, GetWeatherInfoOutput, CropAdvisoryInput, CropAdvisoryOutput } from '@/lib/types';
 
 
-// #region Disease Database
+// #region Disease Database (Moved from lib/disease-db.ts)
 type DiseaseInfo = {
     disease: { en: string, kn: string };
     keywords: { en: string[], kn: string[] };
@@ -333,7 +333,9 @@ export async function getWeatherInfo(input: GetWeatherInfoInput): Promise<any> {
     try {
         const weatherResponse = await fetch(apiUrl);
         if (!weatherResponse.ok) {
-            throw new Error(`Failed to fetch weather data: ${weatherResponse.statusText}`);
+             const errorBody = await weatherResponse.json();
+             const errorMessage = errorBody?.error?.message || `Failed to fetch weather data: ${weatherResponse.statusText}`;
+            throw new Error(errorMessage);
         }
         const weatherData = await weatherResponse.json();
         
@@ -349,14 +351,14 @@ export async function getWeatherInfo(input: GetWeatherInfoInput): Promise<any> {
           dailyForecast,
           farmingTip: "Check local advisories for the most accurate information.",
         };
-    } catch(e) {
-        // Return static data on failure
+    } catch(e: any) {
+        // Return static data on failure, but include the error message.
          return {
           city: input.city,
-          current: { temp: '28°C', condition: 'Partly cloudy', humidity: '65%', wind: '10 km/h' },
+          current: { temp: 'N/A', condition: 'Unknown', humidity: 'N/A', wind: 'N/A' },
           hourlyForecast: [],
           dailyForecast: [],
-          farmingTip: "Could not fetch live weather. Check local advisories.",
+          farmingTip: `Could not fetch live weather. Reason: ${e.message}`,
         };
     }
 }
@@ -977,3 +979,6 @@ export async function addProductRatingAction(params: {
 
 
 
+
+
+    
