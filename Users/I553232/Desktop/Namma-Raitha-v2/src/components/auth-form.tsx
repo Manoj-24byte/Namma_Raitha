@@ -95,8 +95,9 @@ const BusinessLoginForm = ({ onSubmit, isSubmitting, T }: { onSubmit: (data: Bus
 
     const handleForgotPassword = async () => {
         const email = form.getValues('email');
-        if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-            form.trigger('email'); // Trigger validation to show error
+        const isValid = await form.trigger('email'); // Trigger validation and check result
+        if (!isValid) {
+            // If validation fails, the error message will be displayed by the form.
             return;
         }
 
@@ -104,14 +105,14 @@ const BusinessLoginForm = ({ onSubmit, isSubmitting, T }: { onSubmit: (data: Bus
             await sendPasswordResetEmail(auth, email);
             toast({
                 title: 'Password Reset Email Sent',
-                description: `If an account exists for ${email}, a password reset link has been sent.`,
+                description: `If an account exists for this email, a password reset link has been sent.`,
             });
         } catch (error: any) {
             console.error('Error sending password reset email:', error);
-            // Show a generic message even on error to avoid disclosing which emails are registered.
+            // Show a generic message to avoid disclosing which emails are registered
              toast({
                 title: 'Password Reset Email Sent',
-                description: `If an account exists for ${email}, a password reset link has been sent.`,
+                description: `If an account exists for this email, a password reset link has been sent.`,
             });
         }
     }
@@ -552,3 +553,4 @@ export function AuthForm() {
     </Card>
   );
 }
+
